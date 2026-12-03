@@ -82,6 +82,8 @@ import java.net.URLDecoder;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
+import java.security.cert.Certificate;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -118,6 +120,7 @@ public final class DefaultServletHttpRequest<B> implements
 
     private static final String NULL_KEY = "Attribute key cannot be null";
     private static final String NULL_PARAMETER_NAME = "Parameter name cannot be null";
+    private static final String X509_CERTIFICATE_ATTRIBUTE = "jakarta.servlet.request.X509Certificate";
 
     private final ConversionService conversionService;
     private final HttpServletRequest delegate;
@@ -223,6 +226,8 @@ public final class DefaultServletHttpRequest<B> implements
                               @Nullable SSLSessionProvider sslSessionProvider,
                               BodySizeLimits bodySizeLimits) {
         super();
+        // parsed first, so that a request the server cannot represent is rejected before anything else is set up
+        this.uri = parseRequestUri(delegate);
         this.conversionService = conversionService;
         this.delegate = delegate;
         this.messageBodyHandlerRegistry = messageBodyHandlerRegistry;
@@ -232,15 +237,6 @@ public final class DefaultServletHttpRequest<B> implements
         this.headers = new ServletRequestHeaders();
         this.maxBodySize = bodySizeLimits.maxBodySize();
         this.byteBody.set(createBody(delegate.getContentLengthLong(), bodySizeLimits));
-
-        String requestURI = resolveRequestUri(delegate);
-
-        String queryString = delegate.getQueryString();
-        if (StringUtils.isNotEmpty(queryString)) {
-            requestURI = requestURI + "?" + queryString;
-        }
-
-        this.uri = URI.create(requestURI);
         HttpMethod method;
         try {
             method = HttpMethod.valueOf(delegate.getMethod());
@@ -313,6 +309,27 @@ public final class DefaultServletHttpRequest<B> implements
                 return this;
             }
         };
+    }
+
+    /**
+     * Parses the request URI and query string the container passed on.
+     *
+     * @param delegate The servlet request
+     * @return The request URI
+     * @throws InvalidRequestUriException if they do not form a valid URI, for example a malformed escape sequence in
+     * the query string
+     */
+    private static URI parseRequestUri(HttpServletRequest delegate) {
+        String requestURI = resolveRequestUri(delegate);
+        String queryString = delegate.getQueryString();
+        if (StringUtils.isNotEmpty(queryString)) {
+            requestURI = requestURI + "?" + queryString;
+        }
+        try {
+            return URI.create(requestURI);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidRequestUriException(e);
+        }
     }
 
     private static String resolveRequestUri(HttpServletRequest delegate) {
@@ -523,8 +540,10 @@ public final class DefaultServletHttpRequest<B> implements
     @Override
     public InetSocketAddress getRemoteAddress() {
         ServletRequest servletRequest = delegate();
+        // the address rather than the host name: a container with host name lookups enabled would otherwise have
+        // the name resolved again here, on every call
         return new InetSocketAddress(
-            servletRequest.getRemoteHost(),
+            servletRequest.getRemoteAddr(),
             servletRequest.getRemotePort()
         );
     }
@@ -766,6 +785,20 @@ public final class DefaultServletHttpRequest<B> implements
             return sslSessionProvider.getSSLSession(this);
         }
         return ServletHttpRequest.super.getSslSession();
+    }
+
+    @Override
+    public Optional<Certificate> getCertificate() {
+        Optional<Certificate> certificate = ServletHttpRequest.super.getCertificate();
+        if (certificate.isPresent()) {
+            return certificate;
+        }
+        // containers without an SSLSessionProvider (Tomcat, Undertow) expose the verified client chain as the
+        // standard servlet request attribute
+        if (delegate.getAttribute(X509_CERTIFICATE_ATTRIBUTE) instanceof X509Certificate[] chain && chain.length > 0) {
+            return Optional.of(chain[0]);
+        }
+        return Optional.empty();
     }
 
     @Override
