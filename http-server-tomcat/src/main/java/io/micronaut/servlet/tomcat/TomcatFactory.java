@@ -50,7 +50,6 @@ import java.util.Set;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import io.micronaut.context.exceptions.ConfigurationException;
-import org.apache.coyote.AbstractProtocol;
 import org.apache.catalina.Container;
 import org.apache.catalina.Context;
 import org.apache.catalina.connector.Connector;
