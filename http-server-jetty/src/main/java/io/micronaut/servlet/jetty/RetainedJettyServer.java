@@ -198,10 +198,19 @@ final class RetainedJettyServer {
             kept.start();
         }
         served.handler.setServer(kept);
-        if (served.requestLog instanceof LifeCycle cycle) {
-            cycle.start();
+        try {
+            if (served.requestLog instanceof LifeCycle cycle) {
+                cycle.start();
+            }
+            served.handler.start();
+        } catch (Exception | Error e) {
+            // a generation that cannot start keeps nothing running: its request log, or what its handlers started
+            stopQuietly(served.handler);
+            if (served.requestLog instanceof LifeCycle cycle) {
+                stopQuietly(cycle);
+            }
+            throw e;
         }
-        served.handler.start();
         return gate.start(served);
     }
 
@@ -281,6 +290,14 @@ final class RetainedJettyServer {
         // the generation's server is not started: it keeps nothing the kept one needs
         built.setHandler((Handler) null);
         built.setRequestLog(null);
+    }
+
+    private static void stopQuietly(LifeCycle component) {
+        try {
+            component.stop();
+        } catch (Exception e) {
+            LOG.debug("Cannot stop a component of a Jetty generation that failed to start", e);
+        }
     }
 
     private static void stop(@Nullable Server released) {
