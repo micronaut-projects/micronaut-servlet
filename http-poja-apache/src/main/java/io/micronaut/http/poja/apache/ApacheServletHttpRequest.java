@@ -30,6 +30,7 @@ import io.micronaut.http.MutableHttpRequest;
 import io.micronaut.http.body.ByteBody;
 import io.micronaut.http.body.ByteBodyFactory;
 import io.micronaut.http.body.stream.InputStreamByteBody;
+import io.micronaut.servlet.http.StreamingBodyRoutes;
 import io.micronaut.http.body.MessageBodyHandlerRegistry;
 import io.micronaut.http.cookie.Cookie;
 import io.micronaut.http.cookie.Cookies;
@@ -239,8 +240,9 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
                     // argument refuses
                     return byteBodyFactory.createEmpty();
                 }
-                if (length > 0 && length <= bodySizeLimits.maxBufferSize()) {
-                    // a body that fits the buffer is read whole on the request thread, like on the servlet engine
+                if (length > 0 && length <= bodySizeLimits.maxBufferSize() && !StreamingBodyRoutes.readsBodyAsStream(this)) {
+                    // a body that fits the buffer is read whole on the request thread, like on the servlet engine,
+                    // unless the route takes it as a stream, which only claims it until the route reads it
                     try {
                         return byteBodyFactory.copyOf(limitedBody);
                     } catch (IOException e) {

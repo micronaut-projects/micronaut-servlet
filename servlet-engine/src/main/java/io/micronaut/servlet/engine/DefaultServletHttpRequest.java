@@ -67,6 +67,7 @@ import io.micronaut.servlet.http.ParsedBodyHolder;
 import io.micronaut.servlet.http.SSLSessionProvider;
 import io.micronaut.servlet.http.ServletExchange;
 import io.micronaut.servlet.http.ServletHttpRequest;
+import io.micronaut.servlet.http.StreamingBodyRoutes;
 import io.micronaut.servlet.http.ServletHttpResponse;
 import io.micronaut.servlet.http.StreamedServletMessage;
 import io.micronaut.web.router.RouteAttributes;
@@ -203,6 +204,12 @@ public final class DefaultServletHttpRequest<B> implements
      * refused for its size: the connection is closed instead, see {@link #discardUnreadBody}.
      */
     private volatile boolean bodyBeyondDrainLimit;
+    /**
+     * Set while a body streamed with blocking reads on the IO executor, see {@link #createBlockingStreamBody}, has
+     * not reached its end: a read of it may be waiting for the rest of the body, so what is left is only drained once
+     * the response is sent.
+     */
+    private volatile boolean blockingStreamOpen;
     /**
      * The fields of a URL-encoded form that declared no length, read through the size limit before the container
      * could parse the same bytes unbounded; {@code null} until such a form is asked for, and for every other request.
@@ -569,6 +576,18 @@ public final class DefaultServletHttpRequest<B> implements
         }
         // a container without asynchronous reads, e.g. the JDK server: the stream is read with blocking reads on the
         // IO executor, through the shared streaming body so that both size limits apply as on the other servers
+        return createBlockingStreamBody(bodySizeLimits);
+    }
+
+    /**
+     * A body read with blocking reads on the IO executor, through the shared streaming body so that both size limits
+     * apply as on the other servers. It needs no {@code ReadListener}, so it can be created on any thread at any time.
+     */
+    // the body stream is not closed with the body: what is left of it is dropped once the response completed (see
+    // discardUnreadBody), and the container closes it with the exchange
+    @SuppressWarnings("java:S2095")
+    private CloseableByteBody createBlockingStreamBody(BodySizeLimits bodySizeLimits) {
+        blockingStreamOpen = true;
         ReadBufferFactory readBufferFactory = byteBodyFactory.readBufferFactory();
         LazyDelegateInputStream stream = new LazyDelegateInputStream(this::openBodyStream);
         Flux<ByteBuffer> chunks = Flux.<ByteBuffer>generate(sink -> {
@@ -576,6 +595,7 @@ public final class DefaultServletHttpRequest<B> implements
                     byte[] chunk = new byte[8192];
                     int n = stream.read(chunk);
                     if (n == -1) {
+                        blockingStreamOpen = false;
                         sink.complete();
                     } else {
                         sink.next(ByteBuffer.wrap(chunk, 0, n));
@@ -1020,7 +1040,15 @@ public final class DefaultServletHttpRequest<B> implements
             synchronized (this) {
                 current = byteBody.get();
                 if (current == null) {
-                    current = readInline(this::openBodyStream, byteBodyFactory, delegate.getContentLengthLong());
+                    if (StreamingBodyRoutes.readsBodyAsStream(this)) {
+                        // the route takes the body as a stream: it is streamed as it arrives rather than read whole
+                        // here, so that a route that fails before it reads the stream, e.g. because another
+                        // argument does not bind, answers without first waiting for a body the client may only
+                        // send once it has the response, as on the Netty server
+                        current = createBlockingStreamBody(new BodySizeLimits(maxBodySize, maxBufferSize));
+                    } else {
+                        current = readInline(this::openBodyStream, byteBodyFactory, delegate.getContentLengthLong());
+                    }
                     byteBody.set(current);
                 }
             }
@@ -1307,6 +1335,11 @@ public final class DefaultServletHttpRequest<B> implements
         // connection: a server like the JDK one otherwise drops the connection while the client is still sending it
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(drainTimeoutMillis);
         try (InputStream in = delegate.getInputStream()) {
+            if (blockingStreamOpen) {
+                // a read of the streamed body on the IO executor may hold what arrived and wait for the rest, which
+                // the client may only send once it has the response: the response goes out before the first read
+                commitResponse();
+            }
             // a body read inline is already at its end: the buffer is only allocated when something is left
             if (in.read() != -1) {
                 // something is left: the response goes out first, so that draining the body does not delay it
