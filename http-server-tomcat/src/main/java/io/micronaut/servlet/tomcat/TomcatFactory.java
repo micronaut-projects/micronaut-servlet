@@ -423,14 +423,17 @@ public class TomcatFactory extends ServletServerFactory {
         httpsConnector.setProperty(CLIENT_AUTH, "false");
         httpsConnector.setProperty("sslProtocol", protocol);
         httpsConnector.setProperty("SSLEnabled", "true");
-        sslConfiguration.getProtocols().ifPresent(protocols ->
+        // the protocols and key exchange groups are read from micronaut.server.ssl, which inherits micronaut.ssl, as
+        // a post-quantum policy is set there
+        SslConfiguration serverSsl = TlsKeyExchangeGroups.serverConfiguration(sslConfiguration, getApplicationContext());
+        String[] keyExchangeGroups = TlsKeyExchangeGroups.resolve(serverSsl, null, false, group -> tomcatGroup(group) != null, "Tomcat JSSE");
+        serverSsl.getProtocols().ifPresent(protocols ->
             // "+" rather than ",", which Tomcat only accepts for compatibility and warns about for each protocol after the first
             sslHostConfig.setProtocols(String.join("+", protocols))
         );
         sslConfiguration.getCiphers().ifPresent(cyphers ->
             sslHostConfig.setCiphers(String.join(",", cyphers))
         );
-        String[] keyExchangeGroups = TlsKeyExchangeGroups.resolve(sslConfiguration, null, group -> tomcatGroup(group) != null, "Tomcat JSSE");
         if (keyExchangeGroups != null) {
             // Tomcat only knows the groups of its Group enum, by their exact name, and drops others with a warning
             sslHostConfig.setGroups(Arrays.stream(keyExchangeGroups).map(TomcatFactory::tomcatGroup).collect(Collectors.joining(",")));

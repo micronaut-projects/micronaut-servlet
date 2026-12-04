@@ -24,25 +24,38 @@ import javax.net.ssl.SSLParameters;
 
 /**
  * A server {@link SslContextFactory} that applies the TLS key exchange groups of the SSL
- * configuration to its engines. Jetty has no setting for them. The groups can change on an SSL
- * context reload.
+ * configuration to its engines, which Jetty has no setting for. With the groups it also applies
+ * the configured protocols, as a post-quantum policy relies on TLS 1.3: Jetty itself does not
+ * while its context reloads. Both can change on an SSL context reload.
  *
  * @since 6.3.0
  */
 @Internal
 final class KeyExchangeGroupsSslContextFactory extends SslContextFactory.Server {
 
-    private volatile String @Nullable [] keyExchangeGroups;
+    private volatile KeyExchange keyExchange = new KeyExchange(null, null);
 
     /**
-     * @param keyExchangeGroups The groups to apply, or {@code null} to keep the engine defaults
+     * @param groups The groups to apply, or {@code null} to keep the engine defaults
+     * @param protocols The protocols to apply with the groups, or {@code null} to keep those of Jetty
      */
-    void setKeyExchangeGroups(String @Nullable [] keyExchangeGroups) {
-        this.keyExchangeGroups = keyExchangeGroups;
+    void setKeyExchange(String @Nullable [] groups, String @Nullable [] protocols) {
+        this.keyExchange = new KeyExchange(groups, protocols);
     }
 
     @Override
     public SSLParameters customize(SSLParameters sslParams) {
-        return TlsKeyExchangeGroups.apply(super.customize(sslParams), keyExchangeGroups);
+        SSLParameters parameters = super.customize(sslParams);
+        KeyExchange current = keyExchange;
+        if (current.groups != null) {
+            if (current.protocols != null) {
+                parameters.setProtocols(current.protocols);
+            }
+            TlsKeyExchangeGroups.apply(parameters, current.groups);
+        }
+        return parameters;
+    }
+
+    private record KeyExchange(String @Nullable [] groups, String @Nullable [] protocols) {
     }
 }

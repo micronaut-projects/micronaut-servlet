@@ -19,6 +19,7 @@ import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.http.annotation.Controller;
 import io.micronaut.http.annotation.Get;
+import io.micronaut.http.ssl.KeyExchangeGroups;
 import io.micronaut.http.ssl.SslConfigurationException;
 import io.micronaut.runtime.server.EmbeddedServer;
 import io.micronaut.security.annotation.Secured;
@@ -44,6 +45,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
 /**
@@ -62,6 +64,7 @@ class HttpsKeyExchangeGroupsTest {
             row(Map.of(), List.of("x25519"), TLS13, true),
             row(Map.of("key-exchange-groups", List.of(MLKEM)), List.of(MLKEM), TLS13, true),
             row(Map.of("key-exchange-groups", List.of(MLKEM)), List.of("x25519", "secp256r1"), TLS13, false),
+            row(Map.of("key-exchange-groups", List.of("x25519mlkem768")), List.of(MLKEM), TLS13, true),
             row(Map.of("key-exchange-groups", List.of("x25519mlkem768")), List.of("x25519"), TLS13, false),
             row(Map.of("key-exchange-groups", List.of("x25519")), List.of("x25519"), TLS13, true),
             row(Map.of("key-exchange-groups", List.of("x25519")), List.of(MLKEM), TLS13, false),
@@ -69,7 +72,14 @@ class HttpsKeyExchangeGroupsTest {
             row(Map.of("pqc-policy", "strict"), List.of("x25519", "secp256r1"), TLS13, false),
             row(Map.of("pqc-policy", "strict"), null, List.of("TLSv1.2"), false),
             row(Map.of("pqc-policy", "relaxed"), List.of(MLKEM), TLS13, true),
-            row(Map.of("pqc-policy", "relaxed"), List.of("x25519"), TLS13, true)
+            row(Map.of("pqc-policy", "relaxed"), List.of("x25519"), TLS13, true),
+            // secp521r1 is enabled by default, but not by the relaxed policy
+            row(Map.of("pqc-policy", "relaxed"), List.of("secp521r1"), TLS13, false),
+            row(Map.of("server.pqc-policy", "strict"), List.of(MLKEM), TLS13, true),
+            row(Map.of("server.pqc-policy", "strict"), List.of("x25519"), TLS13, false),
+            row(Map.of("server.pqc-policy", "strict"), null, List.of("TLSv1.2"), false),
+            row(Map.of("server.key-exchange-groups", List.of("x25519")), List.of(MLKEM), TLS13, false),
+            row(Map.of("pqc-policy", "strict", "server.pqc-policy", "relaxed"), List.of("x25519"), TLS13, true)
         );
     }
 
@@ -80,9 +90,15 @@ class HttpsKeyExchangeGroupsTest {
     @TestFactory
     @SuppressWarnings("unchecked")
     Stream<DynamicTest> handshake() {
+        assumePostQuantumSupported();
         return handshakes().map(row -> dynamicTest(Arrays.toString(row), () -> {
-            try (EmbeddedServer server = start((Map<String, Object>) row[0])) {
-                assertEquals(row[3], connects(server, (List<String>) row[1], (List<String>) row[2]));
+            try (ApplicationContext context = context((Map<String, Object>) row[0])) {
+                EmbeddedServer server = context.getBean(EmbeddedServer.class).start();
+                try {
+                    assertEquals(row[3], connects(server, (List<String>) row[1], (List<String>) row[2]));
+                } finally {
+                    server.stop();
+                }
             }
         }));
     }
@@ -93,23 +109,40 @@ class HttpsKeyExchangeGroupsTest {
             Map.of("key-exchange-groups", List.of("x25519:secp256r1")),
             Map.of("pqc-policy", "relaxed", "key-exchange-groups", List.of("x25519")),
             Map.of("pqc-policy", "strict", "key-exchange-groups", List.of(MLKEM, "x25519")),
-            Map.of("pqc-policy", "strict", "protocols", List.of("TLSv1.2", "TLSv1.3"))
+            Map.of("pqc-policy", "strict", "protocols", List.of("TLSv1.2", "TLSv1.3")),
+            Map.of("pqc-policy", "strict", "protocols", List.of("tlsv1.3")),
+            Map.of("pqc-policy", "relaxed", "protocols", List.of("TLSv1.3", "TLSv1.4")),
+            Map.of("server.pqc-policy", "strict", "server.protocols", List.of("TLSv1.2", "TLSv1.3")),
+            // the server enables the default protocols of its context, which are TLS 1.2 only for TLSv1.2
+            Map.of("pqc-policy", "relaxed", "protocol", "TLSv1.2")
         );
     }
 
     @TestFactory
     Stream<DynamicTest> startupFails() {
+        assumePostQuantumSupported();
         return invalid().map(ssl -> dynamicTest(ssl.toString(), () -> {
-            Exception e = assertThrows(Exception.class, () -> start(ssl).close());
-            boolean found = false;
-            for (Throwable t = e; t != null; t = t.getCause()) {
-                found |= t instanceof SslConfigurationException;
+            try (ApplicationContext context = context(ssl)) {
+                Exception e = assertThrows(Exception.class, () -> context.getBean(EmbeddedServer.class).start());
+                boolean found = false;
+                for (Throwable t = e; t != null; t = t.getCause()) {
+                    found |= t instanceof SslConfigurationException;
+                }
+                assertTrue(found, () -> "expected an SslConfigurationException, got " + e);
             }
-            assertTrue(found, () -> "expected an SslConfigurationException, got " + e);
         }));
     }
 
-    private static EmbeddedServer start(Map<String, Object> ssl) {
+    private static void assumePostQuantumSupported() {
+        // the JDK supports X25519MLKEM768 from JDK 25.0.5 (and 26) on
+        assumeTrue(KeyExchangeGroups.jdkSupport(null).test(KeyExchangeGroups.X25519_MLKEM768), "the JDK does not support " + MLKEM);
+    }
+
+    /**
+     * A started context, settings are under micronaut.ssl, or under micronaut.server.ssl for keys starting with
+     * "server.".
+     */
+    private static ApplicationContext context(Map<String, Object> ssl) {
         Map<String, Object> config = new HashMap<>(Map.of(
             "spec.name", SPEC_NAME,
             "micronaut.ssl.enabled", "true",
@@ -118,8 +151,8 @@ class HttpsKeyExchangeGroupsTest {
             "micronaut.ssl.key-store.type", "PKCS12",
             "micronaut.ssl.key-store.password", PASSWORD
         ));
-        ssl.forEach((k, v) -> config.put("micronaut.ssl." + k, v));
-        return ApplicationContext.run(EmbeddedServer.class, config);
+        ssl.forEach((k, v) -> config.put(k.startsWith("server.") ? "micronaut.server.ssl." + k.substring("server.".length()) : "micronaut.ssl." + k, v));
+        return ApplicationContext.builder().properties(config).start();
     }
 
     private static boolean connects(EmbeddedServer server, List<String> groups, List<String> protocols) throws Exception {
@@ -133,15 +166,15 @@ class HttpsKeyExchangeGroupsTest {
             socket.setSSLParameters(parameters);
             try {
                 socket.startHandshake();
-                OutputStream out = socket.getOutputStream();
-                out.write("GET /key-exchange-groups HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
-                out.flush();
-                String response = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-                assertTrue(response.startsWith("HTTP/1.1 200"), response);
-                return true;
             } catch (SSLException e) {
                 return false;
             }
+            OutputStream out = socket.getOutputStream();
+            out.write("GET /key-exchange-groups HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+            out.flush();
+            String response = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(response.startsWith("HTTP/1.1 200"), response);
+            return true;
         }
     }
 
