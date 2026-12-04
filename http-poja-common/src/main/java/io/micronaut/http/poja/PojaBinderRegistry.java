@@ -17,6 +17,7 @@ package io.micronaut.http.poja;
 
 import io.micronaut.context.BeanProvider;
 import io.micronaut.context.annotation.Replaces;
+import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.annotation.Secondary;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.convert.ConversionService;
@@ -32,12 +33,18 @@ import java.util.List;
 /**
  * The binders of POJA: the shared binders of the server.
  *
+ * <p>An application that also has the servlet engine on its class path, e.g. to choose the runtime with
+ * configuration, uses the registry of the servlet engine instead, which has these binders and those of the Servlet
+ * API: both are secondary, and only one of them may be a candidate. The requirement names a public class of the
+ * servlet engine, because the generated check cannot load a package-private class of another package.</p>
+ *
  * @since 4.10.0
  */
 @Internal
 @Singleton
 @Secondary
 @Replaces(DefaultServerRequestBinderRegistry.class)
+@Requires(missingClasses = "io.micronaut.servlet.engine.DefaultMicronautServlet")
 final class PojaBinderRegistry extends ServletServerRequestBinderRegistry {
 
     /**
