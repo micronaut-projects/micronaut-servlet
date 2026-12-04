@@ -54,6 +54,10 @@ final class ApacheResponseContext implements Closeable {
      * the body, so that the client sees a truncated response rather than one that looks complete.
      */
     private boolean aborted;
+    /**
+     * Whether the body was ended and the response sent, see {@link #send()}.
+     */
+    private boolean sent;
 
     ApacheResponseContext(ApacheServletConfiguration configuration, OutputStream out) {
         this.out = out;
@@ -115,13 +119,29 @@ final class ApacheResponseContext implements Closeable {
         connectionClose = true;
     }
 
+    /**
+     * Ends the body and sends the response, before what is left of the request body is read: a client may only send
+     * the rest of its body once it has the response, e.g. after a route that rejected the request before reading it.
+     *
+     * @throws IOException If the response cannot be sent
+     */
+    void send() throws IOException {
+        if (bodyStream == null || aborted || sent) {
+            return;
+        }
+        sent = true;
+        bodyStream.close();
+        outputBuffer.flush(out);
+        out.flush();
+    }
+
     @Override
     public void close() throws IOException {
         if (bodyStream != null) {
             if (aborted) {
                 // the chunks written so far, but not the last chunk that would end the body
                 bodyStream.flush();
-            } else {
+            } else if (!sent) {
                 bodyStream.close();
             }
         }

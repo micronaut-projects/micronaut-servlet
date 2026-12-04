@@ -153,6 +153,8 @@ public class ApacheServerlessApplication
                 if (!responseContext.isCommitted()) {
                     Objects.requireNonNull(responseContext.primaryResponse, "primaryResponse").getOutputStream(); // this causes the commit
                 }
+                // the response goes out before what is left of the body is read, which the client may only send then
+                responseContext.send();
                 exchange.discardUnreadBody();
             } catch (NoPojaRequestException e) {
                 // the connection ended without another request: no response is due

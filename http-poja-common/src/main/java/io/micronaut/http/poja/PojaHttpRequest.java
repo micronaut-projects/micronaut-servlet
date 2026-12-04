@@ -288,7 +288,8 @@ public abstract class PojaHttpRequest<B, REQ, RES>
 
     @Override
     public BufferedReader getReader() {
-        return new BufferedReader(new InputStreamReader(getInputStream()));
+        // decoded with the charset of the request, as a servlet container does, rather than the platform's
+        return new BufferedReader(new InputStreamReader(getInputStream(), getCharacterEncoding()));
     }
 
     /**
