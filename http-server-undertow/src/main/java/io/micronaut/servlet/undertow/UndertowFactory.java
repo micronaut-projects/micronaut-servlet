@@ -37,10 +37,12 @@ import io.undertow.UndertowOptions;
 import io.undertow.server.HttpHandler;
 import io.undertow.server.handlers.GracefulShutdownHandler;
 import io.undertow.server.handlers.accesslog.AccessLogHandler;
+import io.undertow.server.handlers.encoding.ContentEncodingProvider;
 import io.undertow.server.handlers.encoding.ContentEncodingRepository;
 import io.undertow.server.handlers.encoding.EncodingHandler;
 import io.undertow.server.handlers.encoding.GzipEncodingProvider;
 import io.undertow.predicate.Predicate;
+import io.undertow.util.HeaderMap;
 import io.undertow.util.Headers;
 
 import io.undertow.servlet.Servlets;
@@ -312,14 +314,41 @@ public class UndertowFactory extends ServletServerFactory {
                 return true;
             }
         };
-        return new EncodingHandler(new ContentEncodingRepository()
+        ContentEncodingProvider gzip = new GzipEncodingProvider();
+        // the compressed bytes are not those a strong entity tag names: the tag of a response compressed on the fly
+        // is the weak tag of the resource, as on the Netty server and Tomcat
+        ContentEncodingProvider weakEtagGzip = () -> (factory, exchange) -> {
+            HeaderMap headers = exchange.getResponseHeaders();
+            String etag = headers.getFirst(Headers.ETAG);
+            if (etag != null && !etag.startsWith("W/")) {
+                headers.put(Headers.ETAG, "W/" + etag);
+            }
+            return gzip.getResponseWrapper().wrap(factory, exchange);
+        };
+        HttpHandler encoding = new EncodingHandler(new ContentEncodingRepository()
             .addEncodingHandler(
                 "gzip",
-                new GzipEncodingProvider(),
+                weakEtagGzip,
                 GZIP_ENCODING_PRIORITY,
                 compressible
             ))
-            .setNext(httpHandler);
+            .setNext(httpHandler)
+            // RFC 9110 12.5.3: without an acceptable encoding the Accept-Encoding header is disregarded and the
+            // response is sent as it is, rather than answered with 406
+            .setNoEncodingHandler(httpHandler);
+        return exchange -> {
+            // added before the encoding handler adds its own, so it sees the headers that one sets: identity is
+            // not a content coding a response names (RFC 9110 8.4.1), Undertow sets it when the client asked for it
+            exchange.addResponseWrapper((factory, ex) -> {
+                HeaderMap headers = ex.getResponseHeaders();
+                String contentEncoding = headers.getFirst(Headers.CONTENT_ENCODING);
+                if (contentEncoding != null && Headers.IDENTITY.equalToString(contentEncoding.trim())) {
+                    headers.remove(Headers.CONTENT_ENCODING);
+                }
+                return factory.create();
+            });
+            encoding.handleRequest(exchange);
+        };
     }
 
     private void applyAdditionalPorts(Undertow.Builder builder, String host, int serverPort, @Nullable SSLContext sslContext) {
