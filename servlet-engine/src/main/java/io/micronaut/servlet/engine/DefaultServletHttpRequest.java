@@ -18,6 +18,7 @@ package io.micronaut.servlet.engine;
 import io.micronaut.servlet.http.AsyncRequestBodySourceHolder;
 import io.micronaut.http.body.AsyncRequestBodySource;
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.async.propagation.ReactivePropagation;
 import io.micronaut.core.convert.ArgumentConversionContext;
 import io.micronaut.core.convert.ConversionContext;
 import io.micronaut.core.convert.ConversionService;
@@ -25,6 +26,7 @@ import io.micronaut.core.convert.TypeConverter;
 import io.micronaut.core.convert.value.MutableConvertibleValues;
 import io.micronaut.core.io.buffer.ByteArrayBufferFactory;
 import io.micronaut.core.io.buffer.ReadBufferFactory;
+import io.micronaut.core.propagation.PropagatedContext;
 import io.micronaut.core.type.Argument;
 import io.micronaut.core.util.ArrayUtils;
 import io.micronaut.core.util.CollectionUtils;
@@ -1107,13 +1109,18 @@ public final class DefaultServletHttpRequest<B> implements
         }
         if (mediaType.matches(MediaType.MULTIPART_FORM_DATA_TYPE)) {
             return Flux.defer(() -> {
+                Collection<Part> parts;
                 try {
-                    Collection<Part> parts = ServletParts.parts((HttpServletRequest) delegate());
-                    return Flux.fromIterable(parts)
-                        .map(this::toRawFormFieldFromPart);
+                    parts = ServletParts.parts((HttpServletRequest) delegate());
                 } catch (IOException | ServletException e) {
                     return Flux.error(e);
+                } catch (UnsupportedOperationException e) {
+                    // a container that does not parse multipart bodies, e.g. the JDK server: the parts are decoded
+                    // from the bytes, as for a copy of the body
+                    return Flux.from(getRawFormFields(byteBody().split(ByteBody.SplitBackpressureMode.FASTEST)));
                 }
+                return Flux.fromIterable(parts)
+                    .map(this::toRawFormFieldFromPart);
             });
         } else {
             HttpParameters formParameters = getParameters();
@@ -1146,7 +1153,7 @@ public final class DefaultServletHttpRequest<B> implements
             return Flux.fromIterable(BufferedFormDecoder.decode(mediaType, bytes, charset, maxFormFields, maxFileSize))
                 .map(field -> new RawFormField(field.metadata(), AvailableByteArrayBody.create(byteBodyFactory.readBufferFactory().adapt(field.content()))));
         }
-        return Mono.fromCompletionStage(() -> byteBody.buffer())
+        Flux<RawFormField> fields = Mono.fromCompletionStage(() -> byteBody.buffer())
             .flatMapMany(buffered -> {
                 byte[] bytes;
                 try (buffered) {
@@ -1156,6 +1163,9 @@ public final class DefaultServletHttpRequest<B> implements
                     .map(field -> new RawFormField(field.metadata(), AvailableByteArrayBody.create(byteBodyFactory.readBufferFactory().adapt(field.content()))));
             })
             .doOnDiscard(RawFormField.class, RawFormField::close);
+        // the body is buffered by the thread of the container that reads it, which has no context: the fields are
+        // emitted with the context of the subscriber, as when the container parsed the form on the request thread
+        return Flux.defer(() -> ReactivePropagation.propagate(PropagatedContext.getOrEmpty(), fields));
     }
 
     @Override
