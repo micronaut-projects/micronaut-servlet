@@ -25,6 +25,7 @@ import io.micronaut.core.reflect.ReflectionUtils;
 import io.micronaut.core.util.CollectionUtils;
 import io.micronaut.http.server.exceptions.ServerStartupException;
 import io.micronaut.http.ssl.SslConfiguration;
+import io.micronaut.http.ssl.SslConfigurationException;
 import io.micronaut.servlet.engine.MicronautServletConfiguration;
 import io.micronaut.servlet.engine.initializer.MicronautServletInitializer;
 import io.micronaut.servlet.engine.ServletCompressionConfiguration;
@@ -60,6 +61,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import io.micronaut.servlet.http.server.TlsKeyExchangeGroups;
 import javax.net.ssl.SSLContext;
 import org.xnio.Option;
 import org.xnio.Options;
@@ -72,6 +74,12 @@ import org.xnio.Options;
  */
 @Factory
 public class UndertowFactory extends ServletServerFactory {
+
+    /**
+     * The XNIO socket option for the enabled TLS protocols.
+     */
+    private static final String SSL_ENABLED_PROTOCOLS = "SSL_ENABLED_PROTOCOLS";
+
     /**
      * Priority of the gzip encoder; there is only one, so any positive value will do.
      */
@@ -143,6 +151,10 @@ public class UndertowFactory extends ServletServerFactory {
         int port = getConfiguredPort();
         String host = getConfiguredHost();
 
+        // the SSL context, and the key exchange groups, are resolved before the deployment starts, so that an
+        // invalid configuration fails before anything runs
+        final SslConfiguration sslConfiguration = getSslConfiguration();
+        final SSLContext sslContext = sslConfiguration.isEnabled() ? buildSslContext(sslConfiguration) : null;
 
         final String cp = getContextPath();
         final DeploymentManager deploymentManager = Servlets.defaultContainer().addDeployment(deploymentInfo);
@@ -174,14 +186,12 @@ public class UndertowFactory extends ServletServerFactory {
         }
         builder.setHandler(httpHandler);
 
-        final SslConfiguration sslConfiguration = getSslConfiguration();
         if (sslConfiguration.isEnabled()) {
             int sslPort = sslConfiguration.getPort();
             if (sslPort == SslConfiguration.DEFAULT_PORT && getEnvironment().getActiveNames().contains(Environment.TEST)) {
                 sslPort = 0; // random port
             }
             int finalSslPort = sslPort;
-            SSLContext sslContext = build(sslConfiguration).orElse(null);
             if (sslContext != null) {
                 builder.addHttpsListener(
                     finalSslPort,
@@ -463,4 +473,23 @@ public class UndertowFactory extends ServletServerFactory {
         return deploymentInfo;
     }
 
+    /**
+     * Builds the SSL context of the HTTPS listeners. XNIO has no option for the key exchange groups, so the engines
+     * of the context get them, and the protocols that a post-quantum policy relies on.
+     */
+    private @Nullable SSLContext buildSslContext(SslConfiguration sslConfiguration) {
+        SSLContext sslContext = build(sslConfiguration).orElse(null);
+        if (sslContext == null) {
+            return null;
+        }
+        // read from micronaut.server.ssl, which inherits micronaut.ssl, as a post-quantum policy is set there
+        SslConfiguration serverSsl = TlsKeyExchangeGroups.serverConfiguration(sslConfiguration, getApplicationContext());
+        String[] groups = TlsKeyExchangeGroups.resolve(serverSsl, sslContext, false);
+        if (groups != null && configuration.getSocketOptions().containsKey(SSL_ENABLED_PROTOCOLS)) {
+            // XNIO sets the protocols of this option on each engine after the context created it
+            throw new SslConfigurationException("The socket option " + SSL_ENABLED_PROTOCOLS
+                + " cannot be combined with TLS key exchange groups or a post-quantum policy, configure micronaut.server.ssl.protocols instead");
+        }
+        return TlsKeyExchangeGroups.withGroups(sslContext, groups, serverSsl.getProtocols().orElse(null));
+    }
 }

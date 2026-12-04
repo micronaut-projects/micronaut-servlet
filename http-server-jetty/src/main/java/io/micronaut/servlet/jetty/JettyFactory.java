@@ -30,13 +30,16 @@ import io.micronaut.core.io.ResourceResolver;
 import io.micronaut.core.util.StringUtils;
 import io.micronaut.http.server.HttpServerConfiguration;
 import io.micronaut.http.ssl.ClientAuthentication;
+import io.micronaut.http.ssl.KeyExchangeGroups;
 import io.micronaut.http.ssl.SslConfiguration;
+import io.micronaut.http.ssl.SslConfigurationException;
 import io.micronaut.inject.qualifiers.Qualifiers;
 import io.micronaut.servlet.engine.ServletCompressionConfiguration;
 import io.micronaut.scheduling.TaskExecutors;
 import io.micronaut.servlet.engine.MicronautServletConfiguration;
 import io.micronaut.servlet.http.server.ServletServerFactory;
 import io.micronaut.servlet.http.server.ServletStaticResourceConfiguration;
+import io.micronaut.servlet.http.server.TlsKeyExchangeGroups;
 import jakarta.inject.Singleton;
 import jakarta.servlet.ServletContainerInitializer;
 
@@ -54,6 +57,8 @@ import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
 import org.eclipse.jetty.http.HttpVersion;
 import org.eclipse.jetty.http2.server.HTTP2CServerConnectionFactory;
 import org.eclipse.jetty.http2.server.HTTP2ServerConnectionFactory;
+import org.eclipse.jetty.server.ConnectionFactory;
+import org.eclipse.jetty.server.Connector;
 import org.eclipse.jetty.server.CustomRequestLog;
 import org.eclipse.jetty.server.HttpConfiguration;
 import org.eclipse.jetty.server.HttpConnectionFactory;
@@ -71,6 +76,8 @@ import org.eclipse.jetty.util.resource.Resource;
 import org.eclipse.jetty.util.resource.ResourceFactory;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Factory for the Jetty server.
@@ -80,6 +87,8 @@ import org.eclipse.jetty.util.thread.QueuedThreadPool;
  */
 @Factory
 public class JettyFactory extends ServletServerFactory {
+
+    private static final Logger LOG = LoggerFactory.getLogger(JettyFactory.class);
 
     private final JettyConfiguration jettyConfiguration;
 
@@ -202,8 +211,30 @@ public class JettyFactory extends ServletServerFactory {
         }
         final ServerConnector http = newHttpConnector(server, host, port);
         configureConnectors(server, http, https);
+        if (sslConfiguration.isEnabled()) {
+            checkKeyExchangeGroups(server);
+        }
 
         return server;
+    }
+
+    /**
+     * Fails if the TLS key exchange groups apply, but an HTTPS connector, for example one of a subclass, has an
+     * {@link SslContextFactory} that does not apply them.
+     */
+    private void checkKeyExchangeGroups(Server server) {
+        if (!KeyExchangeGroups.isConfigured(TlsKeyExchangeGroups.serverConfiguration(getSslConfiguration(), getApplicationContext()))) {
+            return;
+        }
+        for (Connector connector : server.getConnectors()) {
+            for (ConnectionFactory connectionFactory : connector.getConnectionFactories()) {
+                if (connectionFactory instanceof SslConnectionFactory ssl
+                    && !(ssl.getSslContextFactory() instanceof KeyExchangeGroupsSslContextFactory)) {
+                    throw new SslConfigurationException("The TLS key exchange groups cannot be applied to the Jetty SslContextFactory "
+                        + ssl.getSslContextFactory().getClass().getName() + " of connector " + connector);
+                }
+            }
+        }
     }
 
     /**
@@ -280,7 +311,7 @@ public class JettyFactory extends ServletServerFactory {
         }
         httpConfig.setSecurePort(securePort);
 
-        SslContextFactory.Server sslContextFactory = new SslContextFactory.Server();
+        SslContextFactory.Server sslContextFactory = new KeyExchangeGroupsSslContextFactory();
         updateSslContextFactory(sslContextFactory, resourceFactory, sslConfiguration);
 
         HttpConfiguration httpsConfig = new HttpConfiguration(httpConfig);
@@ -313,15 +344,17 @@ public class JettyFactory extends ServletServerFactory {
     }
 
     /**
-     * Updates given ssl context factory with values from ssl configuration.
+     * Updates given ssl context factory with values from ssl configuration, for an SSL context reload. The TLS key
+     * exchange groups and protocols of a {@link KeyExchangeGroupsSslContextFactory} are not changed: the returned
+     * action applies them once the context is reloaded.
      *
      * @param sslContextFactory the ssl context factory
      * @param resourceFactory the resource factory
+     * @return The action that applies the TLS key exchange settings
      * @throws Exception an exception
      */
-    void updateSslContextFactory(SslContextFactory.Server sslContextFactory, ResourceFactory resourceFactory) throws Exception {
-        SslConfiguration sslConfiguration = getSslConfiguration();
-        updateSslContextFactory(sslContextFactory, resourceFactory, sslConfiguration);
+    Runnable updateSslContextFactory(SslContextFactory.Server sslContextFactory, ResourceFactory resourceFactory) throws Exception {
+        return updateSslContextFactory(sslContextFactory, resourceFactory, getSslConfiguration(), true);
     }
 
     /**
@@ -333,15 +366,46 @@ public class JettyFactory extends ServletServerFactory {
      * @throws Exception an exception
      */
     void updateSslContextFactory(SslContextFactory.Server sslContextFactory, ResourceFactory resourceFactory, SslConfiguration sslConfiguration) throws Exception {
+        updateSslContextFactory(sslContextFactory, resourceFactory, sslConfiguration, false).run();
+    }
+
+    private Runnable updateSslContextFactory(SslContextFactory.Server sslContextFactory,
+                                             ResourceFactory resourceFactory,
+                                             SslConfiguration sslConfiguration,
+                                             boolean reload) throws Exception {
+        // the protocols and key exchange groups are read from micronaut.server.ssl, which inherits micronaut.ssl, as
+        // a post-quantum policy is set there. They are validated before the factory changes
+        SslConfiguration serverSsl = TlsKeyExchangeGroups.serverConfiguration(sslConfiguration, getApplicationContext());
+        String[] keyExchangeGroups = TlsKeyExchangeGroups.resolve(serverSsl, null, true, group -> true, "JDK");
+        String[] protocols = serverSsl.getProtocols().orElse(null);
+        Runnable applyKeyExchange;
+        if (sslContextFactory instanceof KeyExchangeGroupsSslContextFactory groupsFactory) {
+            // a reload that disables SSL does not stop the HTTPS connector, which keeps its policy
+            applyKeyExchange = reload && !serverSsl.isEnabled()
+                ? () -> { }
+                : () -> groupsFactory.setKeyExchange(keyExchangeGroups, protocols);
+        } else if (keyExchangeGroups != null && !reload) {
+            throw new SslConfigurationException("The TLS key exchange groups cannot be applied to the Jetty SslContextFactory " + sslContextFactory.getClass().getName());
+        } else {
+            // a connector with another factory failed the startup when the groups applied then
+            if (keyExchangeGroups != null) {
+                LOG.warn("The TLS key exchange groups are not applied to the Jetty SslContextFactory {}", sslContextFactory.getClass().getName());
+            }
+            applyKeyExchange = () -> { };
+        }
+
         ClientAuthentication clientAuth = sslConfiguration.getClientAuthentication().orElse(ClientAuthentication.NEED);
         sslContextFactory.setWantClientAuth(clientAuth == ClientAuthentication.WANT);
         sslContextFactory.setNeedClientAuth(clientAuth == ClientAuthentication.NEED);
 
         sslConfiguration.getProtocol().ifPresent(sslContextFactory::setProtocol);
-        sslConfiguration.getProtocols().ifPresent(sslContextFactory::setIncludeProtocols);
+        if (protocols != null) {
+            sslContextFactory.setIncludeProtocols(protocols);
+        }
         sslConfiguration.getCiphers().ifPresent(sslContextFactory::setIncludeCipherSuites);
         configureKeyStore(sslConfiguration, sslContextFactory, resourceFactory);
         configureTrustStore(sslConfiguration, sslContextFactory, resourceFactory);
+        return applyKeyExchange;
     }
 
     /**

@@ -77,9 +77,11 @@ public class JettySslContextReload implements RefreshEventListener {
                 if (connectionFactory instanceof SslConnectionFactory sslConnectionFactory) {
                     SslContextFactory.Server sslContextFactory = sslConnectionFactory.getSslContextFactory();
                     try {
-                        jettyFactory.updateSslContextFactory(sslContextFactory, ResourceFactory.of(server));
+                        Runnable applyKeyExchange = jettyFactory.updateSslContextFactory(sslContextFactory, ResourceFactory.of(server));
                         LOG.debug("Reloading ssl context, sslConnectionFactory={}", sslConnectionFactory);
                         sslContextFactory.reload(factory -> { });
+                        // the new key exchange groups only apply once the context they were validated with is in use
+                        applyKeyExchange.run();
                     } catch (Exception e) {
                         LOG.error("Failed to reload ssl context, sslConnectionFactory={}", sslConnectionFactory, e);
                     }

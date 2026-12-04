@@ -29,6 +29,7 @@ import jakarta.inject.Named;
 import io.micronaut.servlet.engine.initializer.MicronautServletInitializer;
 import jakarta.servlet.ServletContainerInitializer;
 import java.io.File;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
@@ -44,9 +45,11 @@ import io.micronaut.servlet.engine.MicronautServletConfiguration;
 import io.micronaut.servlet.engine.ServletCompressionConfiguration;
 import io.micronaut.servlet.http.server.ServletServerFactory;
 import io.micronaut.servlet.http.server.ServletStaticResourceConfiguration;
+import io.micronaut.servlet.http.server.TlsKeyExchangeGroups;
 import jakarta.inject.Singleton;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import io.micronaut.context.exceptions.ConfigurationException;
@@ -63,6 +66,7 @@ import org.apache.coyote.http2.Http2Protocol;
 import org.apache.tomcat.util.net.AbstractEndpoint;
 import org.apache.tomcat.util.net.SSLHostConfig;
 import org.apache.tomcat.util.net.SSLHostConfigCertificate;
+import org.apache.tomcat.util.net.openssl.ciphers.Group;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -419,9 +423,21 @@ public class TomcatFactory extends ServletServerFactory {
         httpsConnector.setProperty(CLIENT_AUTH, "false");
         httpsConnector.setProperty("sslProtocol", protocol);
         httpsConnector.setProperty("SSLEnabled", "true");
+        // the protocols and key exchange groups are read from micronaut.server.ssl, which inherits micronaut.ssl, as
+        // a post-quantum policy is set there
+        SslConfiguration serverSsl = TlsKeyExchangeGroups.serverConfiguration(sslConfiguration, getApplicationContext());
+        String[] keyExchangeGroups = TlsKeyExchangeGroups.resolve(serverSsl, null, false, group -> tomcatGroup(group) != null, "Tomcat JSSE");
+        serverSsl.getProtocols().ifPresent(protocols ->
+            // "+" rather than ",", which Tomcat only accepts for compatibility and warns about for each protocol after the first
+            sslHostConfig.setProtocols(String.join("+", protocols))
+        );
         sslConfiguration.getCiphers().ifPresent(cyphers ->
             sslHostConfig.setCiphers(String.join(",", cyphers))
         );
+        if (keyExchangeGroups != null) {
+            // Tomcat only knows the groups of its Group enum, by their exact name, and drops others with a warning
+            sslHostConfig.setGroups(Arrays.stream(keyExchangeGroups).map(TomcatFactory::tomcatGroup).collect(Collectors.joining(",")));
+        }
         sslConfiguration.getClientAuthentication().ifPresent(ca ->
             httpsConnector.setProperty(CLIENT_AUTH, ca == ClientAuthentication.WANT ? "want" : "true")
         );
@@ -443,5 +459,14 @@ public class TomcatFactory extends ServletServerFactory {
         keyConfig.getAlias().ifPresent(certificate::setCertificateKeyAlias);
         keyConfig.getPassword().ifPresent(certificate::setCertificateKeyPassword);
         return httpsConnector;
+    }
+
+    private static @Nullable String tomcatGroup(String group) {
+        for (Group candidate : Group.values()) {
+            if (candidate.name().equalsIgnoreCase(group)) {
+                return candidate.name();
+            }
+        }
+        return null;
     }
 }

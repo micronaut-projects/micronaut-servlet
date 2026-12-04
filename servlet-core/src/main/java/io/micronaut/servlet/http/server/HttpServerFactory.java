@@ -30,6 +30,7 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.io.ResourceResolver;
 import io.micronaut.http.server.HttpServerConfiguration;
 import io.micronaut.http.server.exceptions.HttpServerException;
+import io.micronaut.http.ssl.ClientAuthentication;
 import io.micronaut.http.ssl.ServerSslConfiguration;
 import io.micronaut.http.ssl.SslConfiguration;
 import io.micronaut.servlet.http.ServletConfiguration;
@@ -166,22 +167,29 @@ public class HttpServerFactory {
         }
         SSLContext sslContext = new JdkSslContextBuilder(resourceResolver).build(sslConfiguration)
             .orElseThrow(() -> new HttpServerException("SSL is enabled but no SSL context could be built"));
+        // the HttpServer builds the SSL parameters of each connection here; they are taken from the configuration
+        // once, as the SSL context and the key exchange groups are, so that they stay consistent with each other
+        String[] keyExchangeGroups = TlsKeyExchangeGroups.resolve(sslConfiguration, sslContext, true);
+        String[] protocols = sslConfiguration.getProtocols().orElse(null);
+        String[] ciphers = sslConfiguration.getCiphers().orElse(null);
+        ClientAuthentication clientAuthentication = sslConfiguration.getClientAuthentication().orElse(null);
         HttpsServer server = HttpsServer.create(serverAddress(httpServerConfiguration, port), 0);
         server.setHttpsConfigurator(new HttpsConfigurator(sslContext) {
             @Override
             public void configure(HttpsParameters params) {
                 SSLParameters parameters = getSSLContext().getDefaultSSLParameters();
-                sslConfiguration.getProtocols().ifPresent(parameters::setProtocols);
-                sslConfiguration.getCiphers().ifPresent(parameters::setCipherSuites);
-                sslConfiguration.getClientAuthentication().ifPresent(clientAuthentication -> {
-                    switch (clientAuthentication) {
-                        case NEED -> parameters.setNeedClientAuth(true);
-                        case WANT -> parameters.setWantClientAuth(true);
-                        default -> {
-                            // no client authentication
-                        }
-                    }
-                });
+                if (protocols != null) {
+                    parameters.setProtocols(protocols);
+                }
+                if (ciphers != null) {
+                    parameters.setCipherSuites(ciphers);
+                }
+                TlsKeyExchangeGroups.apply(parameters, keyExchangeGroups);
+                if (clientAuthentication == ClientAuthentication.NEED) {
+                    parameters.setNeedClientAuth(true);
+                } else if (clientAuthentication == ClientAuthentication.WANT) {
+                    parameters.setWantClientAuth(true);
+                }
                 params.setSSLParameters(parameters);
             }
         });
