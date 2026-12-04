@@ -60,6 +60,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import io.micronaut.servlet.http.server.TlsKeyExchangeGroups;
 import javax.net.ssl.SSLContext;
 import org.xnio.Option;
 import org.xnio.Options;
@@ -183,6 +184,10 @@ public class UndertowFactory extends ServletServerFactory {
             int finalSslPort = sslPort;
             SSLContext sslContext = build(sslConfiguration).orElse(null);
             if (sslContext != null) {
+                // XNIO has no option for the key exchange groups, so the engines of the context get them, and the
+                // protocols that a post-quantum policy relies on
+                sslContext = TlsKeyExchangeGroups.withGroups(sslContext, TlsKeyExchangeGroups.resolve(sslConfiguration, sslContext),
+                    sslConfiguration.getProtocols().orElse(null));
                 builder.addHttpsListener(
                     finalSslPort,
                     host,

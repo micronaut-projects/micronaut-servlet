@@ -166,6 +166,7 @@ public class HttpServerFactory {
         }
         SSLContext sslContext = new JdkSslContextBuilder(resourceResolver).build(sslConfiguration)
             .orElseThrow(() -> new HttpServerException("SSL is enabled but no SSL context could be built"));
+        String[] keyExchangeGroups = TlsKeyExchangeGroups.resolve(sslConfiguration, sslContext);
         HttpsServer server = HttpsServer.create(serverAddress(httpServerConfiguration, port), 0);
         server.setHttpsConfigurator(new HttpsConfigurator(sslContext) {
             @Override
@@ -173,6 +174,7 @@ public class HttpServerFactory {
                 SSLParameters parameters = getSSLContext().getDefaultSSLParameters();
                 sslConfiguration.getProtocols().ifPresent(parameters::setProtocols);
                 sslConfiguration.getCiphers().ifPresent(parameters::setCipherSuites);
+                TlsKeyExchangeGroups.apply(parameters, keyExchangeGroups);
                 sslConfiguration.getClientAuthentication().ifPresent(clientAuthentication -> {
                     switch (clientAuthentication) {
                         case NEED -> parameters.setNeedClientAuth(true);

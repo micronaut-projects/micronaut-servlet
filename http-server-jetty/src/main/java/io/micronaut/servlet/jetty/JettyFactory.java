@@ -31,12 +31,14 @@ import io.micronaut.core.util.StringUtils;
 import io.micronaut.http.server.HttpServerConfiguration;
 import io.micronaut.http.ssl.ClientAuthentication;
 import io.micronaut.http.ssl.SslConfiguration;
+import io.micronaut.http.ssl.SslConfigurationException;
 import io.micronaut.inject.qualifiers.Qualifiers;
 import io.micronaut.servlet.engine.ServletCompressionConfiguration;
 import io.micronaut.scheduling.TaskExecutors;
 import io.micronaut.servlet.engine.MicronautServletConfiguration;
 import io.micronaut.servlet.http.server.ServletServerFactory;
 import io.micronaut.servlet.http.server.ServletStaticResourceConfiguration;
+import io.micronaut.servlet.http.server.TlsKeyExchangeGroups;
 import jakarta.inject.Singleton;
 import jakarta.servlet.ServletContainerInitializer;
 
@@ -280,7 +282,7 @@ public class JettyFactory extends ServletServerFactory {
         }
         httpConfig.setSecurePort(securePort);
 
-        SslContextFactory.Server sslContextFactory = new SslContextFactory.Server();
+        SslContextFactory.Server sslContextFactory = new KeyExchangeGroupsSslContextFactory();
         updateSslContextFactory(sslContextFactory, resourceFactory, sslConfiguration);
 
         HttpConfiguration httpsConfig = new HttpConfiguration(httpConfig);
@@ -340,6 +342,12 @@ public class JettyFactory extends ServletServerFactory {
         sslConfiguration.getProtocol().ifPresent(sslContextFactory::setProtocol);
         sslConfiguration.getProtocols().ifPresent(sslContextFactory::setIncludeProtocols);
         sslConfiguration.getCiphers().ifPresent(sslContextFactory::setIncludeCipherSuites);
+        String[] keyExchangeGroups = TlsKeyExchangeGroups.resolve(sslConfiguration, null);
+        if (sslContextFactory instanceof KeyExchangeGroupsSslContextFactory groupsFactory) {
+            groupsFactory.setKeyExchangeGroups(keyExchangeGroups);
+        } else if (keyExchangeGroups != null) {
+            throw new SslConfigurationException("The TLS key exchange groups cannot be applied to the Jetty SslContextFactory " + sslContextFactory.getClass().getName());
+        }
         configureKeyStore(sslConfiguration, sslContextFactory, resourceFactory);
         configureTrustStore(sslConfiguration, sslContextFactory, resourceFactory);
     }

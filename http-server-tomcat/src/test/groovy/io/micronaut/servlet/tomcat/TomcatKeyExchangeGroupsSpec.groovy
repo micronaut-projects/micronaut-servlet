@@ -1,0 +1,154 @@
+package io.micronaut.servlet.tomcat
+
+import io.micronaut.context.ApplicationContext
+import io.micronaut.context.annotation.Requires
+import io.micronaut.http.annotation.Controller
+import io.micronaut.http.annotation.Get
+import io.micronaut.http.ssl.SslConfigurationException
+import io.micronaut.runtime.server.EmbeddedServer
+import io.netty.handler.ssl.util.InsecureTrustManagerFactory
+import io.netty.handler.ssl.util.SelfSignedCertificate
+import spock.lang.AutoCleanup
+import spock.lang.Shared
+import spock.lang.Specification
+import spock.lang.Unroll
+
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLParameters
+import javax.net.ssl.SSLSocket
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.KeyStore
+import java.security.cert.Certificate
+
+/**
+ * The server negotiates only the configured TLS key exchange groups.
+ */
+class TomcatKeyExchangeGroupsSpec extends Specification {
+
+    private static final String SPEC_NAME = 'TomcatKeyExchangeGroupsSpec'
+    private static final String MLKEM = 'X25519MLKEM768'
+
+    @Shared
+    Path keyStorePath
+
+    @AutoCleanup
+    EmbeddedServer server
+
+    def setupSpec() {
+        def certificate = new SelfSignedCertificate()
+        keyStorePath = Files.createTempFile("micronaut-test-key-store", ".p12")
+        KeyStore ks = KeyStore.getInstance("PKCS12")
+        ks.load(null, null)
+        ks.setKeyEntry("key", certificate.key(), "".toCharArray(), new Certificate[]{certificate.cert()})
+        try (OutputStream os = Files.newOutputStream(keyStorePath)) {
+            ks.store(os, "".toCharArray())
+        }
+    }
+
+    def cleanupSpec() {
+        Files.deleteIfExists(keyStorePath)
+    }
+
+    @Unroll
+    void "server #serverConfig with client groups #clientGroups and protocols #clientProtocols: handshake #expectSuccess"() {
+        given:
+        server = start(serverConfig)
+
+        expect:
+        connects(clientGroups, clientProtocols) == expectSuccess
+
+        where:
+        serverConfig                                           | clientGroups                 | clientProtocols | expectSuccess
+        [:]                                                    | ['x25519']                   | ['TLSv1.3']     | true
+        ['key-exchange-groups': [MLKEM]]                       | [MLKEM]                      | ['TLSv1.3']     | true
+        ['key-exchange-groups': [MLKEM]]                       | ['x25519', 'secp256r1']      | ['TLSv1.3']     | false
+        ['key-exchange-groups': ['x25519mlkem768']]            | ['x25519']                   | ['TLSv1.3']     | false
+        ['key-exchange-groups': ['x25519']]                    | ['x25519']                   | ['TLSv1.3']     | true
+        ['key-exchange-groups': ['x25519']]                    | [MLKEM]                      | ['TLSv1.3']     | false
+        ['pqc-policy': 'strict']                               | [MLKEM]                      | ['TLSv1.3']     | true
+        ['pqc-policy': 'strict']                               | ['x25519', 'secp256r1']      | ['TLSv1.3']     | false
+        ['pqc-policy': 'strict']                               | null                         | ['TLSv1.2']     | false
+        ['pqc-policy': 'relaxed']                              | [MLKEM]                      | ['TLSv1.3']     | true
+        ['pqc-policy': 'relaxed']                              | ['x25519']                   | ['TLSv1.3']     | true
+    }
+
+    @Unroll
+    void "startup fails for #serverConfig"() {
+        when:
+        server = start(serverConfig)
+
+        then:
+        def e = thrown(Exception)
+        causes(e).any { it instanceof SslConfigurationException }
+
+        where:
+        serverConfig << [
+            ['key-exchange-groups': ['no-such-group']],
+            ['key-exchange-groups': ['x25519:secp256r1']],
+            ['pqc-policy': 'relaxed', 'key-exchange-groups': ['x25519']],
+            ['pqc-policy': 'strict', 'key-exchange-groups': [MLKEM, 'x25519']],
+            ['pqc-policy': 'strict', 'protocols': ['TLSv1.2', 'TLSv1.3']],
+        ]
+    }
+
+    private EmbeddedServer start(Map<String, Object> ssl) {
+        Map<String, Object> config = [
+            'spec.name'                             : SPEC_NAME,
+            'micronaut.ssl.enabled'                 : true,
+            'micronaut.server.ssl.build-self-signed': false,
+            'micronaut.ssl.key-store.path'          : "file://${keyStorePath}".toString(),
+            'micronaut.ssl.key-store.type'          : 'PKCS12',
+            'micronaut.ssl.key-store.password'      : '',
+            // Jetty requires a client certificate unless told otherwise
+            'micronaut.ssl.client-authentication'   : 'want',
+        ]
+        ssl.each { k, v -> config.put("micronaut.ssl.$k".toString(), v) }
+        return ApplicationContext.run(EmbeddedServer, config)
+    }
+
+    private boolean connects(List<String> groups, List<String> protocols) {
+        SSLContext context = SSLContext.getInstance("TLS")
+        context.init(null, InsecureTrustManagerFactory.INSTANCE.trustManagers, null)
+        try (SSLSocket socket = (SSLSocket) context.socketFactory.createSocket("localhost", server.port)) {
+            socket.soTimeout = 10_000
+            SSLParameters parameters = socket.SSLParameters
+            parameters.protocols = protocols as String[]
+            if (groups != null) {
+                parameters.namedGroups = groups as String[]
+            }
+            socket.SSLParameters = parameters
+            try {
+                socket.startHandshake()
+                socket.outputStream.write("GET /key-exchange-groups HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII))
+                socket.outputStream.flush()
+                String response = new String(socket.inputStream.readAllBytes(), StandardCharsets.UTF_8)
+                assert response.startsWith("HTTP/1.1 200")
+                return true
+            } catch (SSLException ignored) {
+                return false
+            }
+        }
+    }
+
+    private static List<Throwable> causes(Throwable e) {
+        List<Throwable> causes = []
+        while (e != null && !causes.contains(e)) {
+            causes << e
+            e = e.cause
+        }
+        return causes
+    }
+
+    @Controller
+    @Requires(property = "spec.name", value = SPEC_NAME)
+    static class TestController {
+
+        @Get('/key-exchange-groups')
+        String index() {
+            return "ok"
+        }
+    }
+}
