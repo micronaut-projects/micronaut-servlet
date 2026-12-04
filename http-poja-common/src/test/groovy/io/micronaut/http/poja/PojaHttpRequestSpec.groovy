@@ -20,6 +20,8 @@ import io.micronaut.http.simple.cookies.SimpleCookies
 import io.micronaut.servlet.http.ServletHttpResponse
 import spock.lang.Specification
 
+import java.nio.charset.StandardCharsets
+
 class PojaHttpRequestSpec extends Specification {
 
     void "form submission bodies are exposed as convertible values"() {
@@ -35,6 +37,15 @@ class PojaHttpRequestSpec extends Specification {
         body.get().get("second", String).get() == "two"
         body.get().get("empty", String).empty
         request.formSubmission
+    }
+
+    void "the reader decodes the body with the charset of the content type"() {
+        given:
+        def body = "caf\u00e9".getBytes(StandardCharsets.ISO_8859_1)
+        def request = new TestPojaHttpRequest(body, MediaType.of("text/plain;charset=ISO-8859-1"))
+
+        expect:
+        request.reader.readLine() == "caf\u00e9"
     }
 
     void "multi value headers standardize names and mutate values"() {
@@ -88,8 +99,12 @@ class PojaHttpRequestSpec extends Specification {
         private final Cookies cookies = new SimpleCookies(ConversionService.SHARED)
 
         TestPojaHttpRequest(String body, MediaType contentType) {
+            this(body.getBytes(StandardCharsets.UTF_8), contentType)
+        }
+
+        TestPojaHttpRequest(byte[] body, MediaType contentType) {
             super(ConversionService.SHARED, null)
-            this.byteBody = ByteBodyFactory.createDefault(ByteArrayBufferFactory.INSTANCE).adapt(body.bytes)
+            this.byteBody = ByteBodyFactory.createDefault(ByteArrayBufferFactory.INSTANCE).adapt(body)
             this.headers = new MultiValueHeaders([(HttpHeaders.CONTENT_TYPE): [contentType.toString()]], ConversionService.SHARED)
         }
 

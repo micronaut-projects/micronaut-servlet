@@ -198,7 +198,7 @@ public abstract class PojaHttpRequest<B, REQ, RES>
 
     @Override
     public BufferedReader getReader() {
-        return new BufferedReader(new InputStreamReader(getInputStream()));
+        return new BufferedReader(new InputStreamReader(getInputStream(), getCharacterEncoding()));
     }
 
     /**
