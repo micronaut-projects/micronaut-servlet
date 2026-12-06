@@ -251,6 +251,7 @@ public final class JdkServerContainer implements ServerContainer {
      * @param delayMillis In how long
      * @return Its future, to cancel it
      */
+    @SuppressWarnings("java:S1452") // the future of a Runnable, which is only ever cancelled
     Future<?> schedule(Runnable task, long delayMillis) {
         ScheduledExecutorService executor;
         synchronized (schedulerLock) {

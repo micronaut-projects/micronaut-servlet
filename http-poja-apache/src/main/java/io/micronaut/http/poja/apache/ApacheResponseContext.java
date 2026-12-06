@@ -98,6 +98,28 @@ final class ApacheResponseContext implements Closeable {
             // not even a length of zero is allowed for these (RFC 9110 8.6), unlike for HEAD and 304
             headers.removeHeaders(HttpHeaders.CONTENT_LENGTH);
         }
+        long contentLength = frameBody(headers, bodiless);
+
+        DefaultHttpResponseWriter responseWriter = new DefaultHttpResponseWriter();
+        try {
+            responseWriter.write(headers, outputBuffer, out);
+        } catch (HttpException e) {
+            throw new HttpServerException("Could not write response headers", e);
+        }
+
+        OutputStream s = openBodyStream(bodiless, contentLength);
+        bodyStream = s;
+        return s;
+    }
+
+    /**
+     * Choose how the body is delimited, setting the headers that say so.
+     *
+     * @param headers The response headers
+     * @param bodiless Whether no body follows the headers
+     * @return The declared content length, or -1 if there is none
+     */
+    private long frameBody(ClassicHttpResponse headers, boolean bodiless) {
         Header contentLengthStr = headers.getFirstHeader(HttpHeaders.CONTENT_LENGTH);
         long contentLength = contentLengthStr == null ? -1 : Long.parseLong(contentLengthStr.getValue());
         if (contentLength < 0 && !bodiless) {
@@ -114,27 +136,20 @@ final class ApacheResponseContext implements Closeable {
         if (connection != null && connection.getValue().equalsIgnoreCase("close")) {
             connectionClose = true;
         }
+        return contentLength;
+    }
 
-        DefaultHttpResponseWriter responseWriter = new DefaultHttpResponseWriter();
-        try {
-            responseWriter.write(headers, outputBuffer, out);
-        } catch (HttpException e) {
-            throw new HttpServerException("Could not write response headers", e);
-        }
-
-        OutputStream s;
+    private OutputStream openBodyStream(boolean bodiless, long contentLength) {
         if (bodiless) {
             // what the route writes is dropped, the headers stay those of the body it would have had
-            s = OutputStream.nullOutputStream();
+            return OutputStream.nullOutputStream();
         } else if (contentLength >= 0) {
-            s = new ContentLengthOutputStream(outputBuffer, out, contentLength);
+            return new ContentLengthOutputStream(outputBuffer, out, contentLength);
         } else if (closeDelimited) {
-            s = new IdentityOutputStream(outputBuffer, out);
+            return new IdentityOutputStream(outputBuffer, out);
         } else {
-            s = new ChunkedOutputStream(outputBuffer, out, 0);
+            return new ChunkedOutputStream(outputBuffer, out, 0);
         }
-        bodyStream = s;
-        return s;
     }
 
     /**

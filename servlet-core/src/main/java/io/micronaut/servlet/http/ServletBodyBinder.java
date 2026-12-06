@@ -422,42 +422,12 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
      */
     @SuppressWarnings("unchecked")
     private BindingResult<T> bytesOf(ArgumentConversionContext<T> context, HttpRequest<?> source, ServerHttpRequest<?> server, @Nullable String name) {
-        Argument<T> argument = context.getArgument();
-        Class<T> type = argument.getType();
-        MediaType mediaType = source.getContentType().orElse(MediaType.APPLICATION_JSON_TYPE);
         CompletableFuture<Optional<T>> future = server.byteBody().buffer().<Optional<T>>thenApply(buffered -> {
             byte[] bytes;
             try (buffered) {
                 bytes = buffered.toByteArray();
             }
-            if (name == null && CharSequence.class.isAssignableFrom(type)) {
-                String text = new String(bytes, source.getCharacterEncoding());
-                return text.isEmpty() ? Optional.empty() : conversionService.convert(text, context);
-            }
-            if (name == null && byte[].class == type) {
-                return Optional.of((T) bytes);
-            }
-            if (bytes.length == 0) {
-                return Optional.empty();
-            }
-            try {
-                if (name != null) {
-                    Argument<Map<String, Object>> mapArgument = Argument.mapOf(String.class, Object.class);
-                    MessageBodyReader<Map<String, Object>> reader = messageBodyHandlerRegistry.findReader(mapArgument, mediaType).orElse(null);
-                    if (reader == null) {
-                        return Optional.empty();
-                    }
-                    Map<String, Object> map = reader.read(mapArgument, mediaType, source.getHeaders(), new ByteArrayInputStream(bytes));
-                    return conversionService.convert(map == null ? null : map.get(name), context);
-                }
-                MessageBodyReader<T> reader = messageBodyHandlerRegistry.findReader(argument, mediaType).orElse(null);
-                if (reader == null) {
-                    return Optional.empty();
-                }
-                return Optional.ofNullable(reader.read(argument, mediaType, source.getHeaders(), new ByteArrayInputStream(bytes)));
-            } catch (CodecException e) {
-                throw decodingFailure(UNABLE_TO_DECODE, e);
-            }
+            return decodeBytes(context, source, bytes, name);
         }).toCompletableFuture();
         BasicHttpAttributes.addRouteWaitsFor(source, CompletableFutureExecutionFlow.just(future));
         return new PendingRequestBindingResult<>() {
@@ -471,6 +441,56 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
                 return future.getNow(Optional.empty());
             }
         };
+    }
+
+    /**
+     * Decode the buffered bytes of a body.
+     *
+     * @param context The context of the argument
+     * @param source The request
+     * @param bytes The bytes of the body
+     * @param name The name of the part of the body that is bound, or {@code null} for the whole body
+     * @return The value bound
+     */
+    @SuppressWarnings("unchecked")
+    private Optional<T> decodeBytes(ArgumentConversionContext<T> context, HttpRequest<?> source, byte[] bytes, @Nullable String name) {
+        Class<T> type = context.getArgument().getType();
+        if (name == null && CharSequence.class.isAssignableFrom(type)) {
+            String text = new String(bytes, source.getCharacterEncoding());
+            return text.isEmpty() ? Optional.empty() : conversionService.convert(text, context);
+        }
+        if (name == null && byte[].class == type) {
+            return Optional.of((T) bytes);
+        }
+        if (bytes.length == 0) {
+            return Optional.empty();
+        }
+        try {
+            return name == null ? readBytes(context, source, bytes) : readBytes(context, source, bytes, name);
+        } catch (CodecException e) {
+            throw decodingFailure(UNABLE_TO_DECODE, e);
+        }
+    }
+
+    private Optional<T> readBytes(ArgumentConversionContext<T> context, HttpRequest<?> source, byte[] bytes) {
+        Argument<T> argument = context.getArgument();
+        MediaType mediaType = source.getContentType().orElse(MediaType.APPLICATION_JSON_TYPE);
+        MessageBodyReader<T> reader = messageBodyHandlerRegistry.findReader(argument, mediaType).orElse(null);
+        if (reader == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(reader.read(argument, mediaType, source.getHeaders(), new ByteArrayInputStream(bytes)));
+    }
+
+    private Optional<T> readBytes(ArgumentConversionContext<T> context, HttpRequest<?> source, byte[] bytes, String name) {
+        MediaType mediaType = source.getContentType().orElse(MediaType.APPLICATION_JSON_TYPE);
+        Argument<Map<String, Object>> mapArgument = Argument.mapOf(String.class, Object.class);
+        MessageBodyReader<Map<String, Object>> reader = messageBodyHandlerRegistry.findReader(mapArgument, mediaType).orElse(null);
+        if (reader == null) {
+            return Optional.empty();
+        }
+        Map<String, Object> map = reader.read(mapArgument, mediaType, source.getHeaders(), new ByteArrayInputStream(bytes));
+        return conversionService.convert(map == null ? null : map.get(name), context);
     }
 
     private @NonNull CompletableFuture<?> asFuture(ArgumentConversionContext<T> context,
