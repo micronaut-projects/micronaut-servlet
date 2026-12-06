@@ -47,6 +47,7 @@ import org.xnio.XnioWorker;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The Undertow server kept across the restarts of the application in development mode, with its listeners, so that
@@ -369,7 +370,7 @@ final class RetainedUndertowServer {
         private final HttpServerExchange exchange;
         private boolean ready;
         private @Nullable Runnable pending;
-        private volatile XnioExecutor.@Nullable Key timeout;
+        private final AtomicReference<XnioExecutor.@Nullable Key> timeout = new AtomicReference<>();
 
         HeldExchange(HttpServerExchange exchange) {
             this.exchange = exchange;
@@ -391,12 +392,12 @@ final class RetainedUndertowServer {
                 return;
             }
             long millis = gate.holdTimeout().toMillis();
-            timeout = exchange.getIoThread().executeAfter(() -> gate.expire(this), millis, TimeUnit.MILLISECONDS);
+            timeout.set(exchange.getIoThread().executeAfter(() -> gate.expire(this), millis, TimeUnit.MILLISECONDS));
         }
 
         @Override
         protected void claimed() {
-            XnioExecutor.Key key = timeout;
+            XnioExecutor.Key key = timeout.get();
             if (key != null) {
                 key.remove();
             }
