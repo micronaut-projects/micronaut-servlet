@@ -1,6 +1,13 @@
 plugins {
     id 'io.micronaut.build.internal.servlet.base'
     id 'io.micronaut.build.internal.java-base'
+    id 'jacoco'
+}
+
+// no production code of its own: what the tests cover is counted against the modules that own the code, by the
+// aggregation in the root build
+tasks.named("jacocoTestReport") {
+    enabled = false
 }
 
 tasks.withType(Test).configureEach {
