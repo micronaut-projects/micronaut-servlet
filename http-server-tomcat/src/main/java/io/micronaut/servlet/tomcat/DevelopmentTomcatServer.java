@@ -32,6 +32,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The {@link TomcatServer} of a generation of the application in development mode, in place of the production one. It
@@ -54,7 +55,7 @@ final class DevelopmentTomcatServer extends TomcatServer {
     /**
      * The generation the kept server serves while this server runs, or null when it runs a server of its own.
      */
-    private volatile DevelopmentRequestGate.@Nullable Generation<List<Context>> generation;
+    private final AtomicReference<DevelopmentRequestGate.@Nullable Generation<List<Context>>> generation = new AtomicReference<>();
 
     /**
      * @param applicationContext The application context
@@ -78,7 +79,7 @@ final class DevelopmentTomcatServer extends TomcatServer {
     @Override
     protected void startServer() throws Exception {
         if (retained.holds(getServer())) {
-            generation = retained.start();
+            generation.set(retained.start());
         } else {
             super.startServer();
         }
@@ -86,10 +87,10 @@ final class DevelopmentTomcatServer extends TomcatServer {
 
     @Override
     protected void stopServer() throws Exception {
-        DevelopmentRequestGate.Generation<List<Context>> serving = generation;
+        DevelopmentRequestGate.Generation<List<Context>> serving = generation.get();
         if (serving != null) {
             // the kept server stays for the next generation
-            generation = null;
+            generation.set(null);
             retained.stop(serving);
         } else {
             super.stopServer();
@@ -98,7 +99,7 @@ final class DevelopmentTomcatServer extends TomcatServer {
 
     @Override
     public CompletionStage<?> shutdownGracefully() {
-        DevelopmentRequestGate.Generation<List<Context>> serving = generation;
+        DevelopmentRequestGate.Generation<List<Context>> serving = generation.get();
         if (serving != null) {
             // the kept server keeps accepting: the requests that arrive wait for the next generation
             return retained.retire(serving);
@@ -109,7 +110,7 @@ final class DevelopmentTomcatServer extends TomcatServer {
     @Override
     public boolean isRunning() {
         if (retained.holds(getServer())) {
-            return generation != null;
+            return generation.get() != null;
         }
         return super.isRunning();
     }

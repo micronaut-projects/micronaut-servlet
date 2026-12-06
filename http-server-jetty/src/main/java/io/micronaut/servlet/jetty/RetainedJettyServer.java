@@ -51,6 +51,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The Jetty server kept across the restarts of the application in development mode, with its connectors, so that the
@@ -385,7 +386,7 @@ final class RetainedJettyServer {
                 return;
             }
             long timeout = gate.holdTimeout().toMillis();
-            waiting.timeout = kept.getScheduler().schedule(() -> gate.expire(waiting), timeout, TimeUnit.MILLISECONDS);
+            waiting.timeout.set(kept.getScheduler().schedule(() -> gate.expire(waiting), timeout, TimeUnit.MILLISECONDS));
         }
     }
 
@@ -476,7 +477,7 @@ final class RetainedJettyServer {
         private final Request request;
         private final Response response;
         private final Callback callback;
-        private volatile Scheduler.@Nullable Task timeout;
+        private final AtomicReference<Scheduler.@Nullable Task> timeout = new AtomicReference<>();
 
         HeldRequest(Request request, Response response, Callback callback) {
             this.request = request;
@@ -486,7 +487,7 @@ final class RetainedJettyServer {
 
         @Override
         protected void claimed() {
-            Scheduler.Task task = timeout;
+            Scheduler.Task task = timeout.get();
             if (task != null) {
                 task.cancel();
             }
