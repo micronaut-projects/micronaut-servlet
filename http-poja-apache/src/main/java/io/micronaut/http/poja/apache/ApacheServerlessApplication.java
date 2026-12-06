@@ -187,23 +187,8 @@ public class ApacheServerlessApplication
             SessionInputBuffer inputBuffer
     ) throws IOException {
         try (ApacheResponseContext responseContext = new ApacheResponseContext(configuration, out)) {
-            ApacheServletHttpRequest exchange;
-            try {
-                exchange = new ApacheServletHttpRequest<>(
-                    in, responseContext, inputBuffer, conversionService, messageBodyHandlerRegistry, ioExecutor,
-                    byteBufferFactory, connection, bodySizeLimits, http1Config
-                );
-            } catch (NoPojaRequestException e) {
-                throw e;
-            } catch (Exception e) {
-                // The request could not be framed or parsed, so where the next one starts is unknown: answer it
-                // and close the connection, rather than failing the serving loop
-                LOG.debug("Rejecting a request that could not be parsed", e);
-                if (e instanceof ApacheServletBadRequestException badRequest) {
-                    rejectAndClose(responseContext, in, badRequest.getStatus(), badRequest.getMessage());
-                } else {
-                    rejectAndClose(responseContext, in, HttpStatus.BAD_REQUEST, "HTTP request could not be parsed");
-                }
+            ApacheServletHttpRequest exchange = parseRequest(in, connection, inputBuffer, responseContext);
+            if (exchange == null) {
                 return false;
             }
             try {
@@ -219,21 +204,61 @@ public class ApacheServerlessApplication
             } finally {
                 exchange.close();
             }
-            // If the connection stays open, whatever the application left unread of the body is consumed, so that
-            // the next request is parsed from where this one ends; if it cannot be, the connection is closed.
-            if (!responseContext.connectionClose && !discardBody(exchange, in)) {
-                responseContext.connectionClose = true;
-            }
-            // an application thread still reading the body owns the connection input, so it is not read here then
-            if (responseContext.connectionClose && exchange.detachBody()) {
-                if (exchange.isBodyOverLimit()) {
-                    lingerBody(exchange, in);
-                } else {
-                    discardAvailable(in);
-                }
-            }
-            return !responseContext.connectionClose;
+            return completeExchange(exchange, responseContext, in);
         }
+    }
+
+    /**
+     * Parse the next request, answering one that cannot be parsed.
+     *
+     * @return The request, or {@code null} if it was rejected and the connection is to be closed
+     */
+    private @Nullable ApacheServletHttpRequest<?> parseRequest(
+            InputStream in,
+            PojaConnection connection,
+            SessionInputBuffer inputBuffer,
+            ApacheResponseContext responseContext
+    ) {
+        try {
+            return new ApacheServletHttpRequest<>(
+                in, responseContext, inputBuffer, conversionService, messageBodyHandlerRegistry, ioExecutor,
+                byteBufferFactory, connection, bodySizeLimits, http1Config
+            );
+        } catch (NoPojaRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            // The request could not be framed or parsed, so where the next one starts is unknown: answer it
+            // and close the connection, rather than failing the serving loop
+            LOG.debug("Rejecting a request that could not be parsed", e);
+            if (e instanceof ApacheServletBadRequestException badRequest) {
+                rejectAndClose(responseContext, in, badRequest.getStatus(), badRequest.getMessage());
+            } else {
+                rejectAndClose(responseContext, in, HttpStatus.BAD_REQUEST, "HTTP request could not be parsed");
+            }
+            return null;
+        }
+    }
+
+    /**
+     * Consume what is left of the request body once the response has gone out.
+     *
+     * @return Whether the connection stays open for another request
+     */
+    private boolean completeExchange(ApacheServletHttpRequest<?> exchange, ApacheResponseContext responseContext, InputStream in) {
+        // If the connection stays open, whatever the application left unread of the body is consumed, so that
+        // the next request is parsed from where this one ends; if it cannot be, the connection is closed.
+        if (!responseContext.connectionClose && !discardBody(exchange, in)) {
+            responseContext.connectionClose = true;
+        }
+        // an application thread still reading the body owns the connection input, so it is not read here then
+        if (responseContext.connectionClose && exchange.detachBody()) {
+            if (exchange.isBodyOverLimit()) {
+                lingerBody(exchange, in);
+            } else {
+                discardAvailable(in);
+            }
+        }
+        return !responseContext.connectionClose;
     }
 
     private void failed(ApacheResponseContext responseContext, @Nullable InputStream discardFrom, Exception e) {

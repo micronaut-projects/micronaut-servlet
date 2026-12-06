@@ -146,7 +146,8 @@ public abstract class PojaHttpRequest<B, REQ, RES>
     @Override
     public @NonNull InetSocketAddress getRemoteAddress() {
         InetSocketAddress remote = connection.remoteAddress();
-        return remote != null ? remote : ServletHttpRequest.super.getRemoteAddress();
+        // the server address, as for a request of no known connection
+        return remote != null ? remote : getServerAddress();
     }
 
     @Override
