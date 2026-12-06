@@ -32,6 +32,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -407,6 +408,8 @@ class TomcatLiveReloadTest {
             HttpResponse<byte[]> redirect = get(client, port, "/more-error?kind=redirect");
             assertEquals(302, redirect.statusCode());
             assertTrue(redirect.headers().firstValue("Location").orElse("").endsWith("/plain-writer"));
+            assertFalse(text(redirect).contains("<p>hi</p>"), text(redirect));
+            assertFalse(text(redirect).contains("livereload.js"), text(redirect));
 
             // what was written before a reset is dropped, and the page written after it gets the script
             for (String path : new String[] {"/more-reset", "/more-reset?buffer"}) {
@@ -460,8 +463,9 @@ class TomcatLiveReloadTest {
     }
 
     private static void assertLength(HttpResponse<byte[]> response, String path) {
-        response.headers().firstValue("content-length").ifPresent(length ->
-            assertEquals(response.body().length, Integer.parseInt(length), path));
+        String length = response.headers().firstValue("content-length").orElse(null);
+        assertNotNull(length, path + ": no length");
+        assertEquals(response.body().length, Integer.parseInt(length), path);
     }
 
     private static HttpResponse<byte[]> get(HttpClient client, int port, String path) throws Exception {
