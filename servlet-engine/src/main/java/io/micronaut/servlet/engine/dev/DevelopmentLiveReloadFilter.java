@@ -46,6 +46,7 @@ import java.io.Writer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Adds the LiveReload client script to the HTML pages of the servlet container in development mode, as
@@ -129,7 +130,7 @@ public final class DevelopmentLiveReloadFilter implements Filter {
     private static final class InjectingRequest extends HttpServletRequestWrapper {
         private final InjectingResponse response;
         private volatile boolean async;
-        private volatile @Nullable AsyncContext context;
+        private final AtomicReference<@Nullable AsyncContext> context = new AtomicReference<>();
 
         InjectingRequest(HttpServletRequest request, InjectingResponse response) {
             super(request);
@@ -148,13 +149,13 @@ public final class DevelopmentLiveReloadFilter implements Filter {
             // a request that times out or fails is completed by the container, not through this context
             started.addListener(new ReleasingListener(response));
             AsyncContext finishing = new FinishingAsyncContext(started, response);
-            context = finishing;
+            context.set(finishing);
             return finishing;
         }
 
         @Override
         public AsyncContext getAsyncContext() {
-            AsyncContext finishing = context;
+            AsyncContext finishing = context.get();
             return finishing != null ? finishing : super.getAsyncContext();
         }
     }
