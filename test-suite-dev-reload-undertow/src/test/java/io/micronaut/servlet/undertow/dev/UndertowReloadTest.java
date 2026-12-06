@@ -22,6 +22,7 @@ import io.micronaut.runtime.server.EmbeddedServer;
 import io.micronaut.servlet.undertow.UndertowServer;
 import io.undertow.Undertow;
 import io.undertow.servlet.Servlets;
+import io.undertow.websockets.jsr.WebSocketDeploymentInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -356,7 +357,12 @@ class UndertowReloadTest {
             socket = null;
             again = null;
 
-            ReloadTck.assertRetiredGenerationsCollected(harness);
+            // A frame Undertow could not write at once is given a task that would time the send out, and the task
+            // keeps the closed connection, its session and the generation's WebSocket container until it is due,
+            // after the deployment's default asynchronous send timeout, even once the frame was written: the
+            // retired generation is collected then
+            Duration sendTimeout = Duration.ofMillis(new WebSocketDeploymentInfo().getDefaultAsyncSendTimeout());
+            ReloadTck.assertRetiredGenerationsCollected(harness, sendTimeout.plusSeconds(15));
         }
     }
 
