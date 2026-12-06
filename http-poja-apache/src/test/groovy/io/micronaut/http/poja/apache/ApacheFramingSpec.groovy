@@ -178,14 +178,16 @@ class ApacheFramingSpec extends Specification {
         'HEAD' | true
     }
 
-    void "a Content-Length ignored for a chunked body does not limit the body"() {
+    void "a request with both a Content-Length and a chunked body is refused, and the connection closed"() {
         when:
         String response = serve("POST /framing/echo HTTP/1.1\r\nHost: h\r\nContent-Type: text/plain\r\n" +
-            "Transfer-Encoding: chunked\r\nContent-Length: 0\r\n\r\n5\r\nhello\r\n0\r\n\r\n")
+            "Transfer-Encoding: chunked\r\nContent-Length: 0\r\n\r\n5\r\nhello\r\n0\r\n\r\n" +
+            "GET /framing/get HTTP/1.1\r\nHost: h\r\n\r\n")
 
         then:
-        response.startsWith('HTTP/1.1 200')
-        response.endsWith('echo:hello')
+        response.startsWith('HTTP/1.1 400')
+        response.contains('Connection: close')
+        responses(response) == 1
     }
 
     void "Content-Length #value is refused with 400"() {

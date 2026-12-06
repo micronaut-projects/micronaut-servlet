@@ -56,6 +56,7 @@ import org.apache.catalina.connector.Connector;
 import org.apache.catalina.core.ContainerBase;
 import org.apache.catalina.core.StandardThreadExecutor;
 import org.apache.catalina.startup.Tomcat;
+import org.apache.catalina.valves.ErrorReportValve;
 import org.apache.coyote.AbstractProtocol;
 import org.apache.coyote.http11.AbstractHttp11Protocol;
 import org.apache.coyote.ProtocolHandler;
@@ -81,7 +82,6 @@ public class TomcatFactory extends ServletServerFactory {
     private static final Logger LOG = LoggerFactory.getLogger(TomcatFactory.class);
 
     private static final String HTTPS = "HTTPS";
-    private static final String CLIENT_AUTH = "clientAuth";
     private final @Nullable Router router;
 
     /**
@@ -323,8 +323,7 @@ public class TomcatFactory extends ServletServerFactory {
             newConnector.addSslHostConfig(sslHostConfig);
             newConnector.setSecure(true);
             newConnector.setScheme("https");
-            newConnector.setProperty(CLIENT_AUTH, "false");
-            newConnector.setProperty("sslProtocol", "TLS");
+            // client authentication and the SSL protocol live on the shared SSLHostConfig
             newConnector.setProperty("SSLEnabled", "true");
         }
         if (serverConnector.getProtocolHandler() instanceof AbstractProtocol<?> source
@@ -377,6 +376,12 @@ public class TomcatFactory extends ServletServerFactory {
         Tomcat tomcat = new Tomcat();
         tomcat.getHost().setAutoDeploy(false);
         tomcat.setHostname(getConfiguredHost());
+        // the host only installs its default error report valve when none is configured, so this one replaces it.
+        // The default renders the stack trace and the Tomcat version into error pages the container produces itself
+        ErrorReportValve errorReportValve = new ErrorReportValve();
+        errorReportValve.setShowReport(false);
+        errorReportValve.setShowServerInfo(false);
+        tomcat.getHost().getPipeline().addValve(errorReportValve);
         return tomcat;
     }
 
@@ -416,21 +421,24 @@ public class TomcatFactory extends ServletServerFactory {
         applyConfiguredHost(httpsConnector);
         httpsConnector.setSecure(true);
         httpsConnector.setScheme("https");
-        httpsConnector.setProperty(CLIENT_AUTH, "false");
-        httpsConnector.setProperty("sslProtocol", protocol);
         httpsConnector.setProperty("SSLEnabled", "true");
+        // Tomcat 10.1+ no longer supports the per-connector SSL attributes (clientAuth, sslProtocol),
+        // so they must be configured on the SSLHostConfig
+        sslHostConfig.setSslProtocol(protocol);
+        sslConfiguration.getProtocols().ifPresent(protocols ->
+            // "+" rather than ",", which Tomcat only accepts for compatibility and warns about for each protocol after the first
+            sslHostConfig.setProtocols(String.join("+", protocols))
+        );
         sslConfiguration.getCiphers().ifPresent(cyphers ->
             sslHostConfig.setCiphers(String.join(",", cyphers))
         );
-        sslConfiguration.getClientAuthentication().ifPresent(ca ->
-            httpsConnector.setProperty(CLIENT_AUTH, ca == ClientAuthentication.WANT ? "want" : "true")
-        );
+        sslHostConfig.setCertificateVerification(certificateVerification(sslConfiguration.getClientAuthentication().orElse(null)));
 
 
         SslConfiguration.KeyStoreConfiguration keyStoreConfig = sslConfiguration.getKeyStore();
         keyStoreConfig.getPassword().ifPresent(certificate::setCertificateKeystorePassword);
         keyStoreConfig.getPath().ifPresent(certificate::setCertificateKeystoreFile);
-        keyStoreConfig.getProvider().ifPresent(certificate::setCertificateKeystorePassword);
+        keyStoreConfig.getProvider().ifPresent(certificate::setCertificateKeystoreProvider);
         keyStoreConfig.getType().ifPresent(certificate::setCertificateKeystoreType);
 
         SslConfiguration.TrustStoreConfiguration trustStore = sslConfiguration.getTrustStore();
@@ -443,5 +451,17 @@ public class TomcatFactory extends ServletServerFactory {
         keyConfig.getAlias().ifPresent(certificate::setCertificateKeyAlias);
         keyConfig.getPassword().ifPresent(certificate::setCertificateKeyPassword);
         return httpsConnector;
+    }
+
+    private static String certificateVerification(@Nullable ClientAuthentication clientAuthentication) {
+        // unset means no client certificate is requested, like Undertow (NOT_REQUESTED); note that Jetty instead
+        // defaults to NEED when micronaut.ssl.client-authentication is not configured
+        if (clientAuthentication == null) {
+            return "none";
+        }
+        return switch (clientAuthentication) {
+            case NEED -> "required";
+            case WANT -> "optional";
+        };
     }
 }
