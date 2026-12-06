@@ -191,27 +191,37 @@ final class RetainedTomcatServer {
                 kept.start();
                 return contexts(kept.getHost());
             }
-            Host host = kept.getHost();
-            try {
-                for (Context context : contexts) {
-                    // starts it, and maps it once started
-                    host.addChild(context);
-                    if (!context.getState().isAvailable()) {
-                        throw new LifecycleException("The context " + context.getName() + " of the generation did not start");
-                    }
-                }
-            } catch (LifecycleException | RuntimeException e) {
-                // a context that failed to start stays in the host, where the next generation's would clash with it
-                for (Context context : contexts) {
-                    if (context.getParent() == host) {
-                        host.removeChild(context);
-                    }
-                }
-                throw e;
-            }
+            deploy(kept.getHost(), contexts);
             return contexts;
         });
         return gate.start(deployed);
+    }
+
+    /**
+     * Deploys the contexts of a generation to the kept host, or none of them if one does not start.
+     *
+     * @param host The host
+     * @param contexts The contexts
+     * @throws LifecycleException If a context cannot start
+     */
+    private static void deploy(Host host, List<Context> contexts) throws LifecycleException {
+        try {
+            for (Context context : contexts) {
+                // starts it, and maps it once started
+                host.addChild(context);
+                if (!context.getState().isAvailable()) {
+                    throw new LifecycleException("The context " + context.getName() + " of the generation did not start");
+                }
+            }
+        } catch (LifecycleException | RuntimeException e) {
+            // a context that failed to start stays in the host, where the next generation's would clash with it
+            for (Context context : contexts) {
+                if (context.getParent() == host) {
+                    host.removeChild(context);
+                }
+            }
+            throw e;
+        }
     }
 
     /**
