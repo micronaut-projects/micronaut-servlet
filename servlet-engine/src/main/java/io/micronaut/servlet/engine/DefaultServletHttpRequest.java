@@ -878,28 +878,34 @@ public final class DefaultServletHttpRequest<B> implements
         if (unboundedForm != null || !mayHaveBody() || !isUrlEncodedForm()) {
             return;
         }
-        byte[] bytes;
+        this.unboundedForm = decodeForm(readFormBytes());
+    }
+
+    /**
+     * @return The bytes of the URL-encoded form, read within the limits
+     */
+    private byte[] readFormBytes() {
         if (formReadsInline) {
             // a small form with a declared length is the byte body, read on the container thread: decoded from a copy
             // of it, the fields are the same whether the route, a filter or the parameters read it first
             try (CloseableAvailableByteBody copy = ((AvailableByteBody) byteBody()).split()) {
-                bytes = copy.toByteArray();
+                return copy.toByteArray();
             }
         } else if (formCopy != null) {
             // streamed through a ReadListener: decoded from the copy of the body taken for it, within the buffer
             // limit, whether or not a filter read the body first
             CloseableByteBody copy = formCopy;
             formCopy = null;
-            bytes = buffer(copy);
+            return buffer(copy);
         } else if (bodyStreamOpened) {
             // e.g. a filter read a copy of the body: the bytes went to the byte body, the container's stream is
             // consumed, so the form is decoded from a copy of the byte body, which the buffer limit bounds
-            bytes = buffer(byteBody().split(ByteBody.SplitBackpressureMode.FASTEST));
+            return buffer(byteBody().split(ByteBody.SplitBackpressureMode.FASTEST));
         } else {
             // the whole form is held in memory, so it is bounded by the buffer limit. The container's stream is not
             // closed: a container like Undertow would read the rest of the body to its end to close it
             try {
-                bytes = readLimited(delegate.getInputStream(), Math.min(maxBodySize, maxBufferSize));
+                return readLimited(delegate.getInputStream(), Math.min(maxBodySize, maxBufferSize));
             } catch (ContentLengthExceededException e) {
                 // the rest of the body is not drained, the connection is closed instead
                 bodyBeyondDrainLimit = true;
@@ -908,6 +914,13 @@ public final class DefaultServletHttpRequest<B> implements
                 throw new InternalServerException("Error reading request body: " + e.getMessage(), e);
             }
         }
+    }
+
+    /**
+     * @param bytes The URL-encoded form
+     * @return Its fields after the query parameters the container parsed, in order
+     */
+    private Map<String, List<String>> decodeForm(byte[] bytes) {
         Map<String, List<String>> fields = new LinkedHashMap<>();
         delegate.getParameterMap().forEach((name, values) -> fields.put(name, new ArrayList<>(Arrays.asList(values))));
         Charset charset = getCharacterEncoding();
@@ -924,7 +937,7 @@ public final class DefaultServletHttpRequest<B> implements
             String value = equals == -1 ? "" : BufferedFormDecoder.decodeComponent(pair.substring(equals + 1), charset);
             fields.computeIfAbsent(name, k -> new ArrayList<>(1)).add(value);
         }
-        this.unboundedForm = fields;
+        return fields;
     }
 
     // the stream of the container is not closed, see readUnboundedForm
@@ -1006,6 +1019,7 @@ public final class DefaultServletHttpRequest<B> implements
      * a filter continued with, the request it is a view of
      */
     @Internal
+    @SuppressWarnings("java:S1452") // the types of the exchange of an arbitrary request are not known
     public static @Nullable ServletExchange<?, ?> exchangeOf(HttpRequest<?> request) {
         if (request instanceof ServletExchange<?, ?> exchange) {
             return exchange;

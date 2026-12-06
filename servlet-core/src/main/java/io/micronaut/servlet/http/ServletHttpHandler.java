@@ -245,7 +245,11 @@ public abstract class ServletHttpHandler<REQ, RES> implements AutoCloseable, Lif
             servletResponse.status(byteBodyResponse.code(), byteBodyResponse.reason());
             copyHeaders(byteBodyResponse.getHeaders(), servletResponse.getHeaders(), exchange);
         }
-        ByteBody body = byteBodyResponse.byteBody();
+        writeBody(byteBodyResponse.byteBody(), exchange, async, onContainerThread, onComplete);
+    }
+
+    private static void writeBody(ByteBody body, ServletExchange<?, ?> exchange, boolean async, boolean onContainerThread, Runnable onComplete) {
+        ServletHttpResponse<?, ?> servletResponse = exchange.getResponse();
         if (body instanceof AvailableByteBody available && available.length() == 0) {
             // special case, don't call getOutputStream. the controller may have written manually.
             if (body instanceof CloseableByteBody closeable) {
@@ -266,26 +270,35 @@ public abstract class ServletHttpHandler<REQ, RES> implements AutoCloseable, Lif
             // a body that is still being produced is written as it arrives, through a WriteListener; a body that
             // is already complete is written below on this thread instead, because the listener costs a dispatch
             // through the container on every response and buys nothing when there is nothing to wait for
-            servletResponse.stream(body.move()).whenComplete((ignored, t) -> {
-                if (t != null) {
-                    logWriteFailure(t);
-                    // the body was being streamed: some of it may be in the container's buffer only, which does
-                    // not report the response committed, but the response cannot be answered with an error any more
-                    abort(exchange, t);
-                }
-                onComplete.run();
-            });
+            stream(body, exchange, onComplete);
         } else {
-            try {
-                writeBlocking(body, servletResponse);
-            } catch (RuntimeException t) {
-                if (!servletResponse.isCommitted()) {
-                    throw t;
-                }
+            writeInline(body, exchange);
+            onComplete.run();
+        }
+    }
+
+    private static void stream(ByteBody body, ServletExchange<?, ?> exchange, Runnable onComplete) {
+        exchange.getResponse().stream(body.move()).whenComplete((ignored, t) -> {
+            if (t != null) {
                 logWriteFailure(t);
-                abortCommitted(exchange, servletResponse, t);
+                // the body was being streamed: some of it may be in the container's buffer only, which does
+                // not report the response committed, but the response cannot be answered with an error any more
+                abort(exchange, t);
             }
             onComplete.run();
+        });
+    }
+
+    private static void writeInline(ByteBody body, ServletExchange<?, ?> exchange) {
+        ServletHttpResponse<?, ?> servletResponse = exchange.getResponse();
+        try {
+            writeBlocking(body, servletResponse);
+        } catch (RuntimeException t) {
+            if (!servletResponse.isCommitted()) {
+                throw t;
+            }
+            logWriteFailure(t);
+            abortCommitted(exchange, servletResponse, t);
         }
     }
 
