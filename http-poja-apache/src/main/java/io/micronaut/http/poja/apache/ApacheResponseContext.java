@@ -16,6 +16,7 @@
 package io.micronaut.http.poja.apache;
 
 import io.micronaut.http.HttpHeaders;
+import io.micronaut.http.HttpStatus;
 import io.micronaut.http.server.exceptions.HttpServerException;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.Header;
@@ -23,8 +24,10 @@ import org.apache.hc.core5.http.HttpException;
 import org.apache.hc.core5.http.impl.io.ChunkedOutputStream;
 import org.apache.hc.core5.http.impl.io.ContentLengthOutputStream;
 import org.apache.hc.core5.http.impl.io.DefaultHttpResponseWriter;
+import org.apache.hc.core5.http.impl.io.IdentityOutputStream;
 import org.apache.hc.core5.http.impl.io.SessionOutputBufferImpl;
 import org.apache.hc.core5.http.io.SessionOutputBuffer;
+import org.apache.hc.core5.http.message.BasicClassicHttpResponse;
 import org.jspecify.annotations.Nullable;
 
 import java.io.Closeable;
@@ -33,15 +36,12 @@ import java.io.OutputStream;
 
 final class ApacheResponseContext implements Closeable {
     boolean connectionClose = false;
+    // the request is HTTP/1.0, so a body without a length is delimited by closing the connection, never chunked
+    boolean closeDelimited = false;
     /**
      * Whether the request was a {@code HEAD} request, whose response has the headers of a {@code GET} but no body.
      */
     boolean headRequest = false;
-    /**
-     * Run once the response is sent and before the connection is closed, e.g. to read some of an unread body.
-     */
-    @Nullable
-    Runnable beforeClose;
     @Nullable
     ApacheServletHttpResponse<?> primaryResponse;
 
@@ -54,21 +54,38 @@ final class ApacheResponseContext implements Closeable {
      * the body, so that the client sees a truncated response rather than one that looks complete.
      */
     private boolean aborted;
-    /**
-     * Whether the body was ended and the response sent, see {@link #send()}.
-     */
-    private boolean sent;
 
     ApacheResponseContext(ApacheServletConfiguration configuration, OutputStream out) {
         this.out = out;
         outputBuffer = new SessionOutputBufferImpl(configuration.outputBufferSize());
     }
 
-    boolean isCommitted() {
+    synchronized boolean isCommitted() {
         return bodyStream != null;
     }
 
-    OutputStream commit(ClassicHttpResponse headers) throws IOException {
+    /**
+     * Send the interim {@code 100 Continue} response a client sending {@code Expect: 100-continue} waits for
+     * before it sends the body, unless the final response has already been committed.
+     *
+     * @return Whether the interim response was sent
+     * @throws IOException If the response could not be written
+     */
+    synchronized boolean sendContinue() throws IOException {
+        if (isCommitted()) {
+            return false;
+        }
+        try {
+            new DefaultHttpResponseWriter().write(new BasicClassicHttpResponse(HttpStatus.CONTINUE.getCode(), "Continue"), outputBuffer, out);
+        } catch (HttpException e) {
+            throw new HttpServerException("Could not write the 100 Continue response", e);
+        }
+        outputBuffer.flush(out);
+        out.flush();
+        return true;
+    }
+
+    synchronized OutputStream commit(ClassicHttpResponse headers) throws IOException {
         if (isCommitted()) {
             throw new IllegalStateException("Response has already been committed");
         }
@@ -85,7 +102,12 @@ final class ApacheResponseContext implements Closeable {
         long contentLength = contentLengthStr == null ? -1 : Long.parseLong(contentLengthStr.getValue());
         if (contentLength < 0 && !bodiless) {
             headers.removeHeaders(HttpHeaders.CONTENT_LENGTH);
-            headers.addHeader(HttpHeaders.TRANSFER_ENCODING, "chunked");
+            if (closeDelimited) {
+                // RFC 9112 section 6.1: no Transfer-Encoding in a response to an HTTP/1.0 request
+                connectionClose = true;
+            } else {
+                headers.addHeader(HttpHeaders.TRANSFER_ENCODING, "chunked");
+            }
         }
 
         Header connection = headers.getFirstHeader(HttpHeaders.CONNECTION);
@@ -100,59 +122,74 @@ final class ApacheResponseContext implements Closeable {
             throw new HttpServerException("Could not write response headers", e);
         }
 
+        OutputStream s;
         if (bodiless) {
             // what the route writes is dropped, the headers stay those of the body it would have had
-            OutputStream s = OutputStream.nullOutputStream();
-            bodyStream = s;
-            return s;
+            s = OutputStream.nullOutputStream();
+        } else if (contentLength >= 0) {
+            s = new ContentLengthOutputStream(outputBuffer, out, contentLength);
+        } else if (closeDelimited) {
+            s = new IdentityOutputStream(outputBuffer, out);
+        } else {
+            s = new ChunkedOutputStream(outputBuffer, out, 0);
         }
-        OutputStream s = contentLength < 0 ? new ChunkedOutputStream(outputBuffer, out, 0) : new ContentLengthOutputStream(outputBuffer, out, contentLength);
         bodyStream = s;
         return s;
     }
 
     /**
-     * Drops the connection once what was written of the body is sent, without the end of the body.
+     * Complete the response body and send it, leaving the connection open: the response goes out before what is
+     * left of the request body is read, since a client may only send the rest of its body once it has the response,
+     * e.g. after a route that rejected the request before reading it.
+     *
+     * @throws IOException If the response could not be written
+     */
+    void finish() throws IOException {
+        if (aborted) {
+            return;
+        }
+        if (bodyStream != null) {
+            bodyStream.close();
+        }
+        outputBuffer.flush(out);
+        out.flush();
+    }
+
+    /**
+     * Give up on the response: the connection is closed without completing it, so that a client sees a response
+     * that failed part way as truncated rather than as complete.
      */
     void abort() {
         aborted = true;
         connectionClose = true;
     }
 
-    /**
-     * Ends the body and sends the response, before what is left of the request body is read: a client may only send
-     * the rest of its body once it has the response, e.g. after a route that rejected the request before reading it.
-     *
-     * @throws IOException If the response cannot be sent
-     */
-    void send() throws IOException {
-        if (bodyStream == null || aborted || sent) {
-            return;
+    private void flushQuietly() {
+        // what was written so far is sent, without the end of the body
+        try {
+            if (bodyStream != null) {
+                bodyStream.flush();
+            }
+            outputBuffer.flush(out);
+            out.flush();
+        } catch (IOException e) {
+            // the connection is gone already
         }
-        sent = true;
-        bodyStream.close();
-        outputBuffer.flush(out);
-        out.flush();
     }
 
     @Override
     public void close() throws IOException {
-        if (bodyStream != null) {
-            if (aborted) {
-                // the chunks written so far, but not the last chunk that would end the body
-                bodyStream.flush();
-            } else if (!sent) {
-                bodyStream.close();
-            }
+        if (aborted) {
+            flushQuietly();
+        } else {
+            finish();
         }
-        outputBuffer.flush(out);
-
         if (connectionClose) {
-            out.flush();
-            if (beforeClose != null && !aborted) {
-                beforeClose.run();
+            try {
+                out.close();
+            } catch (IOException e) {
+                // the connection is gone already
             }
-            out.close();
         }
     }
 }
