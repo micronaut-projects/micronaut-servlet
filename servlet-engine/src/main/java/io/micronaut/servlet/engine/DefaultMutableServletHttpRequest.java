@@ -107,10 +107,9 @@ final class DefaultMutableServletHttpRequest<B> implements MutableServletHttpReq
         this.uri = view.uri;
         this.body = view.body;
         this.bodySet = view.bodySet;
-        if (view.cookies != null) {
-            this.cookies = new SimpleCookies(view.conversionService);
-            view.cookies.getAll().forEach(cookie -> this.cookies.put(cookie.getName(), cookie));
-        }
+        // copied from those of the view when first asked for, through parametersSource
+        this.parameters = null;
+        this.cookies = view.cookies == null ? null : copyOf(view.cookies, view.conversionService);
     }
 
     private DefaultMutableServletHttpRequest(DefaultServletHttpRequest<B> servletHttpRequest,
@@ -128,6 +127,12 @@ final class DefaultMutableServletHttpRequest<B> implements MutableServletHttpReq
             }
         });
         this.headers = newHeaders;
+    }
+
+    private static SimpleCookies copyOf(SimpleCookies cookies, ConversionService conversionService) {
+        SimpleCookies copy = new SimpleCookies(conversionService);
+        cookies.getAll().forEach(cookie -> copy.put(cookie.getName(), cookie));
+        return copy;
     }
 
     private static Map<CharSequence, List<String>> copyValues(ConvertibleMultiValues<String> params) {

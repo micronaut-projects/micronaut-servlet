@@ -170,19 +170,9 @@ public final class BufferedFormDecoder {
             String header = line.substring(0, colon).trim().toLowerCase(Locale.ROOT);
             String value = line.substring(colon + 1).trim();
             if (header.equals("content-disposition")) {
-                for (String parameter : value.split(";")) {
-                    int equals = parameter.indexOf('=');
-                    if (equals < 0) {
-                        continue;
-                    }
-                    String key = parameter.substring(0, equals).trim().toLowerCase(Locale.ROOT);
-                    String parameterValue = unquote(parameter.substring(equals + 1).trim());
-                    if (key.equals("name")) {
-                        name = parameterValue;
-                    } else if (key.equals("filename")) {
-                        fileName = parameterValue;
-                    }
-                }
+                String[] names = dispositionNames(value, name, fileName);
+                name = names[0];
+                fileName = names[1];
             } else if (header.equals("content-type")) {
                 contentType = MediaType.of(value);
             }
@@ -191,6 +181,31 @@ public final class BufferedFormDecoder {
             throw badRequest("A part of the multipart form has no name");
         }
         return new FormFieldMetadata(name, fileName, contentType);
+    }
+
+    /**
+     * The name and file name a {@code Content-Disposition} header gives a part.
+     *
+     * @param value The value of the header
+     * @param name The name so far
+     * @param fileName The file name so far
+     * @return The name and the file name, either {@code null} if there is none
+     */
+    private static @Nullable String[] dispositionNames(String value, @Nullable String name, @Nullable String fileName) {
+        String[] names = {name, fileName};
+        for (String parameter : value.split(";")) {
+            int equals = parameter.indexOf('=');
+            if (equals < 0) {
+                continue;
+            }
+            String key = parameter.substring(0, equals).trim().toLowerCase(Locale.ROOT);
+            if (key.equals("name")) {
+                names[0] = unquote(parameter.substring(equals + 1).trim());
+            } else if (key.equals("filename")) {
+                names[1] = unquote(parameter.substring(equals + 1).trim());
+            }
+        }
+        return names;
     }
 
     private static String unquote(String value) {
