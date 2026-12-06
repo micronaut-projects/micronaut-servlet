@@ -283,5 +283,10 @@
     "type": "io.micronaut.servlet.http.ServletHttpHandler",
     "member": "Constructor io.micronaut.servlet.http.ServletHttpHandler(io.micronaut.context.ApplicationContext)",
     "reason": "Removed deprecated code for Micronaut Framework 5."
+  },
+  {
+    "type": "io.micronaut.http.poja.$PojaBinderRegistry$Definition",
+    "member": "Method io.micronaut.http.poja.$PojaBinderRegistry$Definition.isEnabled(io.micronaut.context.BeanContext)",
+    "reason": "Generated bean definition of an internal, package-private bean: it now has a requirement, so the generated condition check replaces this override."
   }
 ]
