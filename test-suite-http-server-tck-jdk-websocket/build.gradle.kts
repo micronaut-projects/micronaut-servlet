@@ -12,4 +12,6 @@ dependencies {
     testImplementation(libs.robaho.httpserver)
     testImplementation(libs.managed.jakarta.websocket.api)
     testImplementation(libs.managed.jakarta.websocket.client.api)
+    // the @ServerEndpoint of the test of the session API
+    testAnnotationProcessor(projects.micronautServletProcessor)
 }
