@@ -35,6 +35,7 @@ import io.undertow.Handlers;
 import io.undertow.Undertow;
 import io.undertow.UndertowOptions;
 import io.undertow.server.HttpHandler;
+import io.undertow.server.HttpServerExchange;
 import io.undertow.server.handlers.GracefulShutdownHandler;
 import io.undertow.server.handlers.accesslog.AccessLogHandler;
 import io.undertow.server.handlers.encoding.ContentEncodingProvider;
@@ -42,6 +43,7 @@ import io.undertow.server.handlers.encoding.ContentEncodingRepository;
 import io.undertow.server.handlers.encoding.EncodingHandler;
 import io.undertow.server.handlers.encoding.GzipEncodingProvider;
 import io.undertow.predicate.Predicate;
+import io.undertow.util.ConduitFactory;
 import io.undertow.util.HeaderMap;
 import io.undertow.util.Headers;
 
@@ -65,6 +67,7 @@ import org.xnio.Option;
 import org.xnio.Options;
 import org.xnio.Sequence;
 import org.xnio.SslClientAuthMode;
+import org.xnio.conduits.StreamSinkConduit;
 
 /**
  * Factory for the undertow server.
@@ -290,13 +293,56 @@ public class UndertowFactory extends ServletServerFactory {
         if (compression == null || !compression.isEnabled()) {
             return httpHandler;
         }
-        Set<String> contentTypes = compression.getContentTypes();
-        long threshold = compression.getThreshold();
-        // Undertow's own size predicates read the request, so the response is inspected here instead: a body is
-        // worth compressing when its type benefits and it is large enough to pay for the encoding. The response
-        // headers are available because Undertow resolves this predicate when it wraps the response conduit, as
-        // the response is committed after the handler has run, not when the EncodingHandler receives the request
-        Predicate compressible = exchange -> {
+        Predicate compressible = compressible(compression.getContentTypes(), compression.getThreshold());
+        ContentEncodingProvider weakEtagGzip = weakEtagGzip();
+        HttpHandler encoding = new EncodingHandler(new ContentEncodingRepository()
+            .addEncodingHandler(
+                "gzip",
+                weakEtagGzip,
+                GZIP_ENCODING_PRIORITY,
+                compressible
+            ))
+            .setNext(httpHandler)
+            // RFC 9110 12.5.3: without an acceptable encoding the Accept-Encoding header is disregarded and the
+            // response is sent as it is, rather than answered with 406
+            .setNoEncodingHandler(httpHandler);
+        return exchange -> {
+            // added before the encoding handler adds its own, so it sees the headers that one sets
+            exchange.addResponseWrapper(UndertowFactory::withoutIdentityEncoding);
+            encoding.handleRequest(exchange);
+        };
+    }
+
+    /**
+     * Drops a {@code Content-Encoding: identity} header: identity is not a content coding a response names
+     * (RFC 9110 8.4.1), Undertow sets it when the client asked for it.
+     *
+     * @param factory The factory of the wrapped conduit
+     * @param exchange The exchange
+     * @return The conduit
+     */
+    private static StreamSinkConduit withoutIdentityEncoding(ConduitFactory<StreamSinkConduit> factory, HttpServerExchange exchange) {
+        HeaderMap headers = exchange.getResponseHeaders();
+        String contentEncoding = headers.getFirst(Headers.CONTENT_ENCODING);
+        if (contentEncoding != null && Headers.IDENTITY.equalToString(contentEncoding.trim())) {
+            headers.remove(Headers.CONTENT_ENCODING);
+        }
+        return factory.create();
+    }
+
+    /**
+     * Whether a response is worth compressing: its type benefits and it is large enough to pay for the encoding.
+     *
+     * <p>Undertow's own size predicates read the request, so the response is inspected here instead. The response
+     * headers are available because Undertow resolves this predicate when it wraps the response conduit, as the
+     * response is committed after the handler has run, not when the EncodingHandler receives the request.</p>
+     *
+     * @param contentTypes The content types to compress
+     * @param threshold The size from which a body is compressed
+     * @return The predicate
+     */
+    private static Predicate compressible(Set<String> contentTypes, long threshold) {
+        return exchange -> {
             String contentType = exchange.getResponseHeaders().getFirst(Headers.CONTENT_TYPE);
             if (contentType == null) {
                 return false;
@@ -316,40 +362,23 @@ public class UndertowFactory extends ServletServerFactory {
                 return true;
             }
         };
+    }
+
+    /**
+     * Gzip that weakens a strong entity tag: the compressed bytes are not those a strong entity tag names, so the
+     * tag of a response compressed on the fly is the weak tag of the resource, as on the Netty server and Tomcat.
+     *
+     * @return The encoding provider
+     */
+    private static ContentEncodingProvider weakEtagGzip() {
         ContentEncodingProvider gzip = new GzipEncodingProvider();
-        // the compressed bytes are not those a strong entity tag names: the tag of a response compressed on the fly
-        // is the weak tag of the resource, as on the Netty server and Tomcat
-        ContentEncodingProvider weakEtagGzip = () -> (factory, exchange) -> {
+        return () -> (factory, exchange) -> {
             HeaderMap headers = exchange.getResponseHeaders();
             String etag = headers.getFirst(Headers.ETAG);
             if (etag != null && !etag.startsWith("W/")) {
                 headers.put(Headers.ETAG, "W/" + etag);
             }
             return gzip.getResponseWrapper().wrap(factory, exchange);
-        };
-        HttpHandler encoding = new EncodingHandler(new ContentEncodingRepository()
-            .addEncodingHandler(
-                "gzip",
-                weakEtagGzip,
-                GZIP_ENCODING_PRIORITY,
-                compressible
-            ))
-            .setNext(httpHandler)
-            // RFC 9110 12.5.3: without an acceptable encoding the Accept-Encoding header is disregarded and the
-            // response is sent as it is, rather than answered with 406
-            .setNoEncodingHandler(httpHandler);
-        return exchange -> {
-            // added before the encoding handler adds its own, so it sees the headers that one sets: identity is
-            // not a content coding a response names (RFC 9110 8.4.1), Undertow sets it when the client asked for it
-            exchange.addResponseWrapper((factory, ex) -> {
-                HeaderMap headers = ex.getResponseHeaders();
-                String contentEncoding = headers.getFirst(Headers.CONTENT_ENCODING);
-                if (contentEncoding != null && Headers.IDENTITY.equalToString(contentEncoding.trim())) {
-                    headers.remove(Headers.CONTENT_ENCODING);
-                }
-                return factory.create();
-            });
-            encoding.handleRequest(exchange);
         };
     }
 

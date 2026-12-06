@@ -16,8 +16,9 @@ configurations.all {
 // quality checks, so the 1260 TCK tests that drive the servlet engine hardest would otherwise record nothing
 // against the classes they exercise, leaving the request and response pipeline looking untested when it is the
 // most heavily exercised code in the repository. Enrol the suites here so their coverage counts.
+// The development mode suites likewise run the reload support of the servers, which no other test reaches.
 dependencies {
-    subprojects.findAll { it.path.startsWith(':test-suite-http-server-tck') }.each {
+    subprojects.findAll { it.path.startsWith(':test-suite-http-server-tck') || it.path.startsWith(':test-suite-dev-reload') }.each {
         jacocoAggregation it
     }
 }
