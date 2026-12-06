@@ -37,6 +37,7 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Builds the Jetty server of a generation of the application in development mode, in place of
@@ -112,27 +113,27 @@ final class DevelopmentJettyFactory {
      */
     private static final class BuildLoader extends ClassLoader {
 
-        private volatile @Nullable ClassLoader generation;
+        private final AtomicReference<@Nullable ClassLoader> generation;
 
         BuildLoader(ClassLoader library, @Nullable ClassLoader generation) {
             super(library);
-            this.generation = generation;
+            this.generation = new AtomicReference<>(generation);
         }
 
         void release() {
-            generation = null;
+            generation.set(null);
         }
 
         @Override
         public @Nullable URL getResource(String name) {
-            ClassLoader loader = generation;
+            ClassLoader loader = generation.get();
             URL url = loader != null ? loader.getResource(name) : null;
             return url != null ? url : super.getResource(name);
         }
 
         @Override
         public Enumeration<URL> getResources(String name) throws IOException {
-            ClassLoader loader = generation;
+            ClassLoader loader = generation.get();
             if (loader == null || loader == getParent()) {
                 return super.getResources(name);
             }

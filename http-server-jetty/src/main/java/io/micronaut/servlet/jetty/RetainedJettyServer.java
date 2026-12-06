@@ -54,6 +54,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -110,7 +111,7 @@ final class RetainedJettyServer {
     private final List<HeldRequest> held = new ArrayList<>();
     private @Nullable Server server;
     private @Nullable String connectors;
-    private volatile @Nullable Generation current;
+    private final AtomicReference<@Nullable Generation> current = new AtomicReference<>();
     /**
      * The handlers of the generation that uses the server, until it starts.
      */
@@ -125,7 +126,7 @@ final class RetainedJettyServer {
     /**
      * The development launcher's admission: requests wait while a batch of changes compiles and applies.
      */
-    private volatile @Nullable RequestAdmission admission;
+    private final AtomicReference<@Nullable RequestAdmission> admission = new AtomicReference<>();
 
     /**
      * Created once, as the first generation starts, and kept from then on.
@@ -140,16 +141,16 @@ final class RetainedJettyServer {
      * @param admission The admission, if any
      */
     void admission(@Nullable RequestAdmission admission) {
-        this.admission = admission;
+        this.admission.set(admission);
     }
 
     private Duration holdTimeout() {
-        RequestAdmission current = admission;
+        RequestAdmission current = admission.get();
         return current != null ? current.holdTimeout() : DEFAULT_HOLD_TIMEOUT;
     }
 
     private Duration drainTimeout() {
-        RequestAdmission current = admission;
+        RequestAdmission current = admission.get();
         return current != null ? current.drainTimeout() : DEFAULT_DRAIN_TIMEOUT;
     }
 
@@ -255,7 +256,7 @@ final class RetainedJettyServer {
         Generation generation = new Generation(handler, log, executor);
         List<HeldRequest> waiting;
         synchronized (lock) {
-            current = generation;
+            current.set(generation);
             waiting = new ArrayList<>(held);
             held.clear();
         }
@@ -273,8 +274,8 @@ final class RetainedJettyServer {
      */
     CompletableFuture<Void> retire(Generation generation) {
         synchronized (lock) {
-            if (current == generation) {
-                current = null;
+            if (current.get() == generation) {
+                current.set(null);
             }
         }
         return generation.retire();
@@ -318,10 +319,10 @@ final class RetainedJettyServer {
         List<HeldRequest> waiting;
         synchronized (lock) {
             released = server;
-            running = current;
+            running = current.get();
             server = null;
             connectors = null;
-            current = null;
+            current.set(null);
             staged = null;
             stagedLog = null;
             stagedExecutor = null;
@@ -388,7 +389,7 @@ final class RetainedJettyServer {
         HeldRequest waiting = new HeldRequest(request, response, callback);
         Server kept;
         synchronized (lock) {
-            Generation running = current;
+            Generation running = current.get();
             if (running != null) {
                 return running;
             }
@@ -403,12 +404,12 @@ final class RetainedJettyServer {
             return null;
         }
         Duration timeout = holdTimeout();
-        waiting.timeout = kept.getScheduler().schedule(() -> {
+        waiting.timeout.set(kept.getScheduler().schedule(() -> {
             synchronized (lock) {
                 held.remove(waiting);
             }
             waiting.unavailable("The application is restarting and did not finish within " + timeout.toMillis() + " ms; retry shortly.");
-        }, timeout.toMillis(), TimeUnit.MILLISECONDS);
+        }, timeout.toMillis(), TimeUnit.MILLISECONDS));
         return null;
     }
 
@@ -427,9 +428,9 @@ final class RetainedJettyServer {
             return;
         }
         Duration timeout = holdTimeout();
-        waiting.timeout = kept.getScheduler().schedule(
+        waiting.timeout.set(kept.getScheduler().schedule(
             () -> waiting.unavailable("The application is reloading and did not finish within " + timeout.toMillis() + " ms; retry shortly."),
-            timeout.toMillis(), TimeUnit.MILLISECONDS);
+            timeout.toMillis(), TimeUnit.MILLISECONDS));
         batch.whenAdmitted().thenRun(() -> admitted(kept, waiting));
     }
 
@@ -444,7 +445,7 @@ final class RetainedJettyServer {
             // answered with a 503 meanwhile
             return;
         }
-        Generation running = current;
+        Generation running = current.get();
         Generation entered = running != null && running.enter() ? running : null;
         try {
             kept.getThreadPool().execute(() -> {
@@ -472,7 +473,7 @@ final class RetainedJettyServer {
             kept.getThreadPool().execute(() -> {
                 if (request.claim()) {
                     try {
-                        if (!gate.handleOn(current, request.request, request.response, request.callback)) {
+                        if (!gate.handleOn(current.get(), request.request, request.response, request.callback)) {
                             Response.writeError(request.request, request.response, request.callback, HttpStatus.NOT_FOUND_404);
                         }
                     } catch (Throwable e) {
@@ -493,13 +494,13 @@ final class RetainedJettyServer {
 
         @Override
         public boolean handle(Request request, Response response, Callback callback) throws Exception {
-            RequestAdmission batch = admission;
+            RequestAdmission batch = admission.get();
             if (batch != null && !batch.isAdmitted()) {
                 // a batch of changes compiles or applies: the running generation may be about to be replaced
                 holdForAdmission(batch, request, response, callback);
                 return true;
             }
-            Generation running = current;
+            Generation running = current.get();
             if (running == null) {
                 running = hold(request, response, callback);
                 if (running == null) {
@@ -541,7 +542,7 @@ final class RetainedJettyServer {
     private final class GenerationRequestLog implements RequestLog {
         @Override
         public void log(Request request, Response response) {
-            Generation running = request.getAttribute(GENERATION_ATTRIBUTE) instanceof Generation served ? served : current;
+            Generation running = request.getAttribute(GENERATION_ATTRIBUTE) instanceof Generation served ? served : current.get();
             RequestLog log = running == null ? null : running.requestLog;
             if (log != null) {
                 log.log(request, response);
@@ -559,7 +560,7 @@ final class RetainedJettyServer {
 
         @Override
         public void execute(Runnable task) {
-            Generation running = current;
+            Generation running = current.get();
             Executor executor = running == null ? null : running.executor;
             if (executor != null) {
                 try {
@@ -681,7 +682,7 @@ final class RetainedJettyServer {
         private final Response response;
         private final Callback callback;
         private final AtomicBoolean claimed = new AtomicBoolean();
-        private volatile Scheduler.@Nullable Task timeout;
+        private final AtomicReference<Scheduler.@Nullable Task> timeout = new AtomicReference<>();
 
         HeldRequest(Request request, Response response, Callback callback) {
             this.request = request;
@@ -693,7 +694,7 @@ final class RetainedJettyServer {
             if (!claimed.compareAndSet(false, true)) {
                 return false;
             }
-            Scheduler.Task task = timeout;
+            Scheduler.Task task = timeout.get();
             if (task != null) {
                 task.cancel();
             }
