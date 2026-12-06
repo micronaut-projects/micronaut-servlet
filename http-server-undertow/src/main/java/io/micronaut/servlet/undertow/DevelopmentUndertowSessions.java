@@ -44,6 +44,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Keeps the container sessions of a generation's deployment across the restarts of the application in development
@@ -119,7 +120,7 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
          * Whether a session saved for the deployment may be left to restore.
          */
         private volatile boolean restoring;
-        private volatile @Nullable ClassLoader classLoader;
+        private final AtomicReference<@Nullable ClassLoader> classLoader = new AtomicReference<>();
 
         Sessions(DevelopmentSessionStore store, String deploymentName, SessionIdGenerator generator) {
             this.store = store;
@@ -150,7 +151,7 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
         @Override
         public Map<String, PersistentSession> loadSessionAttributes(String name, ClassLoader loader) {
             // the deployment starts: its handler restores the sessions saved for it, under their ids
-            classLoader = loader;
+            classLoader.set(loader);
             restoring = !store.sessions(name).isEmpty();
             return Map.of();
         }
@@ -198,7 +199,7 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
          */
         private void restore(HttpServerExchange exchange) {
             ServletRequestContext request = exchange.getAttachment(ServletRequestContext.ATTACHMENT_KEY);
-            ClassLoader loader = classLoader;
+            ClassLoader loader = classLoader.get();
             if (request == null || loader == null) {
                 return;
             }

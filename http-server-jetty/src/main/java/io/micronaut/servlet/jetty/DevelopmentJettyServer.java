@@ -32,6 +32,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The {@link JettyServer} of a generation of the application in development mode, in place of the production one. It
@@ -54,7 +55,7 @@ final class DevelopmentJettyServer extends JettyServer {
     /**
      * The generation the kept server serves while this server runs, or null when it runs a server of its own.
      */
-    private volatile DevelopmentRequestGate.@Nullable Generation<RetainedJettyServer.Served> generation;
+    private final AtomicReference<DevelopmentRequestGate.@Nullable Generation<RetainedJettyServer.Served>> generation = new AtomicReference<>();
 
     /**
      * @param applicationContext The application context
@@ -88,7 +89,7 @@ final class DevelopmentJettyServer extends JettyServer {
     @Override
     protected void startServer() throws Exception {
         if (retained.holds(getServer())) {
-            generation = retained.start();
+            generation.set(retained.start());
         } else {
             super.startServer();
         }
@@ -96,10 +97,10 @@ final class DevelopmentJettyServer extends JettyServer {
 
     @Override
     protected void stopServer() throws Exception {
-        DevelopmentRequestGate.Generation<RetainedJettyServer.Served> serving = generation;
+        DevelopmentRequestGate.Generation<RetainedJettyServer.Served> serving = generation.get();
         if (serving != null) {
             // the kept server stays for the next generation
-            generation = null;
+            generation.set(null);
             retained.stop(serving);
         } else {
             super.stopServer();
@@ -108,7 +109,7 @@ final class DevelopmentJettyServer extends JettyServer {
 
     @Override
     public CompletionStage<?> shutdownGracefully() {
-        DevelopmentRequestGate.Generation<RetainedJettyServer.Served> serving = generation;
+        DevelopmentRequestGate.Generation<RetainedJettyServer.Served> serving = generation.get();
         if (serving != null) {
             // the kept server keeps accepting: the requests that arrive wait for the next generation
             return retained.retire(serving);
@@ -119,7 +120,7 @@ final class DevelopmentJettyServer extends JettyServer {
     @Override
     public boolean isRunning() {
         if (retained.holds(getServer())) {
-            return generation != null;
+            return generation.get() != null;
         }
         return super.isRunning();
     }

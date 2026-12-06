@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 /**
@@ -76,12 +77,12 @@ public final class DevelopmentRequestGate<G> {
      * The requests waiting for the next generation.
      */
     private final List<HeldRequest<G>> held = new ArrayList<>();
-    private volatile @Nullable Generation<G> current;
+    private final AtomicReference<@Nullable Generation<G>> current = new AtomicReference<>();
     /**
      * Whether a request may wait for the next generation: the server is kept, and not closed.
      */
     private boolean open;
-    private volatile @Nullable RequestAdmission admission;
+    private final AtomicReference<@Nullable RequestAdmission> admission = new AtomicReference<>();
 
     /**
      * Sets the admission of the development launcher, which holds requests while a batch of changes is in progress and
@@ -90,14 +91,14 @@ public final class DevelopmentRequestGate<G> {
      * @param admission The admission, if any
      */
     public void admission(@Nullable RequestAdmission admission) {
-        this.admission = admission;
+        this.admission.set(admission);
     }
 
     /**
      * @return How long a request waits, for a batch or for the next generation, before it is answered with a 503
      */
     public Duration holdTimeout() {
-        RequestAdmission launcher = admission;
+        RequestAdmission launcher = admission.get();
         return launcher != null ? launcher.holdTimeout() : DEFAULT_HOLD_TIMEOUT;
     }
 
@@ -105,7 +106,7 @@ public final class DevelopmentRequestGate<G> {
      * @return How long a stopping generation waits for its requests in flight
      */
     public Duration drainTimeout() {
-        RequestAdmission launcher = admission;
+        RequestAdmission launcher = admission.get();
         return launcher != null ? launcher.drainTimeout() : DEFAULT_DRAIN_TIMEOUT;
     }
 
@@ -122,7 +123,7 @@ public final class DevelopmentRequestGate<G> {
      * @return The running generation, if any
      */
     public @Nullable Generation<G> current() {
-        return current;
+        return current.get();
     }
 
     /**
@@ -135,7 +136,7 @@ public final class DevelopmentRequestGate<G> {
      * @return The running generation, entered, or null when the request is held or answered
      */
     public @Nullable Generation<G> admit(Supplier<? extends HeldRequest<G>> waiting) {
-        RequestAdmission launcher = admission;
+        RequestAdmission launcher = admission.get();
         if (launcher != null && !launcher.isAdmitted()) {
             // a batch of changes compiles or applies: the running generation may be about to be replaced
             HeldRequest<G> request = waiting.get();
@@ -143,14 +144,14 @@ public final class DevelopmentRequestGate<G> {
             return null;
         }
         while (true) {
-            Generation<G> running = current;
+            Generation<G> running = current.get();
             if (running != null && running.enter()) {
                 return running;
             }
             HeldRequest<G> request = waiting.get();
             boolean holding;
             synchronized (lock) {
-                Generation<G> now = current;
+                Generation<G> now = current.get();
                 if (now != null && now != running) {
                     // the next generation started meanwhile
                     continue;
@@ -189,7 +190,7 @@ public final class DevelopmentRequestGate<G> {
         Generation<G> generation = new Generation<>(served);
         List<HeldRequest<G>> waiting;
         synchronized (lock) {
-            current = generation;
+            current.set(generation);
             open = true;
             waiting = new ArrayList<>(held);
             held.clear();
@@ -210,8 +211,8 @@ public final class DevelopmentRequestGate<G> {
      */
     public CompletableFuture<Void> retire(Generation<G> generation) {
         synchronized (lock) {
-            if (current == generation) {
-                current = null;
+            if (current.get() == generation) {
+                current.set(null);
             }
         }
         return generation.retire();
@@ -249,8 +250,8 @@ public final class DevelopmentRequestGate<G> {
         List<HeldRequest<G>> waiting;
         synchronized (lock) {
             open = false;
-            running = current;
-            current = null;
+            running = current.get();
+            current.set(null);
             waiting = new ArrayList<>(held);
             held.clear();
         }
@@ -269,7 +270,7 @@ public final class DevelopmentRequestGate<G> {
             return;
         }
         // counted on the generation that runs as the request is admitted, before a restart drains it
-        Generation<G> running = current;
+        Generation<G> running = current.get();
         request.resume(running != null && running.enter() ? running : null);
     }
 
