@@ -32,6 +32,11 @@ import jakarta.inject.Singleton;
  * uses its static default container, whose worker threads start with the context class loader of the generation that
  * first needs it, and keep it, and that generation, from then on.
  *
+ * <p>Asynchronous sends of a generation get no timeout unless {@code micronaut.servlet.websocket.async-send-timeout}
+ * sets one: for a send it cannot write at once, Undertow schedules a task on the kept worker that would time it out,
+ * which it does not cancel once the frame is written and which keeps the connection, its session and the generation's
+ * WebSocket container, and with it the generation, until it is due, by default 30 seconds after the session closed.</p>
+ *
  * @author graemerocher
  * @since 6.3.0
  */
@@ -42,6 +47,11 @@ import jakarta.inject.Singleton;
 // after the WebSocket support of the servlet module, which adds the WebSocket deployment
 @Order(Ordered.LOWEST_PRECEDENCE)
 final class DevelopmentUndertowWebSockets implements BeanCreatedEventListener<DeploymentInfo> {
+
+    /**
+     * Undertow's own default for the timeout of an asynchronous send, which is replaced; a timeout chosen otherwise is kept.
+     */
+    private static final long UNDERTOW_DEFAULT_SEND_TIMEOUT = new WebSocketDeploymentInfo().getDefaultAsyncSendTimeout();
 
     private final RetainedUndertowServer retained;
 
@@ -62,6 +72,10 @@ final class DevelopmentUndertowWebSockets implements BeanCreatedEventListener<De
             }
             if (webSockets.getBuffers() == null) {
                 webSockets.setBuffers(retained.webSocketBuffers());
+            }
+            if (webSockets.getDefaultAsyncSendTimeout() == UNDERTOW_DEFAULT_SEND_TIMEOUT) {
+                // no timeout, so that no task is scheduled; the configured one, if any, is applied as the container is ready
+                webSockets.setDefaultAsyncSendTimeout(0);
             }
         }
         return deploymentInfo;

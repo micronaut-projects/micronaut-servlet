@@ -22,7 +22,6 @@ import io.micronaut.runtime.server.EmbeddedServer;
 import io.micronaut.servlet.undertow.UndertowServer;
 import io.undertow.Undertow;
 import io.undertow.servlet.Servlets;
-import io.undertow.websockets.jsr.WebSocketDeploymentInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -304,6 +303,42 @@ class UndertowReloadTest {
         }
     }
 
+    private static final String SEND_TIMEOUT_ENDPOINT = """
+        package example;
+
+        import jakarta.websocket.OnMessage;
+        import jakarta.websocket.Session;
+        import jakarta.websocket.server.ServerEndpoint;
+
+        @ServerEndpoint("/echo")
+        public class EchoEndpoint {
+            @OnMessage
+            public String echo(String message, Session session) {
+                return "timeout " + session.getAsyncRemote().getSendTimeout();
+            }
+        }
+        """;
+
+    /**
+     * In development mode an asynchronous send has no timeout, so that Undertow schedules no task that would hold a
+     * retired generation, unless the configuration sets one.
+     */
+    @Test
+    void anAsynchronousSendHasNoTimeoutUnlessOneIsConfigured() throws Exception {
+        for (String configured : new String[] {null, "5s"}) {
+            try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+                int port = UndertowApp.properties(harness, configured == null ? Map.of() : Map.of("micronaut.servlet.websocket.async-send-timeout", configured));
+                harness.source("example.EchoEndpoint", SEND_TIMEOUT_ENDPOINT);
+                harness.start();
+                LinkedBlockingQueue<String> events = new LinkedBlockingQueue<>();
+                WebSocket socket = connect(port, events);
+                socket.sendText("a", true);
+                assertEquals(configured == null ? "text timeout 0" : "text timeout 5000", events.poll(10, TimeUnit.SECONDS), String.valueOf(configured));
+                socket.sendClose(WebSocket.NORMAL_CLOSURE, "done").get(10, TimeUnit.SECONDS);
+            }
+        }
+    }
+
     /**
      * Each generation deploys its own context, with its own session manager: a session of the stopping generation is
      * measured in the next one, through the session cookie.
@@ -332,12 +367,7 @@ class UndertowReloadTest {
             socket = null;
             again = null;
 
-            // A frame Undertow could not write at once is given a task that would time the send out, and the task
-            // keeps the closed connection, its session and the generation's WebSocket container until it is due,
-            // after the deployment's default asynchronous send timeout, even once the frame was written: the
-            // retired generation is collected then
-            Duration sendTimeout = Duration.ofMillis(new WebSocketDeploymentInfo().getDefaultAsyncSendTimeout());
-            ReloadTck.assertRetiredGenerationsCollected(harness, sendTimeout.plusSeconds(15));
+            ReloadTck.assertRetiredGenerationsCollected(harness);
         }
     }
 
