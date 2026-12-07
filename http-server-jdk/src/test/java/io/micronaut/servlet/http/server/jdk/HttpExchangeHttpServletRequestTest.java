@@ -60,6 +60,18 @@ class HttpExchangeHttpServletRequestTest {
     }
 
     @Test
+    void aPortOfZeroInTheHostHeaderIsThePortOfTheRequest() {
+        Headers headers = new Headers();
+        headers.add("Host", "example.com:0");
+        HttpExchangeHttpServletRequest request = newRequest("/a", headers);
+
+        assertTrue(request.hasValidHostHeader());
+        assertEquals("example.com", request.getServerName());
+        assertEquals(0, request.getServerPort());
+        assertEquals("http://example.com:0/a", request.getRequestURL().toString());
+    }
+
+    @Test
     void aHostHeaderWithoutAPortUsesThePortTheConnectionWasAcceptedOn() {
         Headers headers = new Headers();
         headers.add("Host", "[::1]");

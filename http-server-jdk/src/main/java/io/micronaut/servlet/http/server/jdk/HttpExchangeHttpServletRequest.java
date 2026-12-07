@@ -172,7 +172,7 @@ final class HttpExchangeHttpServletRequest implements HttpServletRequest {
         String scheme = getScheme();
         int port = getServerPort();
         url.append(scheme).append("://").append(hostForUrl(getServerName()));
-        if (port > 0 && !isDefaultPort(scheme, port)) {
+        if (port >= 0 && !isDefaultPort(scheme, port)) {
             url.append(':').append(port);
         }
         return url.append(getRequestURI());
@@ -317,9 +317,9 @@ final class HttpExchangeHttpServletRequest implements HttpServletRequest {
     @Override
     public int getServerPort() {
         // the Servlet API: the port of the Host header if it has one, otherwise the port the connection was accepted
-        // on, which is also what Tomcat reports
+        // on, which is also what Tomcat reports. A port of 0 the header gives is its port
         Authority authority = authority();
-        return authority != null && authority.port() > 0 ? authority.port() : exchange.getLocalAddress().getPort();
+        return authority != null && authority.port() >= 0 ? authority.port() : exchange.getLocalAddress().getPort();
     }
 
     @Override
