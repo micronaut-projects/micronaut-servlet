@@ -113,7 +113,12 @@ public class MicronautServerEndpoint extends AbstractMicronautEndpoint {
      */
     @Override
     protected PropagatedContext propagatedContext() {
-        return PropagatedContext.getOrEmpty().plus(new ServerHttpRequestContext(context.originatingRequest()));
+        WebSocketUpgradeContext ctx = context;
+        if (ctx == null) {
+            // the session closed and the context was dropped
+            return PropagatedContext.getOrEmpty();
+        }
+        return PropagatedContext.getOrEmpty().plus(new ServerHttpRequestContext(ctx.originatingRequest()));
     }
 
     @Override
@@ -133,6 +138,25 @@ public class MicronautServerEndpoint extends AbstractMicronautEndpoint {
             // A session that never reached the open event must not produce a close event,
             // or listeners see a close with no matching open.
             support().applicationContext().publishEvent(new WebSocketSessionClosedEvent(session));
+        }
+    }
+
+    /**
+     * Drops the upgrade context, from the endpoint and from the user properties it was passed in, once the session
+     * closed: it holds the application's support, the bean and the upgrade request.
+     */
+    @Override
+    protected void released(@Nullable Session session, @Nullable EndpointConfig config) {
+        WebSocketUpgradeContext ctx = context;
+        context = null;
+        if (ctx == null) {
+            return;
+        }
+        if (session != null) {
+            session.getUserProperties().remove(CONTEXT_PROPERTY, ctx);
+        }
+        if (config != null) {
+            config.getUserProperties().remove(CONTEXT_PROPERTY, ctx);
         }
     }
 
