@@ -22,6 +22,8 @@ import io.micronaut.core.io.buffer.ByteBufferFactory;
 import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.body.MessageBodyHandlerRegistry;
+import io.micronaut.http.body.stream.BodySizeLimits;
+import io.micronaut.http.poja.PojaConnection;
 import io.micronaut.http.poja.PojaHttpServerlessApplication;
 import io.micronaut.http.poja.apache.exception.ApacheServletBadRequestException;
 import io.micronaut.http.poja.exception.NoPojaRequestException;
@@ -65,6 +67,9 @@ public class ApacheServerlessApplication
     private static final Logger LOG = LoggerFactory.getLogger(ApacheServerlessApplication.class);
     // how much already received input is discarded before a connection is closed
     private static final long CLOSE_DISCARD_LIMIT = 64 * 1024;
+    // how much more of a body over the size limit is read once its 413 is sent, as Tomcat's maxSwallowSize: enough
+    // for a client to read the response while it is still sending
+    private static final long LINGER_LIMIT = 2 * 1024 * 1024L;
 
     private final ConversionService conversionService;
     private final MessageBodyHandlerRegistry messageBodyHandlerRegistry;
@@ -72,7 +77,7 @@ public class ApacheServerlessApplication
     private final ByteBufferFactory<?, ?> byteBufferFactory;
     private final ApacheServletConfiguration configuration;
     private final Http1Config http1Config;
-    private final long maxRequestSize;
+    private final BodySizeLimits bodySizeLimits;
     private final ScheduledThreadPoolExecutor discardScheduler;
 
     /**
@@ -94,9 +99,9 @@ public class ApacheServerlessApplication
             .setMaxLineLength(configuration.maxLineLength())
             .setMaxHeaderCount(configuration.maxHeaderCount())
             .build();
-        maxRequestSize = applicationContext.findBean(HttpServerConfiguration.class)
-            .map(HttpServerConfiguration::getMaxRequestSize)
-            .orElse(HttpServerConfiguration.DEFAULT_MAX_REQUEST_SIZE);
+        bodySizeLimits = applicationContext.findBean(HttpServerConfiguration.class)
+            .map(serverConfiguration -> new BodySizeLimits(serverConfiguration.getMaxRequestSize(), serverConfiguration.getMaxRequestBufferSize()))
+            .orElse(BodySizeLimits.UNLIMITED);
         // Without core threads the watchdog thread ends when idle, so the scheduler needs no shutdown, and it is not
         // tied to stop(), which runs whenever a connection ends
         discardScheduler = new ScheduledThreadPoolExecutor(0, runnable -> {
@@ -112,21 +117,34 @@ public class ApacheServerlessApplication
     protected void runIndefinitely(
             ServletHttpHandler<ApacheServletHttpRequest<?>, ApacheServletHttpResponse<?>> servletHttpHandler,
             InputStream in,
-            OutputStream out
+            OutputStream out,
+            PojaConnection connection
     ) throws IOException {
         // the parser buffer belongs to the connection, since it may hold the start of the connection's next request
-        serve(servletHttpHandler, in, out, true);
+        serve(servletHttpHandler, in, out, connection, true);
+    }
+
+    @Override
+    @Deprecated(since = "6.3.0", forRemoval = true)
+    @SuppressWarnings("java:S1133")
+    protected boolean handleSingleRequest(
+            ServletHttpHandler<ApacheServletHttpRequest<?>, ApacheServletHttpResponse<?>> servletHttpHandler,
+            InputStream in,
+            OutputStream out
+    ) throws IOException {
+        return handleSingleRequest(servletHttpHandler, in, out, PojaConnection.UNKNOWN);
     }
 
     @Override
     protected boolean handleSingleRequest(
             ServletHttpHandler<ApacheServletHttpRequest<?>, ApacheServletHttpResponse<?>> servletHttpHandler,
             InputStream in,
-            OutputStream out
+            OutputStream out,
+            PojaConnection connection
     ) throws IOException {
         // requests the client pipelined into this call's buffer are served here, since the buffer does not outlive
         // the call
-        return serve(servletHttpHandler, in, out, false);
+        return serve(servletHttpHandler, in, out, connection, false);
     }
 
     /**
@@ -135,6 +153,7 @@ public class ApacheServerlessApplication
      * @param servletHttpHandler The handler
      * @param in The input
      * @param out The output
+     * @param connection The addresses of the connection
      * @param wholeConnection Whether to serve the connection until it closes, rather than only the requests already
      *                        read into the buffer
      * @return Whether the connection can be reused
@@ -144,12 +163,13 @@ public class ApacheServerlessApplication
             ServletHttpHandler<ApacheServletHttpRequest<?>, ApacheServletHttpResponse<?>> servletHttpHandler,
             InputStream in,
             OutputStream out,
+            PojaConnection connection,
             boolean wholeConnection
     ) throws IOException {
         SessionInputBufferImpl inputBuffer = createInputBuffer();
         boolean keepAlive;
         do {
-            keepAlive = handleRequest(servletHttpHandler, in, out, inputBuffer);
+            keepAlive = handleRequest(servletHttpHandler, in, out, connection, inputBuffer);
         } while (keepAlive && (wholeConnection || inputBuffer.hasBufferedData()));
         return keepAlive;
     }
@@ -163,26 +183,12 @@ public class ApacheServerlessApplication
             ServletHttpHandler<ApacheServletHttpRequest<?>, ApacheServletHttpResponse<?>> servletHttpHandler,
             InputStream in,
             OutputStream out,
+            PojaConnection connection,
             SessionInputBuffer inputBuffer
     ) throws IOException {
         try (ApacheResponseContext responseContext = new ApacheResponseContext(configuration, out)) {
-            ApacheServletHttpRequest exchange;
-            try {
-                exchange = new ApacheServletHttpRequest<>(
-                    in, responseContext, inputBuffer, conversionService, messageBodyHandlerRegistry, ioExecutor,
-                    byteBufferFactory, http1Config, maxRequestSize
-                );
-            } catch (NoPojaRequestException e) {
-                throw e;
-            } catch (Exception e) {
-                // The request could not be framed or parsed, so where the next one starts is unknown: answer it
-                // and close the connection, rather than failing the serving loop
-                LOG.debug("Rejecting a request that could not be parsed", e);
-                if (e instanceof ApacheServletBadRequestException badRequest) {
-                    rejectAndClose(responseContext, in, badRequest.getStatus(), badRequest.getMessage());
-                } else {
-                    rejectAndClose(responseContext, in, HttpStatus.BAD_REQUEST, "HTTP request could not be parsed");
-                }
+            ApacheServletHttpRequest exchange = parseRequest(in, connection, inputBuffer, responseContext);
+            if (exchange == null) {
                 return false;
             }
             try {
@@ -190,8 +196,7 @@ public class ApacheServerlessApplication
                 if (!responseContext.isCommitted()) {
                     Objects.requireNonNull(responseContext.primaryResponse, "primaryResponse").getOutputStream(); // this causes the commit
                 }
-                // Send the response before reading on, since a client may wait for it before sending the rest of
-                // the body
+                // the response goes out before what is left of the body is read, which the client may only send then
                 responseContext.finish();
             } catch (Exception e) {
                 failed(responseContext, exchange.detachBody() ? in : null, e);
@@ -199,17 +204,61 @@ public class ApacheServerlessApplication
             } finally {
                 exchange.close();
             }
-            // If the connection stays open, whatever the application left unread of the body is consumed, so that
-            // the next request is parsed from where this one ends; if it cannot be, the connection is closed.
-            if (!responseContext.connectionClose && !discardBody(exchange, in)) {
-                responseContext.connectionClose = true;
+            return completeExchange(exchange, responseContext, in);
+        }
+    }
+
+    /**
+     * Parse the next request, answering one that cannot be parsed.
+     *
+     * @return The request, or {@code null} if it was rejected and the connection is to be closed
+     */
+    private @Nullable ApacheServletHttpRequest<?> parseRequest(
+            InputStream in,
+            PojaConnection connection,
+            SessionInputBuffer inputBuffer,
+            ApacheResponseContext responseContext
+    ) {
+        try {
+            return new ApacheServletHttpRequest<>(
+                in, responseContext, inputBuffer, conversionService, messageBodyHandlerRegistry, ioExecutor,
+                byteBufferFactory, connection, bodySizeLimits, http1Config
+            );
+        } catch (NoPojaRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            // The request could not be framed or parsed, so where the next one starts is unknown: answer it
+            // and close the connection, rather than failing the serving loop
+            LOG.debug("Rejecting a request that could not be parsed", e);
+            if (e instanceof ApacheServletBadRequestException badRequest) {
+                rejectAndClose(responseContext, in, badRequest.getStatus(), badRequest.getMessage());
+            } else {
+                rejectAndClose(responseContext, in, HttpStatus.BAD_REQUEST, "HTTP request could not be parsed");
             }
-            // an application thread still reading the body owns the connection input, so it is not read here then
-            if (responseContext.connectionClose && exchange.detachBody()) {
+            return null;
+        }
+    }
+
+    /**
+     * Consume what is left of the request body once the response has gone out.
+     *
+     * @return Whether the connection stays open for another request
+     */
+    private boolean completeExchange(ApacheServletHttpRequest<?> exchange, ApacheResponseContext responseContext, InputStream in) {
+        // If the connection stays open, whatever the application left unread of the body is consumed, so that
+        // the next request is parsed from where this one ends; if it cannot be, the connection is closed.
+        if (!responseContext.connectionClose && !discardBody(exchange, in)) {
+            responseContext.connectionClose = true;
+        }
+        // an application thread still reading the body owns the connection input, so it is not read here then
+        if (responseContext.connectionClose && exchange.detachBody()) {
+            if (exchange.isBodyOverLimit()) {
+                lingerBody(exchange, in);
+            } else {
                 discardAvailable(in);
             }
-            return !responseContext.connectionClose;
         }
+        return !responseContext.connectionClose;
     }
 
     private void failed(ApacheResponseContext responseContext, @Nullable InputStream discardFrom, Exception e) {
@@ -281,6 +330,31 @@ public class ApacheServerlessApplication
         }
         watchdog.cancel(false);
         return discarded;
+    }
+
+    /**
+     * Read some more of a body over the size limit before the connection is closed, waiting at most
+     * {@code poja.apache.discard-timeout} for the client to send it, as {@link #discardBody} does.
+     *
+     * @param exchange The request
+     * @param in The connection input
+     */
+    private void lingerBody(ApacheServletHttpRequest<?> exchange, InputStream in) {
+        if (in == System.in) {
+            // the timeout could not be enforced
+            discardAvailable(in);
+            return;
+        }
+        AtomicBoolean settled = new AtomicBoolean();
+        ScheduledFuture<?> watchdog = discardScheduler.schedule(() -> {
+            if (settled.compareAndSet(false, true)) {
+                closeQuietly(in);
+            }
+        }, configuration.discardTimeout().toNanos(), TimeUnit.NANOSECONDS);
+        exchange.lingerBody(LINGER_LIMIT);
+        if (settled.compareAndSet(false, true)) {
+            watchdog.cancel(false);
+        }
     }
 
     private static void closeQuietly(InputStream in) {
