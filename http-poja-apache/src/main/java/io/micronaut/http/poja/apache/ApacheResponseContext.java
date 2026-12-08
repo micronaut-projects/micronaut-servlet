@@ -36,6 +36,10 @@ import java.io.OutputStream;
 
 final class ApacheResponseContext implements Closeable {
     boolean connectionClose = false;
+    /**
+     * Whether the request was a {@code HEAD} request, whose response has the headers of a {@code GET} but no body.
+     */
+    boolean headRequest = false;
     // the request is HTTP/1.0, so a body without a length is delimited by closing the connection, never chunked
     boolean closeDelimited = false;
     @Nullable
@@ -45,7 +49,15 @@ final class ApacheResponseContext implements Closeable {
     private final OutputStream out;
     @Nullable
     private OutputStream bodyStream;
+    /**
+     * Whether the body failed after the response was committed: the connection is then dropped without ending
+     * the body, so that the client sees a truncated response rather than one that looks complete.
+     */
     private boolean aborted;
+    /**
+     * Whether the response was ended and sent, see {@link #finish()}.
+     */
+    private boolean sent;
 
     ApacheResponseContext(ApacheServletConfiguration configuration, OutputStream out) {
         this.out = out;
@@ -82,9 +94,16 @@ final class ApacheResponseContext implements Closeable {
         }
 
         headers.removeHeaders(HttpHeaders.TRANSFER_ENCODING);
+        int code = headers.getCode();
+        // no body follows the headers of these: a chunked terminator would be read as the start of the next response
+        boolean bodiless = headRequest || code < 200 || code == 204 || code == 304;
+        if (code < 200 || code == 204) {
+            // not even a length of zero is allowed for these (RFC 9110 8.6), unlike for HEAD and 304
+            headers.removeHeaders(HttpHeaders.CONTENT_LENGTH);
+        }
         Header contentLengthStr = headers.getFirstHeader(HttpHeaders.CONTENT_LENGTH);
         long contentLength = contentLengthStr == null ? -1 : Long.parseLong(contentLengthStr.getValue());
-        if (contentLength < 0) {
+        if (contentLength < 0 && !bodiless) {
             headers.removeHeaders(HttpHeaders.CONTENT_LENGTH);
             if (closeDelimited) {
                 // RFC 9112 section 6.1: no Transfer-Encoding in a response to an HTTP/1.0 request
@@ -107,7 +126,10 @@ final class ApacheResponseContext implements Closeable {
         }
 
         OutputStream s;
-        if (contentLength >= 0) {
+        if (bodiless) {
+            // what the route writes is dropped, the headers stay those of the body it would have had
+            s = OutputStream.nullOutputStream();
+        } else if (contentLength >= 0) {
             s = new ContentLengthOutputStream(outputBuffer, out, contentLength);
         } else if (closeDelimited) {
             s = new IdentityOutputStream(outputBuffer, out);
@@ -119,15 +141,27 @@ final class ApacheResponseContext implements Closeable {
     }
 
     /**
-     * Complete the response body and flush it, leaving the connection open.
+     * Complete the response body and send what is buffered of it, leaving the connection open, e.g. before the rest
+     * of an unread request body is read: the client may wait for the response before it sends that rest. Only the
+     * first call has an effect.
      *
      * @throws IOException If the response could not be written
      */
     void finish() throws IOException {
+        if (sent) {
+            return;
+        }
+        sent = true;
         if (bodyStream != null) {
-            bodyStream.close();
+            if (aborted) {
+                // the chunks written so far, but not the last chunk that would end the body
+                bodyStream.flush();
+            } else {
+                bodyStream.close();
+            }
         }
         outputBuffer.flush(out);
+        out.flush();
     }
 
     /**

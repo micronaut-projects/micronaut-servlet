@@ -78,6 +78,15 @@ final class ServletApiHttpHandler implements HttpHandler {
         boolean completed = false;
         try {
             serviceOrFail(request, response);
+            Runnable upgradedConnection = request.upgradedConnection();
+            if (upgradedConnection != null) {
+                // the exchange switched protocols: its response is the 101 already sent, and the connection is run
+                // on this thread until it ends
+                response.setCommitted(true);
+                completed = true;
+                upgradedConnection.run();
+                return;
+            }
             // nothing requested the output stream, so the response has no body and the headers are still unsent
             response.commitHeaders();
             completed = true;
