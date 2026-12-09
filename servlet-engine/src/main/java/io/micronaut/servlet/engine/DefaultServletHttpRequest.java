@@ -1452,10 +1452,7 @@ public final class DefaultServletHttpRequest<B> implements
                         return;
                     }
                 }
-                Disposable timer = timeout.get();
-                if (timer != null) {
-                    timer.dispose();
-                }
+                dispose(timeout.get());
                 if (publisher.isDiscardIncomplete()) {
                     closeConnection(new ContentLengthExceededException(maxBodySize, maxBodySize + 1));
                 }
@@ -1488,10 +1485,13 @@ public final class DefaultServletHttpRequest<B> implements
         }));
         if (done.get()) {
             // dropped meanwhile, before the timer was set
-            Disposable timer = timeout.get();
-            if (timer != null) {
-                timer.dispose();
-            }
+            dispose(timeout.get());
+        }
+    }
+
+    private static void dispose(@Nullable Disposable timer) {
+        if (timer != null) {
+            timer.dispose();
         }
     }
 
