@@ -38,8 +38,6 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 final class ServletStreamPublisher implements Publisher<ByteBuffer>, Subscription, ReadListener {
     private static final int READ_BUFFER_SIZE = 8192;
-    private static final byte[] NO_BYTES = new byte[0];
-
     private final Queue<Runnable> tasks = new ConcurrentLinkedQueue<>();
     private final AtomicReference<WorkState> state = new AtomicReference<>(WorkState.IDLE);
 
@@ -225,19 +223,27 @@ final class ServletStreamPublisher implements Publisher<ByteBuffer>, Subscriptio
                         // e.g. the container parsed a form from it: there is nothing left to drop
                         upstreamDone = true;
                     } else {
-                        // a read of no bytes does not block, but fails once the container closed the input: Tomcat
-                        // does when the response has written its whole declared length, and then drops the rest
-                        // of the body itself, with blocking reads, which a read listener would make non-blocking
-                        stream.read(NO_BYTES, 0, 0);
                         stream.setReadListener(this);
                     }
                 } catch (IOException | IllegalStateException e) {
-                    // e.g. the stream was already read another way, or the container closed it: the container drops
-                    // what is left
+                    // e.g. the stream was already read another way: there is nothing to drop
                     upstreamDone = true;
                 }
             }
             drain();
+        });
+    }
+
+    /**
+     * The container drops what is left of the body itself, e.g. Tomcat once it closed the input: nothing reads it
+     * any more, and no read listener is registered, which would make the reads of the container non-blocking.
+     */
+    void leaveToContainer() {
+        submit(() -> {
+            upstreamListenerRegistered = true;
+            upstreamDone = true;
+            downstreamDone = true;
+            discarded = null;
         });
     }
 

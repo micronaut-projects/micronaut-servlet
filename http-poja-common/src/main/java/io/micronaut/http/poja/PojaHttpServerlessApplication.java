@@ -181,22 +181,41 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
 
     /**
      * A method to start the application in a loop, on the connection the hook with the connection was called for.
-     * The default runs the requests of the connection; a runtime written before the connection was passed overrides
-     * it, and the default hook with the connection calls it.
+     * The default serves the connection, see {@link #serveConnection}; a runtime written before the connection was
+     * passed overrides it, and the default hook with the connection calls it.
      *
      * @param servletHttpHandler The handler
      * @param in The input stream
      * @param out The output stream
      * @throws IOException IO exception
      */
-    @SuppressWarnings({"java:S2189"})
     protected void runIndefinitely(
             ServletHttpHandler<REQ, RES> servletHttpHandler,
             InputStream in,
             OutputStream out
     ) throws IOException {
         PojaConnection current = currentConnection.get();
-        PojaConnection connection = current == null ? PojaConnection.UNKNOWN : current;
+        serveConnection(servletHttpHandler, in, out, current == null ? PojaConnection.UNKNOWN : current);
+    }
+
+    /**
+     * Serves the requests of a connection until it ends. A runtime overrides this rather than the run hooks, which
+     * stay the ones a runtime written before the connection was passed overrides.
+     *
+     * @param servletHttpHandler The handler
+     * @param in The input stream
+     * @param out The output stream
+     * @param connection The addresses of the connection
+     * @throws IOException IO exception
+     * @since 6.3.0
+     */
+    @SuppressWarnings({"java:S2189"})
+    protected void serveConnection(
+            ServletHttpHandler<REQ, RES> servletHttpHandler,
+            InputStream in,
+            OutputStream out,
+            PojaConnection connection
+    ) throws IOException {
         while (true) {
             if (!handleSingleRequest(servletHttpHandler, in, out, connection)) {
                 break;

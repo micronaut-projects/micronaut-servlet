@@ -126,8 +126,12 @@ public class ApacheServerlessApplication
         discardScheduler.setRemoveOnCancelPolicy(true);
     }
 
+    /**
+     * Serves the connection with one parser buffer. The run hooks are not overridden, so that a subclass written
+     * before the connection was passed, which overrides the hook without it, still runs every connection.
+     */
     @Override
-    protected void runIndefinitely(
+    protected void serveConnection(
             ServletHttpHandler<ApacheServletHttpRequest<?>, ApacheServletHttpResponse<?>> servletHttpHandler,
             InputStream in,
             OutputStream out,

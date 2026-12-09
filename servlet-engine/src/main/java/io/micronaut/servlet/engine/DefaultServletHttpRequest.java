@@ -955,7 +955,7 @@ public final class DefaultServletHttpRequest<B> implements
         MediaType mediaType = getContentType().orElse(MediaType.MULTIPART_FORM_DATA_TYPE);
         byte[] bytes = buffer(byteBody().split(ByteBody.SplitBackpressureMode.FASTEST));
         List<String> values = new ArrayList<>();
-        for (BufferedFormDecoder.Field field : BufferedFormDecoder.decode(mediaType, bytes, charset, maxFormFields, Long.MAX_VALUE)) {
+        for (BufferedFormDecoder.Field field : BufferedFormDecoder.decode(mediaType, bytes, charset, maxFormFields, maxFileSize)) {
             if (name.equals(field.metadata().name()) && field.metadata().fileName() == null) {
                 MediaType partType = field.metadata().mediaType();
                 values.add(new String(field.content(), partType == null ? charset : partType.getCharset().orElse(charset)));
@@ -1433,6 +1433,13 @@ public final class DefaultServletHttpRequest<B> implements
      * timeout: past either, the connection is closed instead.
      */
     private void discardAsync(ServletStreamPublisher publisher, Runnable then) {
+        if (ServletConnectionAborter.dropsUnreadBody(aborters, delegate, primaryResponse.getNativeResponse())) {
+            // e.g. Tomcat closed the input once the response wrote its whole length: it drops the rest itself, and
+            // nothing reads the input any more, e.g. once the byte body is cancelled
+            publisher.leaveToContainer();
+            then.run();
+            return;
+        }
         // done once the body was dropped, the drain failed or timed out; the lock keeps the response from being
         // committed below while it completes
         AtomicBoolean done = new AtomicBoolean();
