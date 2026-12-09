@@ -6,6 +6,8 @@ import spock.lang.Specification
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
 import java.nio.channels.Channels
+import java.nio.channels.IllegalBlockingModeException
+import java.nio.channels.Pipe
 import java.nio.channels.ServerSocketChannel
 import java.nio.channels.SocketChannel
 import java.nio.file.Files
@@ -61,5 +63,38 @@ class InheritedChannelStreamSpec extends Specification {
         if (address != null) {
             Files.deleteIfExists(address.path)
         }
+    }
+
+    void "the input of a pipe reads the data written to its sink"() {
+        given:
+        Pipe pipe = Pipe.open()
+        Channels.newOutputStream(pipe.sink()).write(42)
+
+        expect:
+        PojaHttpServerlessApplication.channelInputStream(pipe.source()).read() == 42
+
+        cleanup:
+        pipe?.source()?.close()
+        pipe?.sink()?.close()
+    }
+
+    void "a nonblocking TCP channel rejects blocking stream reads"() {
+        given:
+        ServerSocketChannel server = ServerSocketChannel.open().bind(new InetSocketAddress(InetAddress.loopbackAddress, 0))
+        SocketChannel client = SocketChannel.open(server.localAddress)
+        SocketChannel channel = server.accept()
+        channel.configureBlocking(false)
+        InputStream input = PojaHttpServerlessApplication.channelInputStream(channel)
+
+        when:
+        input.read()
+
+        then:
+        thrown(IllegalBlockingModeException)
+
+        cleanup:
+        channel?.close()
+        client?.close()
+        server?.close()
     }
 }
