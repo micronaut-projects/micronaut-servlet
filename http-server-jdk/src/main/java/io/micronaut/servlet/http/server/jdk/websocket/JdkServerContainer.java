@@ -251,7 +251,7 @@ public final class JdkServerContainer implements ServerContainer {
      * @param delayMillis In how long
      * @return Its future, to cancel it
      */
-    Future<?> schedule(Runnable task, long delayMillis) {
+    Future<Void> schedule(Runnable task, long delayMillis) {
         ScheduledExecutorService executor;
         synchronized (schedulerLock) {
             if (scheduler == null) {
@@ -264,7 +264,10 @@ public final class JdkServerContainer implements ServerContainer {
             }
             executor = scheduler;
         }
-        return executor.schedule(() -> dispatch(task), delayMillis, TimeUnit.MILLISECONDS);
+        return executor.schedule(() -> {
+            dispatch(task);
+            return null;
+        }, delayMillis, TimeUnit.MILLISECONDS);
     }
 
     private void dispatch(Runnable task) {

@@ -108,11 +108,9 @@ final class DefaultMutableServletHttpRequest<B> implements MutableServletHttpReq
         this.uri = view.uri;
         this.body = view.body;
         this.bodySet = view.bodySet;
-        if (view.cookies != null) {
-            Map<String, jakarta.servlet.http.Cookie> copy = new LinkedHashMap<>();
-            view.cookies.forEach((name, cookie) -> copy.put(name, (jakarta.servlet.http.Cookie) cookie.clone()));
-            this.cookies = copy;
-        }
+        // read from the view when first asked for, through view::getParameters
+        this.parameters = null;
+        this.cookies = view.cookies != null ? copyCookies(view.cookies) : null;
     }
 
     private DefaultMutableServletHttpRequest(DefaultServletHttpRequest<B> servletHttpRequest,
@@ -130,6 +128,12 @@ final class DefaultMutableServletHttpRequest<B> implements MutableServletHttpReq
             }
         });
         this.headers = newHeaders;
+    }
+
+    private static Map<String, jakarta.servlet.http.Cookie> copyCookies(Map<String, jakarta.servlet.http.Cookie> cookies) {
+        Map<String, jakarta.servlet.http.Cookie> copy = new LinkedHashMap<>();
+        cookies.forEach((name, cookie) -> copy.put(name, (jakarta.servlet.http.Cookie) cookie.clone()));
+        return copy;
     }
 
     private static Map<CharSequence, List<String>> copyValues(ConvertibleMultiValues<String> params) {

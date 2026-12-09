@@ -893,6 +893,13 @@ public final class DefaultServletHttpRequest<B> implements
         if (unboundedForm != null || !mayHaveBody() || !isUrlEncodedForm()) {
             return;
         }
+        this.unboundedForm = decodeForm(readFormBytes());
+    }
+
+    /**
+     * @return The bytes of the URL-encoded form, from wherever the body went, within the limits
+     */
+    private byte[] readFormBytes() {
         byte[] bytes;
         if (formReadsInline) {
             // a small form with a declared length is the byte body, read on the container thread: decoded from a copy
@@ -923,6 +930,14 @@ public final class DefaultServletHttpRequest<B> implements
                 throw new InternalServerException("Error reading request body: " + e.getMessage(), e);
             }
         }
+        return bytes;
+    }
+
+    /**
+     * @param bytes The bytes of the URL-encoded form
+     * @return The query parameters the container parsed, followed by the fields of the form, in their order
+     */
+    private Map<String, List<String>> decodeForm(byte[] bytes) {
         Map<String, List<String>> fields = new LinkedHashMap<>();
         delegate.getParameterMap().forEach((name, values) -> fields.put(name, new ArrayList<>(Arrays.asList(values))));
         Charset charset = getCharacterEncoding();
@@ -939,7 +954,7 @@ public final class DefaultServletHttpRequest<B> implements
             String value = equals == -1 ? "" : BufferedFormDecoder.decodeComponent(pair.substring(equals + 1), charset);
             fields.computeIfAbsent(name, k -> new ArrayList<>(1)).add(value);
         }
-        this.unboundedForm = fields;
+        return fields;
     }
 
     // the stream of the container is not closed, see readUnboundedForm
@@ -1021,9 +1036,11 @@ public final class DefaultServletHttpRequest<B> implements
      * a filter continued with, the request it is a view of
      */
     @Internal
-    public static @Nullable ServletExchange<?, ?> exchangeOf(HttpRequest<?> request) {
+    @SuppressWarnings("unchecked")
+    public static @Nullable ServletExchange<HttpServletRequest, HttpServletResponse> exchangeOf(HttpRequest<?> request) {
         if (request instanceof ServletExchange<?, ?> exchange) {
-            return exchange;
+            // the exchanges of this engine are those of the servlet API
+            return (ServletExchange<HttpServletRequest, HttpServletResponse>) exchange;
         }
         if (request instanceof DefaultMutableServletHttpRequest<?> view) {
             return view.servletRequest();

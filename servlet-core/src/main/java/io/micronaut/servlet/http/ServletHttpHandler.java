@@ -245,7 +245,15 @@ public abstract class ServletHttpHandler<REQ, RES> implements AutoCloseable, Lif
             servletResponse.status(byteBodyResponse.code(), byteBodyResponse.reason());
             copyHeaders(byteBodyResponse.getHeaders(), servletResponse.getHeaders(), exchange);
         }
-        ByteBody body = byteBodyResponse.byteBody();
+        writeBody(byteBodyResponse.byteBody(), exchange, servletResponse, async, onContainerThread, onComplete);
+    }
+
+    private static void writeBody(ByteBody body,
+                                  ServletExchange<?, ?> exchange,
+                                  ServletHttpResponse<?, ?> servletResponse,
+                                  boolean async,
+                                  boolean onContainerThread,
+                                  Runnable onComplete) {
         if (body instanceof AvailableByteBody available && available.length() == 0) {
             // special case, don't call getOutputStream. the controller may have written manually.
             if (body instanceof CloseableByteBody closeable) {
@@ -276,16 +284,20 @@ public abstract class ServletHttpHandler<REQ, RES> implements AutoCloseable, Lif
                 onComplete.run();
             });
         } else {
-            try {
-                writeBlocking(body, servletResponse);
-            } catch (RuntimeException t) {
-                if (!servletResponse.isCommitted()) {
-                    throw t;
-                }
-                logWriteFailure(t);
-                abortCommitted(exchange, servletResponse, t);
-            }
+            writeOnThisThread(body, exchange, servletResponse);
             onComplete.run();
+        }
+    }
+
+    private static void writeOnThisThread(ByteBody body, ServletExchange<?, ?> exchange, ServletHttpResponse<?, ?> servletResponse) {
+        try {
+            writeBlocking(body, servletResponse);
+        } catch (RuntimeException t) {
+            if (!servletResponse.isCommitted()) {
+                throw t;
+            }
+            logWriteFailure(t);
+            abortCommitted(exchange, servletResponse, t);
         }
     }
 

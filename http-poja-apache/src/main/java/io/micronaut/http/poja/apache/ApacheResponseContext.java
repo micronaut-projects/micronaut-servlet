@@ -104,13 +104,7 @@ final class ApacheResponseContext implements Closeable {
         Header contentLengthStr = headers.getFirstHeader(HttpHeaders.CONTENT_LENGTH);
         long contentLength = contentLengthStr == null ? -1 : Long.parseLong(contentLengthStr.getValue());
         if (contentLength < 0 && !bodiless) {
-            headers.removeHeaders(HttpHeaders.CONTENT_LENGTH);
-            if (closeDelimited) {
-                // RFC 9112 section 6.1: no Transfer-Encoding in a response to an HTTP/1.0 request
-                connectionClose = true;
-            } else {
-                headers.addHeader(HttpHeaders.TRANSFER_ENCODING, "chunked");
-            }
+            delimitBody(headers);
         }
 
         Header connection = headers.getFirstHeader(HttpHeaders.CONNECTION);
@@ -125,19 +119,37 @@ final class ApacheResponseContext implements Closeable {
             throw new HttpServerException("Could not write response headers", e);
         }
 
-        OutputStream s;
-        if (bodiless) {
-            // what the route writes is dropped, the headers stay those of the body it would have had
-            s = OutputStream.nullOutputStream();
-        } else if (contentLength >= 0) {
-            s = new ContentLengthOutputStream(outputBuffer, out, contentLength);
-        } else if (closeDelimited) {
-            s = new IdentityOutputStream(outputBuffer, out);
-        } else {
-            s = new ChunkedOutputStream(outputBuffer, out, 0);
-        }
+        OutputStream s = bodyStream(bodiless, contentLength);
         bodyStream = s;
         return s;
+    }
+
+    /**
+     * Delimits a body of no declared length: chunked, or by the close of the connection.
+     *
+     * @param headers The headers of the response
+     */
+    private void delimitBody(ClassicHttpResponse headers) {
+        headers.removeHeaders(HttpHeaders.CONTENT_LENGTH);
+        if (closeDelimited) {
+            // RFC 9112 section 6.1: no Transfer-Encoding in a response to an HTTP/1.0 request
+            connectionClose = true;
+        } else {
+            headers.addHeader(HttpHeaders.TRANSFER_ENCODING, "chunked");
+        }
+    }
+
+    private OutputStream bodyStream(boolean bodiless, long contentLength) {
+        if (bodiless) {
+            // what the route writes is dropped, the headers stay those of the body it would have had
+            return OutputStream.nullOutputStream();
+        } else if (contentLength >= 0) {
+            return new ContentLengthOutputStream(outputBuffer, out, contentLength);
+        } else if (closeDelimited) {
+            return new IdentityOutputStream(outputBuffer, out);
+        } else {
+            return new ChunkedOutputStream(outputBuffer, out, 0);
+        }
     }
 
     /**

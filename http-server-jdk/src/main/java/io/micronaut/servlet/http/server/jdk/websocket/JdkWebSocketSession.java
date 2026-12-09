@@ -343,17 +343,30 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
     private static @Nullable Class<?> messageType(Class<?> handlerClass) {
         for (Class<?> type = handlerClass; type != null && type != Object.class; type = type.getSuperclass()) {
             for (Type implemented : type.getGenericInterfaces()) {
-                if (implemented instanceof ParameterizedType parameterized
-                    && (parameterized.getRawType() == MessageHandler.Whole.class || parameterized.getRawType() == MessageHandler.Partial.class)) {
-                    Type argument = parameterized.getActualTypeArguments()[0];
-                    if (argument instanceof Class<?> messageType) {
-                        return messageType;
-                    }
-                    if (argument instanceof ParameterizedType parameterizedArgument && parameterizedArgument.getRawType() instanceof Class<?> raw) {
-                        return raw;
-                    }
+                Class<?> messageType = handledType(implemented);
+                if (messageType != null) {
+                    return messageType;
                 }
             }
+        }
+        return null;
+    }
+
+    /**
+     * The type of messages of an interface a handler implements, if it is a {@link MessageHandler.Whole}
+     * or a {@link MessageHandler.Partial} with a type argument.
+     */
+    private static @Nullable Class<?> handledType(Type implemented) {
+        if (!(implemented instanceof ParameterizedType parameterized)
+            || (parameterized.getRawType() != MessageHandler.Whole.class && parameterized.getRawType() != MessageHandler.Partial.class)) {
+            return null;
+        }
+        Type argument = parameterized.getActualTypeArguments()[0];
+        if (argument instanceof Class<?> messageType) {
+            return messageType;
+        }
+        if (argument instanceof ParameterizedType parameterizedArgument && parameterizedArgument.getRawType() instanceof Class<?> raw) {
+            return raw;
         }
         return null;
     }
@@ -608,7 +621,7 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
      * @param delayMillis In how long
      * @return Its future, to cancel it
      */
-    Future<?> schedule(Runnable task, long delayMillis) {
+    Future<Void> schedule(Runnable task, long delayMillis) {
         return container.schedule(task, delayMillis);
     }
 

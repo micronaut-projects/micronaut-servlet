@@ -170,19 +170,8 @@ public final class BufferedFormDecoder {
             String header = line.substring(0, colon).trim().toLowerCase(Locale.ROOT);
             String value = line.substring(colon + 1).trim();
             if (header.equals("content-disposition")) {
-                for (String parameter : value.split(";")) {
-                    int equals = parameter.indexOf('=');
-                    if (equals < 0) {
-                        continue;
-                    }
-                    String key = parameter.substring(0, equals).trim().toLowerCase(Locale.ROOT);
-                    String parameterValue = unquote(parameter.substring(equals + 1).trim());
-                    if (key.equals("name")) {
-                        name = parameterValue;
-                    } else if (key.equals("filename")) {
-                        fileName = parameterValue;
-                    }
-                }
+                name = dispositionParameter(value, "name", name);
+                fileName = dispositionParameter(value, "filename", fileName);
             } else if (header.equals("content-type")) {
                 contentType = MediaType.of(value);
             }
@@ -191,6 +180,23 @@ public final class BufferedFormDecoder {
             throw badRequest("A part of the multipart form has no name");
         }
         return new FormFieldMetadata(name, fileName, contentType);
+    }
+
+    /**
+     * @param disposition The value of a Content-Disposition header
+     * @param name        The name of the parameter, in lower case
+     * @param current     The value it had so far
+     * @return The value of the last parameter of that name, or the current one if there is none
+     */
+    private static @Nullable String dispositionParameter(String disposition, String name, @Nullable String current) {
+        String found = current;
+        for (String parameter : disposition.split(";")) {
+            int equals = parameter.indexOf('=');
+            if (equals >= 0 && parameter.substring(0, equals).trim().toLowerCase(Locale.ROOT).equals(name)) {
+                found = unquote(parameter.substring(equals + 1).trim());
+            }
+        }
+        return found;
     }
 
     private static String unquote(String value) {
