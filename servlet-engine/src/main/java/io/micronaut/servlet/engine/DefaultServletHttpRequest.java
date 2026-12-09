@@ -922,28 +922,39 @@ public final class DefaultServletHttpRequest<B> implements
         // the text parts of that name themselves, each decoded with its own charset or that of the request: the
         // parameters of the container mix them with the query, which may be in another charset
         Charset charset = getCharacterEncoding();
+        Collection<Part> parts = bodyStreamOpened ? null : containerParts();
+        return parts != null ? textPartValues(parts, name, charset) : bufferedTextValues(name, charset);
+    }
+
+    /**
+     * @return The parts the container parsed, or null for a runtime that does not parse multipart bodies
+     */
+    private @Nullable Collection<Part> containerParts() {
+        try {
+            return ServletParts.parts((HttpServletRequest) delegate());
+        } catch (UnsupportedOperationException e) {
+            // a runtime that does not parse multipart bodies, e.g. the JDK server: decoded from the byte body
+            return null;
+        } catch (IOException | ServletException e) {
+            throw new InternalServerException("Error reading the multipart form: " + e.getMessage(), e);
+        }
+    }
+
+    private static List<String> textPartValues(Collection<Part> parts, String name, Charset charset) {
         List<String> values = new ArrayList<>();
-        if (!bodyStreamOpened) {
-            Collection<Part> parts = null;
-            try {
-                parts = ServletParts.parts((HttpServletRequest) delegate());
-            } catch (UnsupportedOperationException e) {
-                // a runtime that does not parse multipart bodies, e.g. the JDK server: decoded from the byte body
-            } catch (IOException | ServletException e) {
-                throw new InternalServerException("Error reading the multipart form: " + e.getMessage(), e);
-            }
-            if (parts != null) {
-                for (Part part : parts) {
-                    if (name.equals(part.getName()) && part.getSubmittedFileName() == null) {
-                        values.add(partText(part, charset));
-                    }
-                }
-                return values;
+        for (Part part : parts) {
+            if (name.equals(part.getName()) && part.getSubmittedFileName() == null) {
+                values.add(partText(part, charset));
             }
         }
+        return values;
+    }
+
+    private List<String> bufferedTextValues(String name, Charset charset) {
         // e.g. a filter read a copy of the body: the bytes went to the byte body, which the buffer limit bounds
         MediaType mediaType = getContentType().orElse(MediaType.MULTIPART_FORM_DATA_TYPE);
         byte[] bytes = buffer(byteBody().split(ByteBody.SplitBackpressureMode.FASTEST));
+        List<String> values = new ArrayList<>();
         for (BufferedFormDecoder.Field field : BufferedFormDecoder.decode(mediaType, bytes, charset, maxFormFields, Long.MAX_VALUE)) {
             if (name.equals(field.metadata().name()) && field.metadata().fileName() == null) {
                 MediaType partType = field.metadata().mediaType();
