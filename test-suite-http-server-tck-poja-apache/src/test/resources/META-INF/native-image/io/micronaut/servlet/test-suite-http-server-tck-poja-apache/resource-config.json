@@ -2,6 +2,8 @@
   "resources": {
     "includes": [
       { "pattern": "assets/hello.txt" },
+      { "pattern": "static-fn(/.*)?" },
+      { "pattern": "precompressed(/.*)?" },
       { "pattern": "\\Qlogback.xml\\E" }
     ]
   }

@@ -5,6 +5,12 @@
         "pattern": "assets/.*"
       },
       {
+        "pattern": "static-fn(/.*)?"
+      },
+      {
+        "pattern": "precompressed(/.*)?"
+      },
+      {
         "pattern": "\\Qlogback.xml\\E"
       }
     ]
