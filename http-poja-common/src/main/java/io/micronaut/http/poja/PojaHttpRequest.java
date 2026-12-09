@@ -26,7 +26,6 @@ import io.micronaut.core.convert.value.ConvertibleMultiValuesMap;
 import io.micronaut.core.convert.value.ConvertibleValues;
 import io.micronaut.core.convert.value.MutableConvertibleValues;
 import io.micronaut.core.convert.value.MutableConvertibleValuesMap;
-import io.micronaut.core.io.IOUtils;
 import io.micronaut.core.type.Argument;
 import io.micronaut.core.util.StringUtils;
 import io.micronaut.http.HttpHeaders;
@@ -35,6 +34,7 @@ import io.micronaut.http.MutableHttpRequest;
 import io.micronaut.http.ServerHttpRequest;
 import io.micronaut.http.body.ByteBody;
 import io.micronaut.http.body.ByteBody.SplitBackpressureMode;
+import io.micronaut.http.body.CloseableAvailableByteBody;
 import io.micronaut.http.body.CloseableByteBody;
 import io.micronaut.http.body.MessageBodyHandlerRegistry;
 import io.micronaut.http.body.ByteBodyFactory;
@@ -55,23 +55,22 @@ import java.util.function.Supplier;
 import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import io.micronaut.http.uri.QueryStringDecoder;
 import io.micronaut.servlet.http.ServletExchange;
 import io.micronaut.servlet.http.ServletHttpRequest;
 import org.jspecify.annotations.Nullable;
 
 import java.io.BufferedReader;
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.InetSocketAddress;
 import java.nio.charset.Charset;
-import java.util.Iterator;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.Objects;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -118,6 +117,14 @@ public abstract class PojaHttpRequest<B, REQ, RES>
     private final Supplier<Optional<B>> decodedBody = SupplierUtil.memoizedNonEmpty(this::decodeBody);
 
     private final PojaConnection connection;
+    /**
+     * The most fields of a form, {@code micronaut.http.forms.max-decoded-key-value-parameters}.
+     */
+    private int maxFormFields = Integer.MAX_VALUE;
+    /**
+     * The most bytes of a file of a multipart form, {@code micronaut.server.multipart.max-file-size}.
+     */
+    private long maxFormFileSize = Long.MAX_VALUE;
 
     public PojaHttpRequest(
             ConversionService conversionService,
@@ -273,16 +280,49 @@ public abstract class PojaHttpRequest<B, REQ, RES>
      * @return The form data as multi-values.
      */
     protected ConvertibleMultiValues<CharSequence> getFormData() {
-        return consumeBody(inputStream -> {
-            try {
-                String content = IOUtils.readText(new BufferedReader(new InputStreamReader(
-                    inputStream, getCharacterEncoding()
-                )));
-                return parseFormData(content);
-            } catch (IOException e) {
-                throw new RuntimeException("Unable to parse body", e);
+        MediaType mediaType = getContentType().orElse(MediaType.APPLICATION_FORM_URLENCODED_TYPE);
+        Charset charset = getCharacterEncoding();
+        byte[] bytes = bufferBody();
+        // the text fields of the form, through the same limits as the raw fields: the files of a multipart form
+        // are bound as parts, not as values
+        Map<CharSequence, List<CharSequence>> values = new LinkedHashMap<>();
+        for (BufferedFormDecoder.Field field : BufferedFormDecoder.decode(mediaType, bytes, charset, maxFormFields, maxFormFileSize)) {
+            if (field.metadata().fileName() != null) {
+                continue;
             }
-        });
+            values.computeIfAbsent(field.metadata().name(), k -> new ArrayList<>(1)).add(new String(field.content(), charset));
+        }
+        // a field without a value is left out
+        values.values().removeIf(list -> StringUtils.isEmpty(list.get(0)));
+        return new ConvertibleMultiValuesMap<>(values, conversionService);
+    }
+
+    /**
+     * Sets the limits of the forms decoded from the body.
+     *
+     * @param maxFields   The most fields of a form, {@code micronaut.http.forms.max-decoded-key-value-parameters}:
+     *                    a form with more is refused with 413
+     * @param maxFileSize The most bytes of a file of a multipart form, {@code micronaut.server.multipart.max-file-size}:
+     *                    a larger file is refused with 413
+     * @since 6.3.0
+     */
+    public void setFormLimits(int maxFields, long maxFileSize) {
+        this.maxFormFields = maxFields;
+        this.maxFormFileSize = maxFileSize;
+    }
+
+    /**
+     * @return The bytes of the body, buffered within the size limits of the body
+     */
+    private byte[] bufferBody() {
+        try (CloseableAvailableByteBody buffered = byteBody().split(SplitBackpressureMode.FASTEST).buffer().toCompletableFuture().join()) {
+            return buffered.toByteArray();
+        } catch (CompletionException e) {
+            if (e.getCause() instanceof RuntimeException cause) {
+                throw cause;
+            }
+            throw new IllegalStateException("Unable to read the body: " + e.getCause().getMessage(), e.getCause());
+        }
     }
 
     @Override
@@ -389,7 +429,7 @@ public abstract class PojaHttpRequest<B, REQ, RES>
                 try (buffered) {
                     bytes = buffered.toByteArray();
                 }
-                return Flux.fromIterable(BufferedFormDecoder.decode(mediaType, bytes, charset))
+                return Flux.fromIterable(BufferedFormDecoder.decode(mediaType, bytes, charset, maxFormFields, maxFormFileSize))
                     .map(field -> new RawFormField(field.metadata(), AvailableByteArrayBody.create(factory.readBufferFactory().adapt(field.content()))));
             })
             .doOnDiscard(RawFormField.class, RawFormField::close);
@@ -415,21 +455,6 @@ public abstract class PojaHttpRequest<B, REQ, RES>
     @Override
     public ServletHttpRequest<REQ, ? super Object> getRequest() {
         return (ServletHttpRequest) this;
-    }
-
-    private ConvertibleMultiValues<CharSequence> parseFormData(String body) {
-        Map parameterValues = new QueryStringDecoder(body, false).parameters();
-
-        // Remove empty values
-        Iterator<Entry<String, List<CharSequence>>> iterator = parameterValues.entrySet().iterator();
-        while (iterator.hasNext()) {
-            List<CharSequence> value = iterator.next().getValue();
-            if (value.isEmpty() || StringUtils.isEmpty(value.get(0))) {
-                iterator.remove();
-            }
-        }
-
-        return new ConvertibleMultiValuesMap<CharSequence>(parameterValues, conversionService);
     }
 
     @Override

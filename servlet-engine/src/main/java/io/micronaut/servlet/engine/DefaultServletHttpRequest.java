@@ -1302,7 +1302,7 @@ public final class DefaultServletHttpRequest<B> implements
         Disposable timeout = Mono.delay(Duration.ofMillis(drainTimeoutMillis)).subscribe(ignored -> {
             if (done.compareAndSet(false, true)) {
                 // closing the connection also ends the read blocked on the IO executor
-                closeConnection(new TimeoutException("The unread body of the request was not received within " + drainTimeoutMillis + "ms"));
+                closeConnection(drainTimedOut());
                 then.run();
             }
         });
@@ -1317,6 +1317,13 @@ public final class DefaultServletHttpRequest<B> implements
                 then.run();
             }
         });
+    }
+
+    /**
+     * @return Why the connection is closed when the unread body did not arrive within the drain timeout
+     */
+    private static TimeoutException drainTimedOut() {
+        return new TimeoutException("The unread body of the request was not received within " + drainTimeoutMillis + "ms");
     }
 
     /**
@@ -1387,7 +1394,7 @@ public final class DefaultServletHttpRequest<B> implements
                     return;
                 }
             }
-            closeConnection(new TimeoutException("The unread body of the request was not received within " + drainTimeoutMillis + "ms"));
+            closeConnection(drainTimedOut());
             then.run();
         }));
         if (done.get()) {
@@ -1407,17 +1414,29 @@ public final class DefaultServletHttpRequest<B> implements
         // the body is read on this thread, the container's, as the container itself would before reusing the
         // connection: a server like the JDK one otherwise drops the connection while the client is still sending it
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(drainTimeoutMillis);
-        if (bodyStreamOpened) {
-            // the streaming body may still have a read on the IO executor that waits for the client, which a
-            // container like the JDK one serializes with the reads below: the response goes out before them, as
-            // the client may wait for it before it sends the rest of the body
-            commitResponse();
-        }
+        // a read blocked on a client that sends nothing more does not see the deadline: when it passes, the
+        // connection is dropped, and the reading thread interrupted, which ends a read from an interruptible
+        // channel, as the JDK server reads, by closing it. Committing the response may read already: the JDK
+        // server drains the rest of the body when a response without a body is sent
+        AtomicBoolean drained = new AtomicBoolean();
+        Thread reader = Thread.currentThread();
+        Object lock = new Object();
+        Disposable timeout = Mono.delay(Duration.ofMillis(drainTimeoutMillis)).subscribe(ignored -> {
+            synchronized (lock) {
+                if (!drained.compareAndSet(false, true)) {
+                    return;
+                }
+                reader.interrupt();
+            }
+            abortResponse(drainTimedOut());
+        });
+        // the response goes out before any read: a read waits for the client, which may wait for the response
+        // before it sends the rest of the body. The streaming body may also still have a read on the IO executor,
+        // which a container like the JDK one serializes with the reads below
+        commitResponse();
         try (InputStream in = delegate.getInputStream()) {
             // a body read inline is already at its end: the buffer is only allocated when something is left
             if (in.read() != -1) {
-                // something is left: the response goes out first, so that draining the body does not delay it
-                commitResponse();
                 byte[] buffer = new byte[8192];
                 long dropped = 1;
                 int n;
@@ -1427,6 +1446,16 @@ public final class DefaultServletHttpRequest<B> implements
             }
         } catch (IOException | RuntimeException e) {
             LOG.debug("Failed to drop the unread body of request [{} - {}]", getMethodName(), getUri(), e);
+        } finally {
+            synchronized (lock) {
+                if (drained.compareAndSet(false, true)) {
+                    timeout.dispose();
+                } else {
+                    // the interrupt of the timeout ended the drain: the thread of the container goes on as usual
+                    boolean interrupted = Thread.interrupted();
+                    LOG.debug("The drain of request [{} - {}] timed out, interrupted: {}", getMethodName(), getUri(), interrupted);
+                }
+            }
         }
         then.run();
     }

@@ -21,4 +21,10 @@ import io.micronaut.servlet.websocket.routes.AbstractHandlerRouteWebSocketTest;
  * The WebSocket routes of the route builder on Tomcat.
  */
 class TomcatHandlerRouteWebSocketTest extends AbstractHandlerRouteWebSocketTest {
+
+    @Override
+    protected int droppedConnectionCloseCode() {
+        // Tomcat reports the failed read of a dropped connection as an unexpected condition
+        return 1011;
+    }
 }

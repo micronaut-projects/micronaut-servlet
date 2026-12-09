@@ -124,7 +124,13 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
                 }
             };
         try {
-            runIndefinitely(servletHttpHandler, input, output, connection);
+            if (connection == PojaConnection.UNKNOWN) {
+                // through the hook without the connection, which a runtime written before it was passed overrides;
+                // by default it runs the one with the connection
+                runIndefinitely(servletHttpHandler, input, output);
+            } else {
+                runIndefinitely(servletHttpHandler, input, output, connection);
+            }
             return true;
         } catch (IOException e) {
             throw new RuntimeException(e);

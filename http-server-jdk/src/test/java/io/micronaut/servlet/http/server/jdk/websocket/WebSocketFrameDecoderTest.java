@@ -195,6 +195,26 @@ class WebSocketFrameDecoderTest {
     }
 
     @Test
+    void aContinuationOfTheLargestLengthIsOverTheLimit() throws IOException {
+        ByteArrayOutputStream frames = new ByteArrayOutputStream();
+        frames.writeBytes(frame(false, 0x2, new byte[6]));
+        // a final continuation declaring a payload of Long.MAX_VALUE bytes, the sum of which with the fragment
+        // read so far does not fit a long
+        frames.write(0x80);
+        frames.write(0x80 | 127);
+        frames.write(0x7F);
+        for (int i = 0; i < 7; i++) {
+            frames.write(0xFF);
+        }
+        frames.writeBytes(MASK);
+        WebSocketFrameDecoder decoder = new WebSocketFrameDecoder(new ByteArrayInputStream(frames.toByteArray()), () -> 100, () -> 10);
+
+        decoder.readFrame(new Recorder());
+        WebSocketProtocolException e = assertThrows(WebSocketProtocolException.class, () -> decoder.readFrame(new Recorder()));
+        assertEquals(1009, e.getCloseCode());
+    }
+
+    @Test
     void refusesALengthWithItsMostSignificantBitSet() {
         byte[] frame = {(byte) 0x82, (byte) 0xFF, (byte) 0x80, 0, 0, 0, 0, 0, 0, 0};
         assertProtocolError(1002, frame);

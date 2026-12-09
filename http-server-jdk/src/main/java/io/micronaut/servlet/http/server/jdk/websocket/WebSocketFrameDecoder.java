@@ -172,7 +172,8 @@ public final class WebSocketFrameDecoder {
         int max = type == OPCODE_TEXT ? maxTextMessageSize.getAsInt() : maxBinaryMessageSize.getAsInt();
         // the limit is the whole message, of which the fragments read so far take part
         long limit = max > 0 ? max : Integer.MAX_VALUE - 8L;
-        if (message.size() + length > limit) {
+        // compared with what is left of the limit, so that no sum of the lengths can wrap around
+        if (length > limit - message.size()) {
             throw new WebSocketProtocolException(CLOSE_TOO_BIG, "Message over " + limit + " bytes");
         }
     }

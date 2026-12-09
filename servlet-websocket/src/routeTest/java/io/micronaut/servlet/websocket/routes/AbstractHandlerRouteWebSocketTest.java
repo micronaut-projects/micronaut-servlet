@@ -509,8 +509,8 @@ public abstract class AbstractHandlerRouteWebSocketTest {
             // one write: the server reads the messages and the ping at once
             raw.write(burst.toByteArray());
             assertEquals("burst m0", event());
-            // the handler of m0 runs and one message waits: the frames that follow, the ping
-            // included, are not decoded
+            // the handler of m0 runs, one message waits and the overflow fills: the frames that
+            // follow, the ping included, are not decoded
             if (pingsWaitForThePendingMessages()) {
                 assertThrows(SocketTimeoutException.class, () -> raw.next(300));
             } else {
@@ -527,8 +527,6 @@ public abstract class AbstractHandlerRouteWebSocketTest {
     }
 
     @Test
-    @Disabled("Jakarta WebSocket cannot stop reading: at the limit of pending messages the thread of the container "
-        + "waits for room, so it cannot read on undecoded to notice a client that drops the connection, like Netty does")
     void aClientThatDropsTheConnectionWhileTheMessagesWaitIsNoticedAtOnce() throws Exception {
         try (RawClient raw = new RawClient(server.getPort(), "/ws/drop")) {
             ByteArrayOutputStream burst = new ByteArrayOutputStream();
@@ -542,7 +540,7 @@ public abstract class AbstractHandlerRouteWebSocketTest {
             // the connection is dropped without a close
         }
         // an abnormal closure, noticed at once rather than at the idle timeout
-        assertEquals("drop close 1006", event());
+        assertEquals("drop close " + droppedConnectionCloseCode(), event());
     }
 
     @Test
@@ -752,6 +750,13 @@ public abstract class AbstractHandlerRouteWebSocketTest {
      */
     protected boolean pingsWaitForThePendingMessages() {
         return true;
+    }
+
+    /**
+     * @return The close code the container reports for a connection the client dropped without a close
+     */
+    protected int droppedConnectionCloseCode() {
+        return 1006;
     }
 
     /**

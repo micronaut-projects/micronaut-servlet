@@ -214,6 +214,19 @@ class JdkWebSocketSessionTest {
     }
 
     @Test
+    void stoppingDropsASessionWhosePeerDoesNotAnswerTheClose() {
+        JdkWebSocketSession session = session(new byte[0], ServerEndpointConfig.Builder.create(Endpoint.class, "/chat").build(), s -> { });
+        container.addSession(session);
+
+        container.close();
+
+        // the close went out, the peer never answered it: the session is dropped after the grace period
+        assertTrue(session.isCloseSent());
+        assertTrue(aborted.get());
+        container.removeSession(session);
+    }
+
+    @Test
     void anIdleSessionIsClosed() throws Exception {
         container.setDefaultMaxSessionIdleTimeout(50);
         JdkWebSocketSession session = session(new byte[0], ServerEndpointConfig.Builder.create(Endpoint.class, "/chat").build(), s -> { });

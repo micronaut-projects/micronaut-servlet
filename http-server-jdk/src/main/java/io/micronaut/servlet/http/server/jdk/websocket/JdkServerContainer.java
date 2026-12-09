@@ -101,6 +101,7 @@ public final class JdkServerContainer implements ServerContainer {
      * How long the sessions are given to send their close as the server stops.
      */
     private static final long SHUTDOWN_CLOSE_MILLIS = 1000;
+    private static final long SESSION_END_POLL_MILLIS = 10;
     private static final boolean UPGRADE_CONTEXT_PRESENT = ClassUtils.isPresent(
         "io.micronaut.servlet.websocket.WebSocketUpgradeContext", JdkServerContainer.class.getClassLoader());
     /**
@@ -180,8 +181,15 @@ public final class JdkServerContainer implements ServerContainer {
         JdkWebSocketSession session = new JdkWebSocketSession(
             Long.toHexString(ids.incrementAndGet()), this, endpoint, sec, endpointKey(sec), connection, in, request, subprotocol
         );
-        sessions.add(session);
+        addSession(session);
         upgradable.upgraded(session::run);
+    }
+
+    /**
+     * @param session A session that opened
+     */
+    void addSession(JdkWebSocketSession session) {
+        sessions.add(session);
     }
 
     /**
@@ -323,6 +331,7 @@ public final class JdkServerContainer implements ServerContainer {
     void close() {
         // off the thread that stops the server: a session whose write is blocked on a peer that reads
         // nothing cannot send its close, and is dropped once the others had the time to
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SHUTDOWN_CLOSE_MILLIS);
         List<CompletableFuture<Void>> closes = new ArrayList<>();
         for (JdkWebSocketSession session : sessions) {
             try {
@@ -333,15 +342,16 @@ public final class JdkServerContainer implements ServerContainer {
         }
         try {
             CompletableFuture.allOf(closes.toArray(CompletableFuture[]::new)).get(SHUTDOWN_CLOSE_MILLIS, TimeUnit.MILLISECONDS);
+            awaitSessionsEnded(deadline);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException | TimeoutException e) {
             LOG.debug("WebSocket sessions not closed in time, dropping them: {}", e.getMessage());
         }
+        // the timer that drops a session waiting for the close of its peer stops below: every session still
+        // open after the grace period is dropped now, whether or not its close went out
         for (JdkWebSocketSession session : sessions) {
-            if (!session.isCloseSent()) {
-                session.abort();
-            }
+            session.abort();
         }
         synchronized (schedulerLock) {
             if (scheduler != null) {
@@ -352,6 +362,18 @@ public final class JdkServerContainer implements ServerContainer {
                 workers.shutdownNow();
                 workers = null;
             }
+        }
+    }
+
+    /**
+     * Waits for the sessions to end, the peers answering their close, until the deadline.
+     *
+     * @param deadline The {@link System#nanoTime()} to wait until
+     * @throws InterruptedException If the thread is interrupted
+     */
+    private void awaitSessionsEnded(long deadline) throws InterruptedException {
+        while (!sessions.isEmpty() && System.nanoTime() < deadline) {
+            Thread.sleep(SESSION_END_POLL_MILLIS);
         }
     }
 

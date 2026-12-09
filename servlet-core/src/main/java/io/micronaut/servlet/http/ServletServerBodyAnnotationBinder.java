@@ -32,10 +32,12 @@ import io.micronaut.http.form.FormCapableHttpRequest;
 import io.micronaut.http.server.binding.ServerBodyAnnotationBinder;
 import io.micronaut.http.server.binding.ServerRequestBody;
 import io.micronaut.http.server.multipart.FormFactory;
+import io.micronaut.http.uri.QueryStringDecoder;
 import io.micronaut.json.JsonMapper;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -101,7 +103,8 @@ public class ServletServerBodyAnnotationBinder<T> extends ServerBodyAnnotationBi
     /**
      * Every value of a field of a form for a collection, e.g. an argument {@code List<String> tag} of a URL-encoded
      * form, which the shared binder binds from the first field of that name only. The values are those of the
-     * parameters of the servlet request, which include the fields of its form.
+     * parameters of the servlet request, which include the fields of its form, without those of the query: the
+     * body is the form only.
      *
      * @param context       The conversion context
      * @param source        The request
@@ -116,7 +119,7 @@ public class ServletServerBodyAnnotationBinder<T> extends ServerBodyAnnotationBi
         if (server != null) {
             FormCapableHttpRequest<?> form = formRequest(server);
             if (form instanceof ServletHttpRequest<?, ?> servlet && form.hasFormBody()) {
-                List<String> values = servlet.getParameters().getAll(bodyComponent);
+                List<String> values = formValues(servlet.getParameters().getAll(bodyComponent), source, bodyComponent);
                 if (!values.isEmpty()) {
                     Optional<T> converted = conversionService.convert(values, context);
                     return () -> converted;
@@ -124,6 +127,23 @@ public class ServletServerBodyAnnotationBinder<T> extends ServerBodyAnnotationBi
             }
         }
         return super.bindBodyPart(context, source, bodyComponent);
+    }
+
+    /**
+     * @param parameters The values of a parameter of the request: those of the query, then those of the form
+     * @param source     The request
+     * @param name       The name of the parameter
+     * @return The values of the form only
+     */
+    private static List<String> formValues(List<String> parameters, HttpRequest<?> source, String name) {
+        List<String> query = new QueryStringDecoder(source.getUri()).parameters().getOrDefault(name, List.of());
+        if (query.isEmpty()) {
+            return parameters;
+        }
+        List<String> values = new ArrayList<>(parameters);
+        // each value of the query once, as it is merged into the parameters once
+        query.forEach(values::remove);
+        return values;
     }
 
     /**

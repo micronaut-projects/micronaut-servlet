@@ -27,6 +27,7 @@ import io.micronaut.http.poja.PojaHttpServerlessApplication;
 import io.micronaut.http.body.stream.BodySizeLimits;
 import io.micronaut.http.poja.apache.exception.ApacheServletBadRequestException;
 import io.micronaut.http.poja.exception.NoPojaRequestException;
+import io.micronaut.http.form.FormConfiguration;
 import io.micronaut.http.server.HttpServerConfiguration;
 import io.micronaut.inject.qualifiers.Qualifiers;
 import io.micronaut.runtime.ApplicationConfiguration;
@@ -69,6 +70,11 @@ public class ApacheServerlessApplication
     // how much already received input is discarded before a connection is closed
     private static final long CLOSE_DISCARD_LIMIT = 64 * 1024;
 
+    /**
+     * The default of {@code micronaut.http.forms.max-decoded-key-value-parameters}.
+     */
+    private static final int DEFAULT_MAX_FORM_FIELDS = 1024;
+
     private final ConversionService conversionService;
     private final MessageBodyHandlerRegistry messageBodyHandlerRegistry;
     private final ExecutorService ioExecutor;
@@ -76,6 +82,8 @@ public class ApacheServerlessApplication
     private final ApacheServletConfiguration configuration;
     private final Http1Config http1Config;
     private final BodySizeLimits bodySizeLimits;
+    private final int maxFormFields;
+    private final long maxFormFileSize;
     private final ScheduledThreadPoolExecutor discardScheduler;
 
     /**
@@ -100,6 +108,13 @@ public class ApacheServerlessApplication
         bodySizeLimits = applicationContext.findBean(HttpServerConfiguration.class)
             .map(serverConfiguration -> new BodySizeLimits(serverConfiguration.getMaxRequestSize(), serverConfiguration.getMaxRequestBufferSize()))
             .orElseGet(() -> new BodySizeLimits(HttpServerConfiguration.DEFAULT_MAX_REQUEST_SIZE, HttpServerConfiguration.DEFAULT_MAX_REQUEST_BUFFER_SIZE));
+        // the limits of the forms decoded from the body, as on the servlet engine
+        maxFormFields = applicationContext.findBean(FormConfiguration.class)
+            .map(FormConfiguration::getMaxDecodedKeyValueParameters)
+            .orElse(DEFAULT_MAX_FORM_FIELDS);
+        maxFormFileSize = applicationContext.findBean(HttpServerConfiguration.class)
+            .map(serverConfiguration -> serverConfiguration.getMultipart().getMaxFileSize())
+            .orElse(Long.MAX_VALUE);
         // Without core threads the watchdog thread ends when idle, so the scheduler needs no shutdown, and it is not
         // tied to stop(), which runs whenever a connection ends
         discardScheduler = new ScheduledThreadPoolExecutor(0, runnable -> {
@@ -192,6 +207,7 @@ public class ApacheServerlessApplication
                     in, responseContext, inputBuffer, conversionService, messageBodyHandlerRegistry, ioExecutor,
                     byteBufferFactory, connection, bodySizeLimits, http1Config
                 );
+                exchange.setFormLimits(maxFormFields, maxFormFileSize);
             } catch (NoPojaRequestException e) {
                 throw e;
             } catch (Exception e) {

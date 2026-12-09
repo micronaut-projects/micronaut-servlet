@@ -26,6 +26,19 @@ class BufferedFormDecoderSpec extends Specification {
         suffix << ["x", "-x", " x"]
     }
 
+    void "a quoted parameter of the disposition keeps its semicolon"() {
+        given:
+        byte[] body = "--bnd\r\nContent-Disposition: form-data; name=\"file\"; filename=\"draft;final.txt\"\r\n\r\nx\r\n--bnd--\r\n".getBytes(StandardCharsets.ISO_8859_1)
+
+        when:
+        def fields = BufferedFormDecoder.decode(MediaType.of("multipart/form-data; boundary=bnd"), body, StandardCharsets.UTF_8)
+
+        then:
+        fields.size() == 1
+        fields[0].metadata().name() == "file"
+        fields[0].metadata().fileName() == "draft;final.txt"
+    }
+
     void "a delimiter followed by transport padding ends the part"() {
         given:
         byte[] body = "--bnd\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\none\r\n--bnd \t\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\ntwo\r\n--bnd--".getBytes(StandardCharsets.ISO_8859_1)

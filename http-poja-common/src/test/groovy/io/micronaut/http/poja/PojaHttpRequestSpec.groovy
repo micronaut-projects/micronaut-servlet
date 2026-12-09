@@ -18,6 +18,12 @@ import io.micronaut.http.poja.util.MultiValueHeaders
 import io.micronaut.http.poja.util.MultiValuesQueryParameters
 import io.micronaut.http.simple.cookies.SimpleCookies
 import io.micronaut.servlet.http.ServletHttpResponse
+import io.micronaut.context.ApplicationContext
+import io.micronaut.http.HttpStatus
+import io.micronaut.http.exceptions.HttpStatusException
+import io.micronaut.runtime.ApplicationConfiguration
+import io.micronaut.servlet.http.ServletHttpHandler
+import reactor.core.publisher.Flux
 import spock.lang.Specification
 
 import java.nio.charset.StandardCharsets
@@ -37,6 +43,94 @@ class PojaHttpRequestSpec extends Specification {
         body.get().get("second", String).get() == "two"
         body.get().get("empty", String).empty
         request.formSubmission
+    }
+
+    void "a multipart body is decoded as multipart, its files left out"() {
+        given:
+        def body = "--XYZ\r\n" +
+            "Content-Disposition: form-data; name=\"title\"\r\n\r\n" +
+            "hello world\r\n" +
+            "--XYZ\r\n" +
+            "Content-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\n" +
+            "Content-Type: text/plain\r\n\r\n" +
+            "content\r\n" +
+            "--XYZ--\r\n"
+        def request = new TestPojaHttpRequest(body, MediaType.of("multipart/form-data; boundary=XYZ"))
+
+        when:
+        Optional<ConvertibleValues> values = request.getBody(ConvertibleValues)
+
+        then:
+        values.present
+        values.get().get("title", String).get() == "hello world"
+        !values.get().contains("file")
+    }
+
+    void "the field limit applies to the form body"() {
+        given:
+        def request = new TestPojaHttpRequest("a=1&b=2&c=3", MediaType.APPLICATION_FORM_URLENCODED_TYPE)
+        request.setFormLimits(2, Long.MAX_VALUE)
+
+        when:
+        request.getBody(ConvertibleValues)
+
+        then:
+        HttpStatusException e = thrown()
+        e.status == HttpStatus.REQUEST_ENTITY_TOO_LARGE
+    }
+
+    void "the field and file limits apply to the raw fields"() {
+        given:
+        def body = "--XYZ\r\n" +
+            "Content-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\n\r\n" +
+            "0123456789\r\n" +
+            "--XYZ--\r\n"
+        def request = new TestPojaHttpRequest(body, MediaType.of("multipart/form-data; boundary=XYZ"))
+        request.setFormLimits(10, 5)
+
+        when:
+        Flux.from(request.getRawFormFields()).collectList().block()
+
+        then:
+        HttpStatusException e = thrown()
+        e.status == HttpStatus.REQUEST_ENTITY_TOO_LARGE
+
+        when:
+        def urlEncoded = new TestPojaHttpRequest("a=1&b=2", MediaType.APPLICATION_FORM_URLENCODED_TYPE)
+        urlEncoded.setFormLimits(1, Long.MAX_VALUE)
+        Flux.from(urlEncoded.getRawFormFields()).collectList().block()
+
+        then:
+        HttpStatusException tooMany = thrown()
+        tooMany.status == HttpStatus.REQUEST_ENTITY_TOO_LARGE
+    }
+
+    void "start without a connection runs the hook a runtime written before the connection overrides"() {
+        given:
+        def context = ApplicationContext.run()
+        def application = new LegacyApplication(context)
+
+        when:
+        application.start(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream())
+
+        then:
+        application.legacyHookCalled
+
+        cleanup:
+        context.close()
+    }
+
+    static final class LegacyApplication extends PojaHttpServerlessApplication<Object, Object> {
+        boolean legacyHookCalled
+
+        LegacyApplication(ApplicationContext context) {
+            super(context, context.getBean(ApplicationConfiguration))
+        }
+
+        @Override
+        protected void runIndefinitely(ServletHttpHandler<Object, Object> servletHttpHandler, InputStream input, OutputStream output) throws IOException {
+            legacyHookCalled = true
+        }
     }
 
     void "the reader decodes the body with the charset of the request"() {

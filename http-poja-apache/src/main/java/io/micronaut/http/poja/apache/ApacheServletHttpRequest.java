@@ -20,7 +20,6 @@ import io.micronaut.core.convert.ConversionService;
 import io.micronaut.core.convert.value.ConvertibleMultiValues;
 import io.micronaut.core.convert.value.MutableConvertibleMultiValuesMap;
 import io.micronaut.core.io.buffer.ByteBufferFactory;
-import io.micronaut.core.util.SupplierUtil;
 import io.micronaut.http.uri.QueryStringDecoder;
 import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpMethod;
@@ -31,6 +30,7 @@ import io.micronaut.http.MutableHttpParameters;
 import io.micronaut.http.MutableHttpRequest;
 import io.micronaut.http.body.ByteBody;
 import io.micronaut.http.body.ByteBodyFactory;
+import io.micronaut.http.body.CloseableByteBody;
 import io.micronaut.http.body.stream.InputStreamByteBody;
 import io.micronaut.http.body.MessageBodyHandlerRegistry;
 import io.micronaut.http.cookie.Cookie;
@@ -116,7 +116,13 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
     /**
      * The body, created when first asked for: a small body is then read whole, like on the servlet engine.
      */
-    private final Supplier<ByteBody> byteBody;
+    private final Supplier<CloseableByteBody> byteBodySource;
+    private final Object byteBodyLock = new Object();
+    /**
+     * The byte body once created, which the cleanup of the request closes, whatever split of it was consumed.
+     */
+    private @Nullable CloseableByteBody byteBody;
+    private boolean closed;
     private final ByteBodyFactory byteBodyFactory;
     private @Nullable ContentLengthExceededException bodyTooLarge;
 
@@ -310,12 +316,12 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
             ContentLengthExceededException tooLarge = new ContentLengthExceededException(maxBodySize, contentLength);
             bodyTooLarge = tooLarge;
             responseContext.connectionClose = true;
-            byteBody = SupplierUtil.memoized(() -> byteBodyFactory.adapt(Flux.error(tooLarge), optionalContentLength));
+            byteBodySource = () -> byteBodyFactory.adapt(Flux.error(tooLarge), optionalContentLength);
         } else if (bodyStream == null || !method.permitsRequestBody()) {
             // no body by the framing rules: an empty body, as on the servlet engine, which a required body argument
             // refuses. A body that has no meaning for the method is not seen by the route either, and it is consumed
             // after the response
-            byteBody = SupplierUtil.memoized(byteBodyFactory::createEmpty);
+            byteBodySource = byteBodyFactory::createEmpty;
         } else {
             // the framed stream keeps a chunked body within the limit too
             InputStream limitedBody = bodyStream;
@@ -323,9 +329,9 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
             // memory is bounded by micronaut.server.max-request-buffer-size. The body is streamed on the blocking
             // executor rather than read on the request thread, so that a route that reads it asynchronously does not
             // hold the connection, and the discard timeout, while the client is slow to send it
-            byteBody = SupplierUtil.memoized(() -> byteBodyFactory.adapt(
+            byteBodySource = () -> byteBodyFactory.adapt(
                 InputStreamByteBody.create(limitedBody, optionalContentLength, ioExecutor, byteBodyFactory).toReadBufferPublisher(),
-                bodySizeLimits, headers, null));
+                bodySizeLimits, headers, null);
         }
         primaryResponse = new ApacheServletHttpResponse<>(responseContext, conversionService);
     }
@@ -501,7 +507,19 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
 
     @Override
     public void close() {
-        runDisposalResources();
+        try {
+            runDisposalResources();
+        } finally {
+            CloseableByteBody body;
+            synchronized (byteBodyLock) {
+                closed = true;
+                body = byteBody;
+            }
+            if (body != null) {
+                // releases the body, also when a filter consumed a split of it
+                body.close();
+            }
+        }
     }
 
     @Override
@@ -557,7 +575,18 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
 
     @Override
     public @NonNull ByteBody byteBody() {
-        return byteBody.get();
+        synchronized (byteBodyLock) {
+            CloseableByteBody body = byteBody;
+            if (body == null) {
+                body = byteBodySource.get();
+                if (closed) {
+                    // asked for after the cleanup: released at once
+                    body.close();
+                }
+                byteBody = body;
+            }
+            return body;
+        }
     }
 
     @Override

@@ -190,13 +190,41 @@ public final class BufferedFormDecoder {
      */
     private static @Nullable String dispositionParameter(String disposition, String name, @Nullable String current) {
         String found = current;
-        for (String parameter : disposition.split(";")) {
+        for (String parameter : splitParameters(disposition)) {
             int equals = parameter.indexOf('=');
             if (equals >= 0 && parameter.substring(0, equals).trim().toLowerCase(Locale.ROOT).equals(name)) {
                 found = unquote(parameter.substring(equals + 1).trim());
             }
         }
         return found;
+    }
+
+    /**
+     * Splits the parameters of a header value at the {@code ;} that are not inside a quoted string, so that a
+     * quoted value such as {@code filename="draft;final.txt"} stays whole.
+     */
+    private static List<String> splitParameters(String value) {
+        List<String> parameters = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean quoted = false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (quoted && c == '\\' && i + 1 < value.length()) {
+                // a quoted-pair, e.g. \", which does not end the quoted string
+                current.append(c).append(value.charAt(++i));
+                continue;
+            }
+            if (c == '"') {
+                quoted = !quoted;
+            } else if (c == ';' && !quoted) {
+                parameters.add(current.toString());
+                current.setLength(0);
+                continue;
+            }
+            current.append(c);
+        }
+        parameters.add(current.toString());
+        return parameters;
     }
 
     private static String unquote(String value) {

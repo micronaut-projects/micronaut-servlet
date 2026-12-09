@@ -31,17 +31,24 @@ import java.util.function.Supplier;
  * most {@code maxConcurrentMessages} at the same time, in the order they were read.
  *
  * <p>At most {@code maxPendingMessages} wait for their turn, {@code 0} for no limit. Jakarta
- * WebSocket has no way to stop reading, so once that many wait, the thread of the container that
+ * WebSocket has no way to stop reading undecoded like the Netty server, so the container keeps
+ * reading past the limit into a bounded overflow of {@value #OVERFLOW_MESSAGES} messages: a
+ * client that drops the connection after a few messages is noticed at once, even while a
+ * handler stays pending. Once the overflow is full too, the thread of the container that
  * delivers the next message waits until there is room: the container reads nothing meanwhile,
- * the pings and the close included, like the Netty server holds them back. A client that drops
- * the connection meanwhile is noticed once there is room again, not at once like on Netty, which
- * reads on without decoding.</p>
+ * the pings and the close included, like the Netty server holds them back. The messages of the
+ * overflow are handled in their turn, like the others.</p>
  *
  * @author Denis Stepanov
  * @since 6.2.3
  */
 @Internal
 final class RouteMessageQueue {
+
+    /**
+     * How many messages are read past {@code maxPendingMessages} before the thread of the container waits.
+     */
+    static final int OVERFLOW_MESSAGES = 16;
 
     private final int maxConcurrentMessages;
     private final int maxPendingMessages;
@@ -76,13 +83,13 @@ final class RouteMessageQueue {
     }
 
     /**
-     * A message was read: it is handled in its turn. Waits while the pending messages are full.
+     * A message was read: it is handled in its turn. Waits while the pending messages and their overflow are full.
      *
      * @param message Handles the message, the flow completes when it is done with
      */
     void offer(Supplier<ExecutionFlow<?>> message) {
         synchronized (this) {
-            while (!closed && maxPendingMessages > 0 && pending.size() >= maxPendingMessages) {
+            while (!closed && maxPendingMessages > 0 && pending.size() >= (long) maxPendingMessages + OVERFLOW_MESSAGES) {
                 try {
                     wait();
                 } catch (InterruptedException e) {

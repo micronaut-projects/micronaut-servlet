@@ -74,6 +74,13 @@ class FormSubmissionTest {
         assertEquals("a b&c [one, two] query", httpClient.toBlocking().retrieve(request));
     }
 
+    @Test
+    void aCollectionOfTheBodyIsBoundFromTheFormOnly(@Client("/") HttpClient httpClient) {
+        HttpRequest<?> request = HttpRequest.POST("/book/tags?tags=fromQuery", "tags=one&tags=two")
+            .contentType(MediaType.APPLICATION_FORM_URLENCODED_TYPE);
+        assertEquals("[one, two]", httpClient.toBlocking().retrieve(request));
+    }
+
     @Requires(property = "spec.name", value = "FormSubmissionTest")
     @ServerFilter("/book/**")
     static class CopyFilter {
@@ -114,6 +121,13 @@ class FormSubmissionTest {
         @Post("/fields")
         String fields(String title, java.util.List<String> tag, @io.micronaut.http.annotation.QueryValue String source) {
             return title + " " + tag + " " + source;
+        }
+
+        @Secured(SecurityRule.IS_ANONYMOUS)
+        @Consumes({"application/x-www-form-urlencoded"})
+        @Post("/tags")
+        String tags(@Body("tags") java.util.List<String> tags) {
+            return tags.toString();
         }
 
         static final AtomicReference<@Nullable String> THREAD = new AtomicReference<>();
