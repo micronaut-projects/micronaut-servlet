@@ -87,7 +87,6 @@ import org.jspecify.annotations.Nullable;
 public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, ClassicHttpRequest, ClassicHttpResponse> {
 
     private static final String TRANSFER_ENCODING_CHUNKED = "chunked";
-    private static final String CONNECTION_CLOSE = "close";
     private static final String EXPECT_CONTINUE = "100-continue";
 
     private final ClassicHttpRequest request;
@@ -301,8 +300,7 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
         cookies = parseCookies(cookieHeaders, conversionService);
         parametersSource = this::resolveParameters;
 
-        Header connectionHeader = request.getFirstHeader(HttpHeaders.CONNECTION);
-        if (connectionHeader != null && connectionHeader.getValue().equalsIgnoreCase(CONNECTION_CLOSE)) {
+        if (ApacheResponseContext.hasCloseToken(request.getHeaders(HttpHeaders.CONNECTION))) {
             responseContext.connectionClose = true;
         }
 

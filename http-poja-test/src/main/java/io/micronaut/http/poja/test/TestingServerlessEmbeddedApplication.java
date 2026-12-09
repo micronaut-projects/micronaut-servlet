@@ -257,7 +257,9 @@ public class TestingServerlessEmbeddedApplication implements EmbeddedServer {
 
     @Override
     public URI getURI() {
-        return URI.create("http://" + InetAddress.getLoopbackAddress().getHostAddress() + ":" + getPort());
+        String host = InetAddress.getLoopbackAddress().getHostAddress();
+        // an IPv6 address is bracketed in a URI
+        return URI.create("http://" + (host.indexOf(':') >= 0 ? "[" + host + "]" : host) + ":" + getPort());
     }
 
     @Override

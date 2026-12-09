@@ -107,9 +107,12 @@ final class ApacheResponseContext implements Closeable {
             delimitBody(headers);
         }
 
-        Header connection = headers.getFirstHeader(HttpHeaders.CONNECTION);
-        if (connection != null && connection.getValue().equalsIgnoreCase("close")) {
+        if (hasCloseToken(headers.getHeaders(HttpHeaders.CONNECTION))) {
             connectionClose = true;
+        } else if (connectionClose && code >= 200) {
+            // the server closes the connection after this response, e.g. after refusing a body that is too large: the
+            // client is told so (RFC 9112 9.6), and stops sending rather than waiting for the rest of the exchange
+            headers.addHeader(HttpHeaders.CONNECTION, "close");
         }
 
         DefaultHttpResponseWriter responseWriter = new DefaultHttpResponseWriter();
@@ -122,6 +125,27 @@ final class ApacheResponseContext implements Closeable {
         OutputStream s = bodyStream(bodiless, contentLength);
         bodyStream = s;
         return s;
+    }
+
+    /**
+     * Whether {@code Connection} headers carry the {@code close} option, in any of them and among other options.
+     *
+     * @param connection The values of the headers
+     * @return Whether the connection is to be closed
+     */
+    static boolean hasCloseToken(Header[] connection) {
+        for (Header header : connection) {
+            String value = header.getValue();
+            if (value == null) {
+                continue;
+            }
+            for (String token : value.split(",")) {
+                if (token.trim().equalsIgnoreCase("close")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
