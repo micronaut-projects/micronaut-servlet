@@ -128,6 +128,7 @@ import java.util.Set;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -268,14 +269,7 @@ public final class DefaultServletHttpRequest<B> implements
     private @Nullable AsyncContext asyncContext;
 
     /**
-     * Default constructor.
-     *
-     * @param conversionService  The servlet request
-     * @param delegate           The servlet request
-     * @param response           The servlet response
-     * @param messageBodyHandlerRegistry      The message body handler registry
-     * @param bodyBuilder        Body Builder
-     * @param ioExecutor         Executor for blocking operations
+     * A request without an {@link SSLSession} provider, see the constructor that takes one.
      */
     private DefaultServletHttpRequest(ConversionService conversionService,
                                       HttpServletRequest delegate,
@@ -1352,10 +1346,8 @@ public final class DefaultServletHttpRequest<B> implements
     }
 
     /**
-     * Drops a body with a declared length within the buffer limit that was to be read inline and that nobody read:
-     * what has arrived is dropped on this thread, and the rest, if any, once the response is sent, on the IO
-     * executor rather than on this thread, which may be the one completing the response, within the drain timeout.
-     * Its stream is never closed: a container like Undertow would read the rest of the body to its end to close it.
+     * Drops an unread inline body: what has arrived on this thread, the rest after the response on the IO executor,
+     * within the drain timeout. Its stream is never closed: Undertow would read the body to its end to close it.
      */
     private void discardInlineBody(Runnable then) {
         ServletInputStream in;
@@ -1389,16 +1381,22 @@ public final class DefaultServletHttpRequest<B> implements
             }
         });
         long left = remaining;
-        ioExecutor.execute(() -> {
-            boolean complete = drop(in, left);
-            if (done.compareAndSet(false, true)) {
-                timeout.dispose();
-                if (!complete) {
-                    closeConnection(new ContentLengthExceededException(maxBodySize, maxBodySize + 1));
-                }
-                then.run();
+        try {
+            ioExecutor.execute(() -> endDrain(done, timeout, drop(in, left) ? null : new ContentLengthExceededException(maxBodySize, maxBodySize + 1), then));
+        } catch (RejectedExecutionException e) {
+            // the executor is stopping: the connection is closed rather than kept for the drain timeout
+            endDrain(done, timeout, e, then);
+        }
+    }
+
+    private void endDrain(AtomicBoolean done, Disposable timeout, @Nullable Throwable closeReason, Runnable then) {
+        if (done.compareAndSet(false, true)) {
+            timeout.dispose();
+            if (closeReason != null) {
+                closeConnection(closeReason);
             }
-        });
+            then.run();
+        }
     }
 
     /**

@@ -64,16 +64,16 @@ public final class BufferedFormDecoder {
      * @param maxFields   The most fields the form may have, {@code micronaut.http.forms.max-decoded-key-value-parameters}:
      *                    a form with more is refused with 413
      * @param maxFileSize The most bytes a file of a multipart form may have, {@code micronaut.server.multipart.max-file-size}:
-     *                    a larger file is refused with 413
+     *                    a larger file is refused with 413, and a negative value means no limit
      * @return Its fields, in order
      */
     public static List<Field> decode(MediaType contentType, byte[] bytes, Charset charset, int maxFields, long maxFileSize) {
         if (contentType.matches(MediaType.MULTIPART_FORM_DATA_TYPE)) {
-            String boundary = contentType.getParameters().get("boundary").orElse(null);
+            String boundary = contentType.getParameters().get("boundary").map(BufferedFormDecoder::unquote).orElse(null);
             if (boundary == null || boundary.isEmpty()) {
                 throw badRequest("The multipart form has no boundary");
             }
-            return multipart(bytes, unquote(boundary), maxFields, maxFileSize);
+            return multipart(bytes, boundary, maxFields, maxFileSize);
         }
         return urlEncoded(bytes, charset, maxFields);
     }
@@ -149,7 +149,7 @@ public final class BufferedFormDecoder {
             // the CRLF before the delimiter belongs to it
             int contentEnd = next - 2;
             FormFieldMetadata metadata = metadata(headers);
-            if (metadata.fileName() != null && contentEnd - contentStart > maxFileSize) {
+            if (metadata.fileName() != null && maxFileSize >= 0 && contentEnd - contentStart > maxFileSize) {
                 throw new HttpStatusException(HttpStatus.REQUEST_ENTITY_TOO_LARGE,
                     "The file [" + metadata.name() + "] of the multipart form exceeds the limit of " + maxFileSize + " bytes");
             }
@@ -173,7 +173,11 @@ public final class BufferedFormDecoder {
                 name = dispositionParameter(value, "name", name);
                 fileName = dispositionParameter(value, "filename", fileName);
             } else if (header.equals("content-type")) {
-                contentType = MediaType.of(value);
+                try {
+                    contentType = MediaType.of(value);
+                } catch (IllegalArgumentException e) {
+                    throw badRequest("A part of the multipart form has an invalid content type");
+                }
             }
         }
         if (name == null) {

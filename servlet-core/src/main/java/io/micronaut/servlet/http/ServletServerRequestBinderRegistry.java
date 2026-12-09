@@ -63,7 +63,7 @@ import java.util.Optional;
  * declares the bean that replaces {@link DefaultServerRequestBinderRegistry}, with its own binders.
  *
  * @author Denis Stepanov
- * @since 6.2.3
+ * @since 6.3.0
  */
 @Internal
 public class ServletServerRequestBinderRegistry extends DefaultServerRequestBinderRegistry {
@@ -302,6 +302,15 @@ public class ServletServerRequestBinderRegistry extends DefaultServerRequestBind
         public int read(byte[] b, int off, int len) throws IOException {
             try {
                 return in.read(b, off, len);
+            } catch (IOException e) {
+                throw tooLargeOr(e);
+            }
+        }
+
+        @Override
+        public long skip(long n) throws IOException {
+            try {
+                return in.skip(n);
             } catch (IOException e) {
                 throw tooLargeOr(e);
             }

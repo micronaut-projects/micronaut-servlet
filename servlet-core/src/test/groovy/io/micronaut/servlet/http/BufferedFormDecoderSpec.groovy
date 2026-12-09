@@ -138,4 +138,25 @@ class BufferedFormDecoderSpec extends Specification {
         then:
         fields.size() == 2
     }
+
+    void "a negative file size limit means no limit"() {
+        given:
+        byte[] body = "--bnd\r\nContent-Disposition: form-data; name=\"file\"; filename=\"f.txt\"\r\n\r\nabc\r\n--bnd--\r\n".getBytes(StandardCharsets.ISO_8859_1)
+
+        when:
+        def fields = BufferedFormDecoder.decode(MediaType.of("multipart/form-data; boundary=bnd"), body, StandardCharsets.UTF_8, Integer.MAX_VALUE, -1)
+
+        then:
+        fields.size() == 1
+        new String(fields[0].content(), StandardCharsets.ISO_8859_1) == "abc"
+    }
+
+    void "an empty quoted boundary is refused"() {
+        when:
+        BufferedFormDecoder.decode(MediaType.of('multipart/form-data; boundary=""'), new byte[0], StandardCharsets.UTF_8)
+
+        then:
+        def e = thrown(HttpStatusException)
+        e.status == HttpStatus.BAD_REQUEST
+    }
 }

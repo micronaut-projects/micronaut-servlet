@@ -16,6 +16,7 @@
 package io.micronaut.servlet.http;
 
 import io.micronaut.core.async.publisher.Publishers;
+import io.micronaut.core.reflect.ClassUtils;
 import io.micronaut.core.convert.ArgumentConversionContext;
 import io.micronaut.core.convert.ConversionError;
 import io.micronaut.core.convert.ConversionService;
@@ -84,10 +85,14 @@ import java.util.concurrent.CompletionStage;
  * @since 2.0.0
  * @deprecated The servlet runtimes use the shared body binder of the server, see {@link ServletServerBodyAnnotationBinder}.
  */
-@Deprecated(since = "6.2.3")
+@Deprecated(since = "6.3.0")
 public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body, T> {
     private static final Argument<byte[]> BYTE_ARRAY = Argument.of(byte[].class);
     private static final String UNABLE_TO_DECODE = "Unable to decode request body: ";
+    /**
+     * Whether micronaut-json-core, which this module only compiles against, is on the classpath.
+     */
+    private static final boolean JSON_PRESENT = ClassUtils.isPresent("io.micronaut.json.JsonSyntaxException", ServletBodyBinder.class.getClassLoader());
 
     protected final ConversionService conversionService;
     private final MessageBodyHandlerRegistry messageBodyHandlerRegistry;
@@ -581,10 +586,6 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
     }
 
     /**
-     * Turns a buffered body into the publisher a reactive body argument expects.
-     */
-    @SuppressWarnings("java:S107") // every value the read needs, passed once from the caller
-    /**
      * Whether a JSON body is one object rather than an array of elements.
      */
     private static boolean startsWithObject(byte[] bytes) {
@@ -596,6 +597,10 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
         return false;
     }
 
+    /**
+     * Turns a buffered body into the publisher a reactive body argument expects.
+     */
+    @SuppressWarnings("java:S107") // every value the read needs, passed once from the caller
     private Publisher<?> publishBuffered(AvailableByteBody bb,
                                          HttpRequest<?> source,
                                          ServletHttpRequest<?, ?> servletHttpRequest,
@@ -679,6 +684,23 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
      * @param e The failure
      * @return The exception to throw
      */
+    /**
+     * Whether a cause is a document that does not parse as JSON. Only called when micronaut-json-core, which this
+     * module does not require, is on the classpath.
+     */
+    private static boolean isJsonSyntaxError(@Nullable Throwable cause) {
+        return cause instanceof JsonSyntaxException || cause instanceof IOException && cause.getClass().getName().startsWith("com.fasterxml.jackson.core.");
+    }
+
+    /**
+     * A document that does not parse is a JSON syntax error, which the error routes of the application and the JSON
+     * exception handler answer, like on the other runtimes.
+     */
+    private static RuntimeException jsonSyntaxError(Throwable cause) {
+        return new ConversionErrorException(Argument.OBJECT_ARGUMENT,
+            cause instanceof JsonSyntaxException syntax ? syntax : new JsonSyntaxException(cause));
+    }
+
     private static RuntimeException decodingFailure(String message, Exception e) {
         HttpException httpException = BodyReadFailures.httpFailure(e);
         if (httpException != null) {
@@ -686,11 +708,8 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
         }
         if (e instanceof CodecException codecException) {
             Throwable cause = codecException.getCause();
-            if (cause instanceof JsonSyntaxException || cause instanceof IOException && cause.getClass().getName().startsWith("com.fasterxml.jackson.core.")) {
-                // a document that does not parse is a JSON syntax error, which the error routes of the application
-                // and the JSON exception handler answer, like on the other runtimes
-                return new ConversionErrorException(Argument.OBJECT_ARGUMENT,
-                    cause instanceof JsonSyntaxException syntax ? syntax : new JsonSyntaxException(cause));
+            if (JSON_PRESENT && isJsonSyntaxError(cause)) {
+                return jsonSyntaxError(cause);
             }
             if (codecException instanceof RequestBodyDecodingException) {
                 return codecException;
@@ -799,6 +818,15 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
         public int read(byte[] b, int off, int len) throws IOException {
             try {
                 return in.read(b, off, len);
+            } catch (IOException e) {
+                throw tooLargeOr(e);
+            }
+        }
+
+        @Override
+        public long skip(long n) throws IOException {
+            try {
+                return in.skip(n);
             } catch (IOException e) {
                 throw tooLargeOr(e);
             }

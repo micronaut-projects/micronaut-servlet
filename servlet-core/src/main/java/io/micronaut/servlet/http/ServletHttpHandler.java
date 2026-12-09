@@ -582,7 +582,9 @@ public abstract class ServletHttpHandler<REQ, RES> implements AutoCloseable, Lif
             return;
         }
         try {
-            transfer(executionResult, exchange, false, true, requestTerminated);
+            // the request is terminated once its unread body is dropped, not as soon as the response is written:
+            // terminating closes the exchange the drain still reads from
+            transfer(executionResult, exchange, false, true, () -> { });
         } finally {
             // the body the route did not read is read and dropped, as on the asynchronous path: a server like the
             // JDK one otherwise drops the connection while the client is still sending it.
