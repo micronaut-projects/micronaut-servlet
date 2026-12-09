@@ -9,16 +9,16 @@ The servlet runtimes implement the same https://docs.micronaut.io/latest/guide/i
 |Containers with asynchronous support read a large or chunked body through a `ReadListener`; a body with a declared length up to `micronaut.server.max-request-buffer-size` is read on the container thread before the route runs. Either way `micronaut.server.max-request-size` is the limit past which a body is refused. The JDK server and POJA read from a blocking stream.
 
 |Request without `Content-Length` or `Transfer-Encoding` has no body
-|Yes |Yes |Yes |Yes |No
-|RFC 9112 framing. POJA still decodes a body that was never sent.
+|Yes |Yes |Yes |Yes |Yes
+|RFC 9112 framing.
 
 |Multipart: `CompletedFileUpload`, `@Part`, `MultipartBody`
 |Yes |Yes |Yes |No |No
 |Parsed by the container (`getParts()`), enabled by default since 6.2. An unannotated `StreamingFileUpload` argument is not supported. The JDK server and POJA do not parse multipart.
 
 |`micronaut.server.max-request-size` → 413
-|Yes |Yes |Yes |Yes |No
-|Applies to text, JSON, form and multipart bodies; a declared length over the limit is refused without reading the body.
+|Yes |Yes |Yes |Yes |Yes
+|Applies to text, JSON, form and multipart bodies; a declared length over the limit is refused without reading the body, and the connection is closed.
 
 |`Content-Length` on complete responses
 |Yes |Yes |Yes |Yes |Yes

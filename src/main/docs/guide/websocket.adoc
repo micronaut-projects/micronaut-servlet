@@ -267,7 +267,7 @@ cannot: it ends the exchange right after the headers of a `101 Switching Protoco
 https://github.com/robaho/httpserver[io.github.robaho:httpserver] can, and is picked up from the
 classpath:
 
-dependency:io.github.robaho:httpserver[scope="runtimeOnly"]
+dependency:io.github.robaho:httpserver[version="1.0.29",scope="runtimeOnly"]
 
 Add the WebSocket module and the Jakarta WebSocket API, which the runtime implements itself:
 

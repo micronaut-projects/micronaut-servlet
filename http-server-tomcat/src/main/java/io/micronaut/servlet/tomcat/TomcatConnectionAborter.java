@@ -16,6 +16,7 @@
 package io.micronaut.servlet.tomcat;
 
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.annotation.TypeHint;
 import io.micronaut.servlet.engine.ServletConnectionAborter;
 import jakarta.inject.Singleton;
 import jakarta.servlet.ServletResponse;
@@ -38,6 +39,8 @@ import java.lang.reflect.Field;
  */
 @Internal
 @Singleton
+// the field of the facade is read reflectively, which a native image has to know of
+@TypeHint(value = ResponseFacade.class, accessType = TypeHint.AccessType.ALL_DECLARED_FIELDS)
 final class TomcatConnectionAborter implements ServletConnectionAborter {
 
     private static final @Nullable Field RESPONSE = responseField();
@@ -48,7 +51,11 @@ final class TomcatConnectionAborter implements ServletConnectionAborter {
         if (connectorResponse == null) {
             return false;
         }
-        connectorResponse.getCoyoteResponse().action(ActionCode.CLOSE_NOW, failure);
+        org.apache.coyote.Response coyoteResponse = connectorResponse.getCoyoteResponse();
+        if (coyoteResponse == null) {
+            return false;
+        }
+        coyoteResponse.action(ActionCode.CLOSE_NOW, failure);
         return true;
     }
 
@@ -71,6 +78,9 @@ final class TomcatConnectionAborter implements ServletConnectionAborter {
         ServletResponse unwrapped = response;
         while (unwrapped instanceof ServletResponseWrapper wrapper) {
             unwrapped = wrapper.getResponse();
+        }
+        if (unwrapped instanceof Response connectorResponse) {
+            return connectorResponse;
         }
         if (field == null || !(unwrapped instanceof ResponseFacade facade)) {
             return null;
