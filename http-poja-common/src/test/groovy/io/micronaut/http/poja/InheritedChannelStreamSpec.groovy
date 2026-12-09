@@ -1,9 +1,14 @@
 package io.micronaut.http.poja
 
+import org.opentest4j.TestAbortedException
 import spock.lang.Specification
 
+import java.net.StandardProtocolFamily
+import java.net.UnixDomainSocketAddress
+import java.nio.channels.Channels
 import java.nio.channels.ServerSocketChannel
 import java.nio.channels.SocketChannel
+import java.nio.file.Files
 
 class InheritedChannelStreamSpec extends Specification {
 
@@ -30,5 +35,31 @@ class InheritedChannelStreamSpec extends Specification {
         client.close()
         channel.close()
         server.close()
+    }
+
+    void "the input of a blocking Unix-domain socket channel reads the data sent by its peer"() {
+        given:
+        ServerSocketChannel server
+        try {
+            server = ServerSocketChannel.open(StandardProtocolFamily.UNIX)
+        } catch (UnsupportedOperationException e) {
+            throw new TestAbortedException("Unix-domain sockets are unavailable", e)
+        }
+        server.bind(null)
+        def address = (UnixDomainSocketAddress) server.localAddress
+        SocketChannel client = SocketChannel.open(address)
+        SocketChannel channel = server.accept()
+        Channels.newOutputStream(client).write(42)
+
+        expect:
+        PojaHttpServerlessApplication.channelInputStream(channel).read() == 42
+
+        cleanup:
+        channel?.close()
+        client?.close()
+        server?.close()
+        if (address != null) {
+            Files.deleteIfExists(address.path)
+        }
     }
 }
