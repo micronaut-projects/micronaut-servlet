@@ -22,7 +22,7 @@ import io.micronaut.core.annotation.Internal;
  * The servlet request of the JDK server, whose exchange a WebSocket upgrade takes over.
  *
  * @author Denis Stepanov
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 public interface UpgradableExchange {

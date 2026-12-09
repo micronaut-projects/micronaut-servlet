@@ -48,7 +48,7 @@ import static io.micronaut.servlet.http.server.jdk.websocket.WebSocketFrames.OPC
  * <p>Not thread-safe: one thread reads a connection.</p>
  *
  * @author Denis Stepanov
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 public final class WebSocketFrameDecoder {

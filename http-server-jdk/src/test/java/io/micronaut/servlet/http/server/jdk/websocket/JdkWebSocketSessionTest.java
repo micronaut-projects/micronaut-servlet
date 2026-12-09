@@ -297,6 +297,16 @@ class JdkWebSocketSessionTest {
     }
 
     @Test
+    void aClosedContainerSchedulesNothing() throws Exception {
+        container.close();
+        AtomicBoolean ran = new AtomicBoolean();
+        var future = container.schedule(() -> ran.set(true), 1);
+        assertTrue(future.isDone());
+        Thread.sleep(50);
+        assertFalse(ran.get());
+    }
+
+    @Test
     void anEncoderThatFailsFailsTheSend() {
         ServerEndpointConfig config = ServerEndpointConfig.Builder.create(Endpoint.class, "/chat")
             .encoders(List.of(FailingEncoder.class, TextStreamEncoder.class, BinaryStreamEncoder.class, BrokenEncoder.class)).build();

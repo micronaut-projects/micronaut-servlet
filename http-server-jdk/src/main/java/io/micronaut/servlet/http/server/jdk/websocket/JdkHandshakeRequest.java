@@ -36,7 +36,7 @@ import java.util.TreeMap;
  * that it stays valid for as long as the session.
  *
  * @author Denis Stepanov
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 final class JdkHandshakeRequest implements HandshakeRequest {

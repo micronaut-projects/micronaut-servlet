@@ -25,7 +25,7 @@ import java.io.Serial;
  * with {@link #getCloseCode() the close code} that says why.
  *
  * @author Denis Stepanov
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 public final class WebSocketProtocolException extends IOException {

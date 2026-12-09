@@ -83,7 +83,7 @@ import java.util.stream.Collectors;
  * connections.</p>
  *
  * @author Denis Stepanov
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 @Singleton
@@ -117,6 +117,11 @@ public final class JdkServerContainer implements ServerContainer {
     private final Set<JdkWebSocketSession> sessions = ConcurrentHashMap.newKeySet();
     private final AtomicLong ids = new AtomicLong();
     private final Object schedulerLock = new Object();
+    /**
+     * Whether {@link #close()} stopped the executors: a session still unwinding must not start them again, as nothing
+     * would stop them.
+     */
+    private boolean closed;
     private @Nullable ScheduledExecutorService scheduler;
     private @Nullable ExecutorService workers;
     private volatile long asyncSendTimeout;
@@ -243,6 +248,9 @@ public final class JdkServerContainer implements ServerContainer {
      */
     private ExecutorService workers() {
         synchronized (schedulerLock) {
+            if (closed) {
+                throw new RejectedExecutionException("The WebSocket container is closed");
+            }
             if (workers == null) {
                 workers = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("micronaut-jdk-websocket-", 1L).factory());
             }
@@ -262,6 +270,9 @@ public final class JdkServerContainer implements ServerContainer {
     Future<Void> schedule(Runnable task, long delayMillis) {
         ScheduledExecutorService executor;
         synchronized (schedulerLock) {
+            if (closed) {
+                return CompletableFuture.completedFuture(null);
+            }
             if (scheduler == null) {
                 ScheduledThreadPoolExecutor created = new ScheduledThreadPoolExecutor(1, Thread.ofPlatform()
                     .name("micronaut-jdk-websocket-timer")
@@ -272,10 +283,16 @@ public final class JdkServerContainer implements ServerContainer {
             }
             executor = scheduler;
         }
-        return executor.schedule(() -> {
-            dispatch(task);
-            return null;
-        }, delayMillis, TimeUnit.MILLISECONDS);
+        try {
+            return executor.schedule(() -> {
+                dispatch(task);
+                return null;
+            }, delayMillis, TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException e) {
+            // the container stopped the timer meanwhile: the sessions are dropped, so is the timeout
+            LOG.debug("WebSocket timeout not scheduled: {}", e.getMessage());
+            return CompletableFuture.completedFuture(null);
+        }
     }
 
     private void dispatch(Runnable task) {
@@ -354,6 +371,7 @@ public final class JdkServerContainer implements ServerContainer {
             session.abort();
         }
         synchronized (schedulerLock) {
+            closed = true;
             if (scheduler != null) {
                 scheduler.shutdownNow();
                 scheduler = null;

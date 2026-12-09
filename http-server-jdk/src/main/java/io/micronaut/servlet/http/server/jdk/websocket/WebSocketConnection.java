@@ -35,7 +35,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * the server, whose workers the readers of the connections occupy.
  *
  * @author Denis Stepanov
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 final class WebSocketConnection {
@@ -167,7 +167,8 @@ final class WebSocketConnection {
             executor.execute(this::drainSends);
         } catch (RejectedExecutionException e) {
             // the server is stopping: the sends fail rather than wait for an executor that never runs them
-            draining.set(false);
+            // draining stays set: drainSends clears it, and another sender entering meanwhile would run the
+            // sends concurrently, out of order
             abort();
             drainSends();
         }

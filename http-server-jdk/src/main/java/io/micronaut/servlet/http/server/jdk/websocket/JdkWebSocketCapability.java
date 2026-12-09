@@ -36,7 +36,7 @@ import java.util.List;
  * classpath, so that is the one checked.</p>
  *
  * @author Denis Stepanov
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 @Singleton

@@ -16,6 +16,7 @@
 package io.micronaut.servlet.http.server.jdk.websocket;
 
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.reflect.GenericTypeUtils;
 import jakarta.websocket.CloseReason;
 import jakarta.websocket.EncodeException;
 import jakarta.websocket.Encoder;
@@ -39,8 +40,6 @@ import java.io.InputStream;
 import java.io.Reader;
 import java.io.StringReader;
 import java.io.StringWriter;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.net.URI;
@@ -69,7 +68,7 @@ import static io.micronaut.servlet.http.server.jdk.websocket.WebSocketFrames.OPC
  * delivers them. The writes of the connection are serialized, see {@link WebSocketConnection}.</p>
  *
  * @author Denis Stepanov
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listener {
@@ -96,6 +95,11 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
     private final RemoteEndpoint.Async asyncRemote;
     private final AtomicBoolean closing = new AtomicBoolean();
     private final AtomicBoolean finished = new AtomicBoolean();
+    /**
+     * The timer that drops the connection when the peer does not answer the close, cancelled once the session ends so
+     * that it does not hold on to it.
+     */
+    private volatile @Nullable Future<?> closeDeadline;
     private final Object handlersLock = new Object();
     private final Object timerLock = new Object();
     private @Nullable Handler textHandler;
@@ -145,7 +149,7 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
      * Opens the endpoint, and reads the connection until it ends. Runs on the thread of the exchange.
      */
     void run() {
-        CloseReason reason;
+        CloseReason reason = null;
         try {
             scheduleIdleCheck();
             endpoint.onOpen(this, config);
@@ -155,8 +159,10 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
             onError(e);
             closeQuietly(new CloseReason(CloseReason.CloseCodes.UNEXPECTED_CONDITION, "Endpoint failed to open"));
             reason = closeReason.get();
+        } finally {
+            // an error, too, ends the session: it is released from the container and its timers
+            finish(reason != null ? reason : new CloseReason(CloseReason.CloseCodes.CLOSED_ABNORMALLY, ""));
         }
-        finish(reason != null ? reason : new CloseReason(CloseReason.CloseCodes.CLOSED_ABNORMALLY, ""));
     }
 
     private @Nullable CloseReason read() {
@@ -190,6 +196,10 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
         }
         closing.set(true);
         cancelIdleCheck();
+        Future<?> deadline = closeDeadline;
+        if (deadline != null) {
+            deadline.cancel(false);
+        }
         container.removeSession(this);
         try {
             endpoint.onClose(this, reason);
@@ -238,7 +248,15 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
     @Override
     public void onPing(byte[] data) throws IOException {
         if (!closeReceived && !connection.isCloseSent()) {
-            connection.send(OPCODE_PONG, ByteBuffer.wrap(data));
+            try {
+                connection.send(OPCODE_PONG, ByteBuffer.wrap(data));
+            } catch (IOException e) {
+                if (!connection.isCloseSent()) {
+                    throw e;
+                }
+                // the session was closed meanwhile, on another thread: no pong follows a close frame, and the
+                // close handshake goes on
+            }
         }
     }
 
@@ -494,6 +512,7 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
                 connection.abort();
             }
         }, CLOSE_TIMEOUT_MILLIS);
+        closeDeadline = deadline;
         try {
             connection.sendClose(WebSocketFrames.closePayload(code, closeReason.getReasonPhrase()));
         } catch (IOException e) {
@@ -632,33 +651,34 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
      * @return A {@link ByteBuffer} for a binary message, or the text of a text message
      * @throws EncodeException If no encoder takes it, or the one that does failed
      */
+    @SuppressWarnings({"unchecked", "rawtypes"})
     Object encode(Object data) throws EncodeException {
         for (Encoder encoder : encoders()) {
-            Method encode = encodeMethod(encoder, data);
-            if (encode == null) {
+            if (!encodes(encoder, data)) {
                 continue;
             }
+            // through the interfaces, not reflection: an encoder may be a class the session cannot access, e.g. a
+            // package-private or anonymous one, and nothing has to be registered for a native image
             try {
                 return switch (encoder) {
-                    case Encoder.Text<?> _ -> encode.invoke(encoder, data);
-                    case Encoder.Binary<?> _ -> encode.invoke(encoder, data);
-                    case Encoder.TextStream<?> _ -> {
+                    case Encoder.Text text -> text.encode(data);
+                    case Encoder.Binary binary -> binary.encode(data);
+                    case Encoder.TextStream textStream -> {
                         StringWriter writer = new StringWriter();
-                        encode.invoke(encoder, data, writer);
+                        textStream.encode(data, writer);
                         yield writer.toString();
                     }
-                    default -> {
+                    case Encoder.BinaryStream binaryStream -> {
                         ByteArrayOutputStream out = new ByteArrayOutputStream();
-                        encode.invoke(encoder, data, out);
+                        binaryStream.encode(data, out);
                         yield ByteBuffer.wrap(out.toByteArray());
                     }
+                    default -> throw new EncodeException(data, "Unsupported encoder " + encoder.getClass().getName());
                 };
-            } catch (ReflectiveOperationException e) {
-                Throwable cause = e.getCause() != null ? e.getCause() : e;
-                if (cause instanceof EncodeException encodeException) {
-                    throw encodeException;
-                }
-                throw new EncodeException(data, "Encoder " + encoder.getClass().getName() + " failed", cause);
+            } catch (EncodeException e) {
+                throw e;
+            } catch (IOException | RuntimeException e) {
+                throw new EncodeException(data, "Encoder " + encoder.getClass().getName() + " failed", e);
             }
         }
         if (data.getClass().isPrimitive() || data instanceof Number || data instanceof Boolean || data instanceof Character) {
@@ -667,14 +687,23 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
         throw new EncodeException(data, "No encoder for " + data.getClass().getName());
     }
 
-    private static @Nullable Method encodeMethod(Encoder encoder, Object data) {
-        for (Method method : encoder.getClass().getMethods()) {
-            if (method.getName().equals("encode") && !method.isBridge() && !Modifier.isStatic(method.getModifiers())
-                && method.getParameterCount() >= 1 && method.getParameterTypes()[0].isInstance(data)) {
-                return method;
-            }
+    /**
+     * Whether an encoder takes an object, by the type argument of the encoder interface it implements.
+     */
+    private static boolean encodes(Encoder encoder, Object data) {
+        Class<?> encoderInterface = switch (encoder) {
+            case Encoder.Text<?> _ -> Encoder.Text.class;
+            case Encoder.Binary<?> _ -> Encoder.Binary.class;
+            case Encoder.TextStream<?> _ -> Encoder.TextStream.class;
+            case Encoder.BinaryStream<?> _ -> Encoder.BinaryStream.class;
+            default -> null;
+        };
+        if (encoderInterface == null) {
+            return false;
         }
-        return null;
+        Class<?>[] arguments = GenericTypeUtils.resolveInterfaceTypeArguments(encoder.getClass(), encoderInterface);
+        // an encoder whose type argument cannot be resolved, e.g. a raw one, is taken to encode anything
+        return arguments.length == 0 || arguments[0] == null || arguments[0].isInstance(data);
     }
 
     private synchronized List<Encoder> encoders() {

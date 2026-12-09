@@ -43,7 +43,7 @@ import static io.micronaut.servlet.http.server.jdk.websocket.WebSocketFrames.OPC
  * The remote endpoints of a {@link JdkWebSocketSession}, over its {@link WebSocketConnection}.
  *
  * @author Denis Stepanov
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 abstract sealed class JdkRemoteEndpoint implements RemoteEndpoint {

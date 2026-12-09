@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
  * the specification has it, so that it serves alike should it be found for another container.
  *
  * @author Denis Stepanov
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 public final class JdkServerEndpointConfigurator extends ServerEndpointConfig.Configurator {
