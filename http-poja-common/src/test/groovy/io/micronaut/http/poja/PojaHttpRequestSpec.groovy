@@ -187,11 +187,52 @@ class PojaHttpRequestSpec extends Specification {
 
         then:
         application.connection == connection
-        !PojaHttpServerlessApplication.overridesLegacyRunHook(ConnectionAwareSubclass)
-        PojaHttpServerlessApplication.overridesLegacyRunHook(LegacySubclass)
+
+        when:
+        def legacy = new LegacySubclass(context)
+        legacy.serve(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream(), connection)
+
+        then:
+        legacy.legacyHookCalled
 
         cleanup:
         context.close()
+    }
+
+    void "the default hooks run the requests of a known connection with its addresses"() {
+        given:
+        def context = ApplicationContext.run()
+        def application = new SingleRequestApplication(context)
+        def connection = new PojaConnection(new InetSocketAddress(InetAddress.loopbackAddress, 8080), null)
+
+        when:
+        application.serve(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream(), connection)
+
+        then:
+        application.connections == [connection]
+
+        when:
+        application.start(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream())
+
+        then:
+        application.connections == [connection, PojaConnection.UNKNOWN]
+
+        cleanup:
+        context.close()
+    }
+
+    static final class SingleRequestApplication extends PojaHttpServerlessApplication<Object, Object> {
+        List<PojaConnection> connections = []
+
+        SingleRequestApplication(ApplicationContext context) {
+            super(context, context.getBean(ApplicationConfiguration))
+        }
+
+        @Override
+        protected boolean handleSingleRequest(ServletHttpHandler<Object, Object> servletHttpHandler, InputStream input, OutputStream output, PojaConnection connection) throws IOException {
+            connections << connection
+            return false
+        }
     }
 
     static class LegacyApplication extends PojaHttpServerlessApplication<Object, Object> {

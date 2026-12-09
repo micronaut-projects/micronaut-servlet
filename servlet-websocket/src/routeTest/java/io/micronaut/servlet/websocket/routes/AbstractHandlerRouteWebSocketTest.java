@@ -535,8 +535,13 @@ public abstract class AbstractHandlerRouteWebSocketTest {
             raw.write(burst.toByteArray());
             assertEquals("drop m0", event());
             // the handler of m0 does not complete: the last message is refused rather than waited for
-            Map.Entry<Integer, String> close = raw.next((int) TimeUnit.SECONDS.toMillis(TIMEOUT));
+            Map.Entry<Integer, byte[]> close = raw.nextFrame((int) TimeUnit.SECONDS.toMillis(TIMEOUT));
             assertEquals(0x8, close.getKey());
+            byte[] payload = close.getValue();
+            assertTrue(payload.length >= 2, "a close without a code");
+            assertEquals(1008, ((payload[0] & 0xFF) << 8) | (payload[1] & 0xFF));
+            // the close handshake completes, rather than the server waiting for it to time out
+            raw.write(RawClient.frame(0x8, java.util.Arrays.copyOf(payload, 2)));
             assertEquals("drop close 1008", event());
         }
     }
@@ -1083,7 +1088,13 @@ public abstract class AbstractHandlerRouteWebSocketTest {
          * @return A masked frame of a client, of a payload shorter than 126 bytes
          */
         static byte[] frame(int opcode, String payload) {
-            byte[] data = payload.getBytes(StandardCharsets.UTF_8);
+            return frame(opcode, payload.getBytes(StandardCharsets.UTF_8));
+        }
+
+        /**
+         * @return A masked frame of a client, of a payload shorter than 126 bytes
+         */
+        static byte[] frame(int opcode, byte[] data) {
             byte[] mask = {1, 2, 3, 4};
             byte[] frame = new byte[6 + data.length];
             frame[0] = (byte) (0x80 | opcode);
@@ -1104,6 +1115,14 @@ public abstract class AbstractHandlerRouteWebSocketTest {
          * @return The opcode and the payload of the next frame of the server, of a payload shorter than 126 bytes
          */
         Map.Entry<Integer, String> next(int timeoutMillis) throws IOException {
+            Map.Entry<Integer, byte[]> frame = nextFrame(timeoutMillis);
+            return Map.entry(frame.getKey(), new String(frame.getValue(), StandardCharsets.UTF_8));
+        }
+
+        /**
+         * @return The opcode and the payload bytes of the next frame of the server, of a payload shorter than 126 bytes
+         */
+        Map.Entry<Integer, byte[]> nextFrame(int timeoutMillis) throws IOException {
             socket.setSoTimeout(timeoutMillis);
             int first = in.read();
             if (first < 0) {
@@ -1111,7 +1130,7 @@ public abstract class AbstractHandlerRouteWebSocketTest {
             }
             int length = in.read() & 0x7F;
             byte[] payload = in.readNBytes(length);
-            return Map.entry(first & 0x0F, new String(payload, StandardCharsets.UTF_8));
+            return Map.entry(first & 0x0F, payload);
         }
 
         @Override

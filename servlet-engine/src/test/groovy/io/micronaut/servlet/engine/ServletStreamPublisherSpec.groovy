@@ -39,6 +39,53 @@ class ServletStreamPublisherSpec extends Specification {
         10000      | -1             | [8192, 8192, 8192]
     }
 
+    void "dropping the body leaves an input the container already closed to the container, without a read listener"() {
+        given:
+        ClosedInputStream stream = new ClosedInputStream()
+        ServletStreamPublisher publisher = new ServletStreamPublisher({ stream }, Long.MAX_VALUE, 100)
+        boolean done = false
+
+        when:
+        publisher.discard(Long.MAX_VALUE, { done = true })
+
+        then:
+        done
+        stream.listener == null
+        !publisher.discardIncomplete
+    }
+
+    void "dropping the body of an open input reads it through a read listener"() {
+        given:
+        RecordingInputStream stream = new RecordingInputStream(new byte[100])
+        ServletStreamPublisher publisher = new ServletStreamPublisher({ stream }, Long.MAX_VALUE, 100)
+        boolean done = false
+
+        when:
+        publisher.discard(Long.MAX_VALUE, { done = true })
+        stream.listener.onDataAvailable()
+
+        then:
+        done
+        stream.isFinished()
+    }
+
+    /**
+     * An input Tomcat closed once the response wrote its whole declared length: every read fails.
+     */
+    static class ClosedInputStream extends ServletInputStream {
+        ReadListener listener
+
+        boolean isFinished() { false }
+
+        boolean isReady() { true }
+
+        void setReadListener(ReadListener readListener) { listener = readListener }
+
+        int read() { throw new IOException("Stream closed") }
+
+        int read(byte[] b, int off, int len) { throw new IOException("Stream closed") }
+    }
+
     static class RecordingInputStream extends ServletInputStream {
         final ByteArrayInputStream input
         final List<Integer> bufferSizes = []

@@ -250,6 +250,12 @@ sizes for that endpoint.
   `@OnOpen`. This matches the Netty server. An endpoint that needs ordering should either
   keep its handlers non-blocking, so they run on the container thread that delivered the
   message, or synchronize on the session itself.
+* A WebSocket route of the route builder cannot stop reading once its `maxPendingMessages` are
+  waiting, as the Netty server does: Jakarta WebSocket keeps reading. The container goes on
+  reading into an overflow of 16 more messages, which are handled in their turn, while pings,
+  the close and a dropped connection are still noticed. A message that arrives once the
+  pending messages and the overflow are both full closes the connection with close code
+  `1008` (policy violation). A `maxPendingMessages` of `0` sets no limit, and never closes.
 
 [[websocket-jdk]]
 === The built-in JDK HTTP server

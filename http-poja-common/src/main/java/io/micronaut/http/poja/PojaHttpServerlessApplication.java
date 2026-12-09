@@ -48,10 +48,10 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
     private final ApplicationContext applicationContext;
     private final ApplicationConfiguration applicationConfiguration;
     /**
-     * Whether the runtime overrides the hook without the connection, written before it was passed, and not the one
-     * with it: it runs every connection then.
+     * The connection the run hooks of the current thread serve: the hook without the connection, which a runtime
+     * written before it was passed overrides, is called by the one with it, and runs the requests of it.
      */
-    private final boolean legacyRunHook = overridesLegacyRunHook(getClass());
+    private final ThreadLocal<PojaConnection> currentConnection = new ThreadLocal<>();
 
     /**
      * Default constructor.
@@ -129,45 +129,13 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
                 }
             };
         try {
-            if (connection == PojaConnection.UNKNOWN || legacyRunHook) {
-                // through the hook without the connection, which a runtime written before it was passed overrides;
-                // by default it runs the one with the connection
-                runIndefinitely(servletHttpHandler, input, output);
-            } else {
-                runIndefinitely(servletHttpHandler, input, output, connection);
-            }
+            // by default the hook with the connection calls the one without it, which a runtime written before the
+            // connection was passed overrides
+            runIndefinitely(servletHttpHandler, input, output, connection);
             return true;
         } catch (IOException e) {
             throw new RuntimeException(e);
         } catch (NoPojaRequestException e) {
-            return false;
-        }
-    }
-
-    /**
-     * Whether the nearest declaration of the run hooks in the hierarchy of a runtime, below this class, is one of
-     * the hook without the connection only: a runtime written before the connection was passed.
-     *
-     * @param type The class of the runtime
-     * @return Whether the runtime overrides the hook without the connection only
-     */
-    static boolean overridesLegacyRunHook(Class<?> type) {
-        for (Class<?> c = type; c != null && c != PojaHttpServerlessApplication.class; c = c.getSuperclass()) {
-            if (declares(c, ServletHttpHandler.class, InputStream.class, OutputStream.class, PojaConnection.class)) {
-                return false;
-            }
-            if (declares(c, ServletHttpHandler.class, InputStream.class, OutputStream.class)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean declares(Class<?> type, Class<?>... parameterTypes) {
-        try {
-            type.getDeclaredMethod("runIndefinitely", parameterTypes);
-            return true;
-        } catch (NoSuchMethodException e) {
             return false;
         }
     }
@@ -212,23 +180,34 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
     }
 
     /**
-     * A method to start the application in a loop.
+     * A method to start the application in a loop, on the connection the hook with the connection was called for.
+     * The default runs the requests of the connection; a runtime written before the connection was passed overrides
+     * it, and the default hook with the connection calls it.
      *
      * @param servletHttpHandler The handler
      * @param in The input stream
      * @param out The output stream
      * @throws IOException IO exception
      */
+    @SuppressWarnings({"java:S2189"})
     protected void runIndefinitely(
             ServletHttpHandler<REQ, RES> servletHttpHandler,
             InputStream in,
             OutputStream out
     ) throws IOException {
-        runIndefinitely(servletHttpHandler, in, out, PojaConnection.UNKNOWN);
+        PojaConnection current = currentConnection.get();
+        PojaConnection connection = current == null ? PojaConnection.UNKNOWN : current;
+        while (true) {
+            if (!handleSingleRequest(servletHttpHandler, in, out, connection)) {
+                break;
+            }
+        }
     }
 
     /**
-     * A method to start the application in a loop.
+     * A method to start the application in a loop. The default calls
+     * {@link #runIndefinitely(ServletHttpHandler, InputStream, OutputStream)} for the connection, so that a runtime
+     * that overrides that one, written before the connection was passed, still runs every connection.
      *
      * @param servletHttpHandler The handler
      * @param in The input stream
@@ -237,16 +216,21 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
      * @throws IOException IO exception
      * @since 6.2.0
      */
-    @SuppressWarnings({"java:S2189"})
     protected void runIndefinitely(
             ServletHttpHandler<REQ, RES> servletHttpHandler,
             InputStream in,
             OutputStream out,
             PojaConnection connection
     ) throws IOException {
-        while (true) {
-            if (!handleSingleRequest(servletHttpHandler, in, out, connection)) {
-                break;
+        PojaConnection previous = currentConnection.get();
+        currentConnection.set(connection);
+        try {
+            runIndefinitely(servletHttpHandler, in, out);
+        } finally {
+            if (previous == null) {
+                currentConnection.remove();
+            } else {
+                currentConnection.set(previous);
             }
         }
     }

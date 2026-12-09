@@ -118,7 +118,11 @@ public class ServletServerBodyAnnotationBinder<T> extends ServerBodyAnnotationBi
             FormCapableHttpRequest<?> form = formRequest(server);
             if (form instanceof ServletHttpRequest<?, ?> servlet && form.hasFormBody()) {
                 List<String> values = servlet.getFormValues(bodyComponent);
-                if (values != null && !values.isEmpty()) {
+                if (values != null) {
+                    if (values.isEmpty()) {
+                        // the form has no such field: a parameter of that name, e.g. of the query, is not the body
+                        return BindingResult.unsatisfied();
+                    }
                     Optional<T> converted = conversionService.convert(values, context);
                     return () -> converted;
                 }

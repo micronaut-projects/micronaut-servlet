@@ -915,21 +915,57 @@ public final class DefaultServletHttpRequest<B> implements
         if (!isMultipartForm()) {
             return null;
         }
-        // the container merges the text parts of a multipart form into its parameters, after those of the query;
-        // a filter adds to the parameters of this request, not to those of the container
-        String[] parameters = delegate.getParameterValues(name);
-        if (parameters == null) {
-            return List.of();
+        // the size limit applies before the container parses the parts, as for the parameters
+        if (bodyTooLarge != null) {
+            throw bodyTooLarge;
         }
-        List<String> values = new ArrayList<>(Arrays.asList(parameters));
-        String queryString = delegate.getQueryString();
-        if (queryString != null && !queryString.isEmpty()) {
-            // each value of the query once, as it is merged into the parameters once
-            new QueryStringDecoder(queryString, getCharacterEncoding(), false).parameters()
-                .getOrDefault(name, List.of())
-                .forEach(values::remove);
+        // the text parts of that name themselves, each decoded with its own charset or that of the request: the
+        // parameters of the container mix them with the query, which may be in another charset
+        Charset charset = getCharacterEncoding();
+        List<String> values = new ArrayList<>();
+        if (!bodyStreamOpened) {
+            Collection<Part> parts = null;
+            try {
+                parts = ServletParts.parts((HttpServletRequest) delegate());
+            } catch (UnsupportedOperationException e) {
+                // a runtime that does not parse multipart bodies, e.g. the JDK server: decoded from the byte body
+            } catch (IOException | ServletException e) {
+                throw new InternalServerException("Error reading the multipart form: " + e.getMessage(), e);
+            }
+            if (parts != null) {
+                for (Part part : parts) {
+                    if (name.equals(part.getName()) && part.getSubmittedFileName() == null) {
+                        values.add(partText(part, charset));
+                    }
+                }
+                return values;
+            }
+        }
+        // e.g. a filter read a copy of the body: the bytes went to the byte body, which the buffer limit bounds
+        MediaType mediaType = getContentType().orElse(MediaType.MULTIPART_FORM_DATA_TYPE);
+        byte[] bytes = buffer(byteBody().split(ByteBody.SplitBackpressureMode.FASTEST));
+        for (BufferedFormDecoder.Field field : BufferedFormDecoder.decode(mediaType, bytes, charset, maxFormFields, Long.MAX_VALUE)) {
+            if (name.equals(field.metadata().name()) && field.metadata().fileName() == null) {
+                MediaType partType = field.metadata().mediaType();
+                values.add(new String(field.content(), partType == null ? charset : partType.getCharset().orElse(charset)));
+            }
         }
         return values;
+    }
+
+    /**
+     * @param part    A text part of a multipart form
+     * @param charset The charset of the request
+     * @return The text of the part, in the charset of its own Content-Type, if it declares one
+     */
+    private static String partText(Part part, Charset charset) {
+        String contentType = part.getContentType();
+        Charset partCharset = contentType == null ? charset : MediaType.of(contentType).getCharset().orElse(charset);
+        try (InputStream in = part.getInputStream()) {
+            return new String(in.readAllBytes(), partCharset);
+        } catch (IOException e) {
+            throw new InternalServerException("Error reading the multipart form: " + e.getMessage(), e);
+        }
     }
 
     /**
