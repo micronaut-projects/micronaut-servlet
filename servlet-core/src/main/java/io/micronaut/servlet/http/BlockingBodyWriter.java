@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * arrives before the piece was read: e.g. the event an event stream already handed over before its handler failed
  * would never reach the client.</p>
  *
- * @since 6.2.3
+ * @since 6.3.0
  */
 @Internal
 final class BlockingBodyWriter implements Subscriber<byte[]> {

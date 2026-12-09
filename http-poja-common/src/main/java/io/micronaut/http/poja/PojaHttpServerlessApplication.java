@@ -98,7 +98,7 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
      * @param output The output stream
      * @param connection The addresses of the connection
      * @return The application
-     * @since 6.2.0
+     * @since 6.3.0
      */
     public @NonNull PojaHttpServerlessApplication<REQ, RES> start(InputStream input, OutputStream output, PojaConnection connection) {
         if (!serve(input, output, connection)) {
@@ -233,7 +233,7 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
      * @param out The output stream
      * @param connection The addresses of the connection
      * @throws IOException IO exception
-     * @since 6.2.0
+     * @since 6.3.0
      */
     protected void runIndefinitely(
             ServletHttpHandler<REQ, RES> servletHttpHandler,

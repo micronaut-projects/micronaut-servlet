@@ -46,7 +46,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * @param <T> The body type
  * @author Denis Stepanov
- * @since 6.2.3
+ * @since 6.3.0
  */
 @Internal
 @Singleton

@@ -42,7 +42,7 @@ import java.util.Optional;
  * @since 2.0.0
  * @deprecated The servlet runtimes use the shared binders of the server, see {@link ServletServerRequestBinderRegistry}.
  */
-@Deprecated(since = "6.2.3")
+@Deprecated(since = "6.3.0")
 public abstract class ServletBinderRegistry<T> implements RequestBinderRegistry {
 
     private static final String BINDABLE_ANN = Bindable.class.getName();

@@ -137,7 +137,7 @@ public abstract class PojaHttpRequest<B, REQ, RES>
      * @param conversionService The conversion service
      * @param messageBodyHandlerRegistry The message body handler registry
      * @param connection The addresses of the connection the request arrived on
-     * @since 6.2.0
+     * @since 6.3.0
      */
     public PojaHttpRequest(
             ConversionService conversionService,
@@ -375,7 +375,7 @@ public abstract class PojaHttpRequest<B, REQ, RES>
 
     /**
      * @return The method as the request line spelled it, or {@code null} if unknown
-     * @since 6.2.0
+     * @since 6.3.0
      */
     protected @Nullable String getNativeMethodName() {
         return null;
@@ -397,7 +397,7 @@ public abstract class PojaHttpRequest<B, REQ, RES>
 
     /**
      * @return Whether a filter set the body, which replaces the bytes of the request
-     * @since 6.2.0
+     * @since 6.3.0
      */
     protected boolean isBodySet() {
         return bodySet;
@@ -405,7 +405,7 @@ public abstract class PojaHttpRequest<B, REQ, RES>
 
     /**
      * @return The body a filter set
-     * @since 6.2.0
+     * @since 6.3.0
      */
     protected @Nullable Object getReplacedBody() {
         return replacedBody;
@@ -462,7 +462,7 @@ public abstract class PojaHttpRequest<B, REQ, RES>
     /**
      * Runs the resources added for disposal, once the request was handled.
      *
-     * @since 6.2.0
+     * @since 6.3.0
      */
     protected void runDisposalResources() {
         Runnable runnable;

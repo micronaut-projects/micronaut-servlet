@@ -191,7 +191,7 @@ public abstract class AbstractServletServer<T> implements EmbeddedServer, Gracef
 
     /**
      * @return The ports the routes without a port answer on: the port of the server by default
-     * @since 6.2.0
+     * @since 6.3.0
      */
     protected Set<Integer> getDefaultPorts() {
         return Set.of(getPort());

@@ -66,7 +66,7 @@ import java.util.Optional;
  * @deprecated The parts are bound by the shared binders of the server, see
  * {@code io.micronaut.http.server.binding.DefaultServerRequestBinderRegistry}.
  */
-@Deprecated(since = "6.2.3", forRemoval = true)
+@Deprecated(since = "6.3.0", forRemoval = true)
 public class ServletPartBinder<T> implements AnnotatedRequestArgumentBinder<Part, T> {
 
     private final ConversionService conversionService;

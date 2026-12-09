@@ -39,7 +39,7 @@ import java.util.function.Supplier;
  * past the overflow is refused, and the endpoint closes the connection.</p>
  *
  * @author Denis Stepanov
- * @since 6.2.3
+ * @since 6.3.0
  */
 @Internal
 final class RouteMessageQueue {
