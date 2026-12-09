@@ -66,6 +66,38 @@ class PojaHttpRequestSpec extends Specification {
         !values.get().contains("file")
     }
 
+    void "a text part of a multipart form is decoded with the charset of its own Content-Type"() {
+        given:
+        def out = new ByteArrayOutputStream()
+        out.write(("--XYZ\r\n" +
+            "Content-Disposition: form-data; name=\"title\"\r\n" +
+            "Content-Type: text/plain; charset=ISO-8859-1\r\n\r\n").getBytes(StandardCharsets.US_ASCII))
+        out.write("héllo".getBytes(StandardCharsets.ISO_8859_1))
+        out.write("\r\n--XYZ--\r\n".getBytes(StandardCharsets.US_ASCII))
+        // the request itself is UTF-8
+        def request = new TestPojaHttpRequest(out.toByteArray(), MediaType.of("multipart/form-data; boundary=XYZ; charset=UTF-8"))
+
+        expect:
+        request.getBody(ConvertibleValues).get().get("title", String).get() == "héllo"
+        request.getFormValues("title") == ["héllo"]
+    }
+
+    void "an empty first value of a multipart field keeps the values of the same name that follow"() {
+        given:
+        def body = "--XYZ\r\n" +
+            "Content-Disposition: form-data; name=\"tag\"\r\n\r\n" +
+            "\r\n" +
+            "--XYZ\r\n" +
+            "Content-Disposition: form-data; name=\"tag\"\r\n\r\n" +
+            "later\r\n" +
+            "--XYZ--\r\n"
+        def request = new TestPojaHttpRequest(body, MediaType.of("multipart/form-data; boundary=XYZ"))
+
+        expect:
+        request.getBody(ConvertibleValues).get().get("tag", String).get() == "later"
+        request.getFormValues("tag") == ["later"]
+    }
+
     void "the field limit applies to the form body"() {
         given:
         def request = new TestPojaHttpRequest("a=1&b=2&c=3", MediaType.APPLICATION_FORM_URLENCODED_TYPE)
@@ -120,7 +152,49 @@ class PojaHttpRequestSpec extends Specification {
         context.close()
     }
 
-    static final class LegacyApplication extends PojaHttpServerlessApplication<Object, Object> {
+    void "start on a known connection, like an inherited socket, still runs the hook a runtime written before the connection overrides"() {
+        given:
+        def context = ApplicationContext.run()
+        def application = new LegacyApplication(context)
+        def connection = new PojaConnection(new InetSocketAddress(InetAddress.loopbackAddress, 8080),
+            new InetSocketAddress(InetAddress.loopbackAddress, 54321))
+
+        when:
+        application.start(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream(), connection)
+
+        then:
+        application.legacyHookCalled
+
+        when:
+        application.legacyHookCalled = false
+        application.serve(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream(), connection)
+
+        then:
+        application.legacyHookCalled
+
+        cleanup:
+        context.close()
+    }
+
+    void "a runtime that overrides the hook with the connection runs it on a known connection, and its subclass too"() {
+        given:
+        def context = ApplicationContext.run()
+        def application = new ConnectionAwareSubclass(context)
+        def connection = new PojaConnection(new InetSocketAddress(InetAddress.loopbackAddress, 8080), null)
+
+        when:
+        application.start(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream(), connection)
+
+        then:
+        application.connection == connection
+        !PojaHttpServerlessApplication.overridesLegacyRunHook(ConnectionAwareSubclass)
+        PojaHttpServerlessApplication.overridesLegacyRunHook(LegacySubclass)
+
+        cleanup:
+        context.close()
+    }
+
+    static class LegacyApplication extends PojaHttpServerlessApplication<Object, Object> {
         boolean legacyHookCalled
 
         LegacyApplication(ApplicationContext context) {
@@ -130,6 +204,36 @@ class PojaHttpRequestSpec extends Specification {
         @Override
         protected void runIndefinitely(ServletHttpHandler<Object, Object> servletHttpHandler, InputStream input, OutputStream output) throws IOException {
             legacyHookCalled = true
+        }
+    }
+
+    static final class LegacySubclass extends LegacyApplication {
+        LegacySubclass(ApplicationContext context) {
+            super(context)
+        }
+    }
+
+    static class ConnectionAwareApplication extends PojaHttpServerlessApplication<Object, Object> {
+        PojaConnection connection
+
+        ConnectionAwareApplication(ApplicationContext context) {
+            super(context, context.getBean(ApplicationConfiguration))
+        }
+
+        @Override
+        protected void runIndefinitely(ServletHttpHandler<Object, Object> servletHttpHandler, InputStream input, OutputStream output) throws IOException {
+            throw new AssertionError("the hook with the connection is overridden")
+        }
+
+        @Override
+        protected void runIndefinitely(ServletHttpHandler<Object, Object> servletHttpHandler, InputStream input, OutputStream output, PojaConnection connection) throws IOException {
+            this.connection = connection
+        }
+    }
+
+    static final class ConnectionAwareSubclass extends ConnectionAwareApplication {
+        ConnectionAwareSubclass(ApplicationContext context) {
+            super(context)
         }
     }
 

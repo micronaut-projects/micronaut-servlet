@@ -55,7 +55,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Socket;
-import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -96,10 +95,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <ul>
  *     <li>the container answers the pings and does not hand them to the endpoint, so a route
  *     never sees them: its {@code onPing} handler is not called;</li>
- *     <li>there is no way to stop reading: at the limit of pending messages, the thread of the
- *     container that delivers the next message waits for room, so that the container reads
- *     nothing meanwhile; a client that drops the connection meanwhile is noticed once there is room
- *     again, not at once;</li>
+ *     <li>there is no way to stop reading: past the limit of pending messages, the container
+ *     keeps reading into a bounded overflow, and a message past it closes the connection with a
+ *     policy violation; the pings and a dropped connection are noticed meanwhile;</li>
  *     <li>the container reads the fragments of a message into one, so a handler that fails
  *     meanwhile cannot affect them;</li>
  *     <li>the handlers of a route without an executor run on the thread of the container that
@@ -112,6 +110,11 @@ public abstract class AbstractHandlerRouteWebSocketTest {
 
     private static final String SPEC = "HandlerRouteWebSocketTest";
     private static final long TIMEOUT = 10;
+    /**
+     * The messages of a burst to a route with one pending message that fill its overflow of 16: the message
+     * handled, the one pending and the overflow.
+     */
+    private static final int BURST_FILLS_THE_OVERFLOW = 1 + 1 + 16;
 
     private static ApplicationContext context;
     private static EmbeddedServer server;
@@ -499,30 +502,42 @@ public abstract class AbstractHandlerRouteWebSocketTest {
     }
 
     @Test
-    void aBurstReadAtOnceIsDecodedNoFurtherThanThePendingLimit() throws Exception {
+    void aBurstReadAtOnceWaitsInTheOverflowWithoutHoldingThePingsBack() throws Exception {
         try (RawClient raw = new RawClient(server.getPort(), "/ws/burst")) {
             ByteArrayOutputStream burst = new ByteArrayOutputStream();
-            for (int i = 0; i < 32; i++) {
+            // the message handled, the one pending and a full overflow
+            for (int i = 0; i < BURST_FILLS_THE_OVERFLOW; i++) {
                 burst.writeBytes(RawClient.frame(0x1, "m" + i));
             }
             burst.writeBytes(RawClient.frame(0x9, "after"));
             // one write: the server reads the messages and the ping at once
             raw.write(burst.toByteArray());
             assertEquals("burst m0", event());
-            // the handler of m0 runs, one message waits and the overflow fills: the frames that
-            // follow, the ping included, are not decoded
-            if (pingsWaitForThePendingMessages()) {
-                assertThrows(SocketTimeoutException.class, () -> raw.next(300));
-            } else {
-                assertNull(context.getBean(Events.class).events.poll(300, TimeUnit.MILLISECONDS));
-            }
-            context.getBean(Events.class).burstGate.complete(null);
-            for (int i = 1; i < 32; i++) {
-                assertEquals("burst m" + i, event());
-            }
+            // the handler of m0 runs and the others wait, but the ping is answered meanwhile
             Map.Entry<Integer, String> pong = raw.next((int) TimeUnit.SECONDS.toMillis(TIMEOUT));
             assertEquals(0xA, pong.getKey());
             assertEquals("after", pong.getValue());
+            assertNull(context.getBean(Events.class).events.poll(200, TimeUnit.MILLISECONDS));
+            context.getBean(Events.class).burstGate.complete(null);
+            for (int i = 1; i < BURST_FILLS_THE_OVERFLOW; i++) {
+                assertEquals("burst m" + i, event());
+            }
+        }
+    }
+
+    @Test
+    void aMessagePastTheOverflowClosesTheConnection() throws Exception {
+        try (RawClient raw = new RawClient(server.getPort(), "/ws/drop")) {
+            ByteArrayOutputStream burst = new ByteArrayOutputStream();
+            for (int i = 0; i <= BURST_FILLS_THE_OVERFLOW; i++) {
+                burst.writeBytes(RawClient.frame(0x1, "m" + i));
+            }
+            raw.write(burst.toByteArray());
+            assertEquals("drop m0", event());
+            // the handler of m0 does not complete: the last message is refused rather than waited for
+            Map.Entry<Integer, String> close = raw.next((int) TimeUnit.SECONDS.toMillis(TIMEOUT));
+            assertEquals(0x8, close.getKey());
+            assertEquals("drop close 1008", event());
         }
     }
 
@@ -530,12 +545,12 @@ public abstract class AbstractHandlerRouteWebSocketTest {
     void aClientThatDropsTheConnectionWhileTheMessagesWaitIsNoticedAtOnce() throws Exception {
         try (RawClient raw = new RawClient(server.getPort(), "/ws/drop")) {
             ByteArrayOutputStream burst = new ByteArrayOutputStream();
-            for (int i = 0; i < 4; i++) {
+            // the overflow is full, and the handler of m0 stays pending
+            for (int i = 0; i < BURST_FILLS_THE_OVERFLOW; i++) {
                 burst.writeBytes(RawClient.frame(0x1, "m" + i));
             }
             raw.write(burst.toByteArray());
             assertEquals("drop m0", event());
-            // the handler of m0 does not complete, m1 waits: the pending messages are full
             assertNull(context.getBean(Events.class).events.poll(200, TimeUnit.MILLISECONDS));
             // the connection is dropped without a close
         }
@@ -739,17 +754,6 @@ public abstract class AbstractHandlerRouteWebSocketTest {
         LATE_FAILURE.set(stage);
         log.add("late " + what);
         return stage;
-    }
-
-    /**
-     * Whether the container reads nothing, the pings included, while the thread that delivers a
-     * message waits for room among the pending messages of a route. A container that answers the
-     * pings on another thread than the one that delivers the messages answers them meanwhile.
-     *
-     * @return Whether the pings wait for the pending messages
-     */
-    protected boolean pingsWaitForThePendingMessages() {
-        return true;
     }
 
     /**

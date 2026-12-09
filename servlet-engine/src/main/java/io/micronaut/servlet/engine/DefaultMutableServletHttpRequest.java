@@ -381,6 +381,12 @@ final class DefaultMutableServletHttpRequest<B> implements MutableServletHttpReq
     }
 
     @Override
+    public @Nullable List<String> getFormValues(String name) {
+        // the fields of the form of the request: a filter adds to the parameters, not to the form
+        return servletHttpRequest.getFormValues(name);
+    }
+
+    @Override
     public Publisher<RawFormField> getRawFormFields() {
         if (bodySet) {
             throw new IllegalStateException("The body of the request was set: it has no form fields to read");

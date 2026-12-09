@@ -290,11 +290,30 @@ public abstract class PojaHttpRequest<B, REQ, RES>
             if (field.metadata().fileName() != null) {
                 continue;
             }
-            values.computeIfAbsent(field.metadata().name(), k -> new ArrayList<>(1)).add(new String(field.content(), charset));
+            // a part of a multipart form may declare its own charset
+            MediaType partType = field.metadata().mediaType();
+            Charset fieldCharset = partType == null ? charset : partType.getCharset().orElse(charset);
+            String value = new String(field.content(), fieldCharset);
+            // a field without a value is left out, not the values of the same name that follow it
+            List<CharSequence> list = values.computeIfAbsent(field.metadata().name(), k -> new ArrayList<>(1));
+            if (StringUtils.isNotEmpty(value)) {
+                list.add(value);
+            }
         }
-        // a field without a value is left out
-        values.values().removeIf(list -> StringUtils.isEmpty(list.get(0)));
+        values.values().removeIf(List::isEmpty);
         return new ConvertibleMultiValuesMap<>(values, conversionService);
+    }
+
+    @Override
+    public @Nullable List<String> getFormValues(String name) {
+        if (!hasFormBody()) {
+            return null;
+        }
+        List<String> values = new ArrayList<>();
+        for (CharSequence value : getFormData().getAll(name)) {
+            values.add(value.toString());
+        }
+        return values;
     }
 
     /**

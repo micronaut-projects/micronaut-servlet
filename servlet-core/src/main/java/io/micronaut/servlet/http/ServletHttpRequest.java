@@ -16,10 +16,12 @@
 package io.micronaut.servlet.http;
 
 import io.micronaut.http.HttpRequest;
+import org.jspecify.annotations.Nullable;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 
 /**
  * Interface that models a serverless request which typically support blocking I/O.
@@ -113,6 +115,18 @@ public interface ServletHttpRequest<N, B> extends HttpRequest<B> {
      */
     default boolean abortResponse(Throwable failure) {
         return false;
+    }
+
+    /**
+     * The values of a text field of the form of the body, in their order: neither those of the query, nor those a
+     * filter added to the parameters.
+     *
+     * @param name The name of the field
+     * @return The values, or {@code null} if the request does not tell the fields of its form apart
+     * @since 6.3.0
+     */
+    default @Nullable List<String> getFormValues(String name) {
+        return null;
     }
 
     /**

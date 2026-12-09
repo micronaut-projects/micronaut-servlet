@@ -47,6 +47,11 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
 
     private final ApplicationContext applicationContext;
     private final ApplicationConfiguration applicationConfiguration;
+    /**
+     * Whether the runtime overrides the hook without the connection, written before it was passed, and not the one
+     * with it: it runs every connection then.
+     */
+    private final boolean legacyRunHook = overridesLegacyRunHook(getClass());
 
     /**
      * Default constructor.
@@ -124,7 +129,7 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
                 }
             };
         try {
-            if (connection == PojaConnection.UNKNOWN) {
+            if (connection == PojaConnection.UNKNOWN || legacyRunHook) {
                 // through the hook without the connection, which a runtime written before it was passed overrides;
                 // by default it runs the one with the connection
                 runIndefinitely(servletHttpHandler, input, output);
@@ -135,6 +140,34 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
         } catch (IOException e) {
             throw new RuntimeException(e);
         } catch (NoPojaRequestException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether the nearest declaration of the run hooks in the hierarchy of a runtime, below this class, is one of
+     * the hook without the connection only: a runtime written before the connection was passed.
+     *
+     * @param type The class of the runtime
+     * @return Whether the runtime overrides the hook without the connection only
+     */
+    static boolean overridesLegacyRunHook(Class<?> type) {
+        for (Class<?> c = type; c != null && c != PojaHttpServerlessApplication.class; c = c.getSuperclass()) {
+            if (declares(c, ServletHttpHandler.class, InputStream.class, OutputStream.class, PojaConnection.class)) {
+                return false;
+            }
+            if (declares(c, ServletHttpHandler.class, InputStream.class, OutputStream.class)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean declares(Class<?> type, Class<?>... parameterTypes) {
+        try {
+            type.getDeclaredMethod("runIndefinitely", parameterTypes);
+            return true;
+        } catch (NoSuchMethodException e) {
             return false;
         }
     }

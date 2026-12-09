@@ -227,8 +227,23 @@ public final class BufferedFormDecoder {
         return parameters;
     }
 
+    /**
+     * @param value A parameter value, a token or a quoted string
+     * @return The value, without the quotes of a quoted string and with its quoted-pairs, e.g. {@code \"}, decoded
+     */
     private static String unquote(String value) {
-        return value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"") ? value.substring(1, value.length() - 1) : value;
+        if (value.length() < 2 || !value.startsWith("\"") || !value.endsWith("\"")) {
+            return value;
+        }
+        StringBuilder unquoted = new StringBuilder(value.length() - 2);
+        for (int i = 1; i < value.length() - 1; i++) {
+            char c = value.charAt(i);
+            if (c == '\\' && i + 1 < value.length() - 1) {
+                c = value.charAt(++i);
+            }
+            unquoted.append(c);
+        }
+        return unquoted.toString();
     }
 
     /**

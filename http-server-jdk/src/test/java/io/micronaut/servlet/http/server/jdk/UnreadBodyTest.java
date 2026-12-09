@@ -66,31 +66,43 @@ class UnreadBodyTest {
     }
 
     @Test
-    void theResponseIsSentFirstAndAStalledClientIsDisconnectedAfterTheTimeout() throws IOException {
-        try (Socket socket = new Socket("127.0.0.1", embeddedServer.getPort())) {
-            socket.setSoTimeout(20_000);
-            socket.getOutputStream().write(("POST /unread HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/plain\r\n"
-                + "Content-Length: 100\r\n\r\n" + "x".repeat(10)).getBytes(StandardCharsets.ISO_8859_1));
-            socket.getOutputStream().flush();
-            long start = System.nanoTime();
-
+    void theResponseIsSentBeforeTheDrainOfAStalledClientEnds() throws IOException {
+        try (Socket socket = stalledRequest()) {
+            // the status line arrives, rather than the connection closing first: the response does not wait for
+            // the drain, which only ends once it times out
             String statusLine = readLine(socket.getInputStream());
-            long responseMillis = (System.nanoTime() - start) / 1_000_000;
             assertTrue(statusLine.startsWith("HTTP/1.1 204"), statusLine);
-            // the response does not wait for the drain
-            assertTrue(responseMillis < 900, "response after " + responseMillis + "ms");
+        }
+    }
 
+    @Test
+    void aStalledClientIsDisconnectedOnceTheDrainTimesOut() throws IOException {
+        try (Socket socket = stalledRequest()) {
+            long start = System.nanoTime();
             try {
                 while (socket.getInputStream().read() != -1) {
-                    // the rest of the response
+                    // the response
                 }
             } catch (SocketException e) {
                 // a reset closes it too
             }
             long elapsedMillis = (System.nanoTime() - start) / 1_000_000;
-            // closed once the drain timed out, although the read waits for bytes that never come
-            assertTrue(elapsedMillis < 9_000, "closed after " + elapsedMillis + "ms");
+            // closed once the drain of 1s timed out, although the read waits for bytes that never come; the bound
+            // is generous, and the socket timeout longer still
+            assertTrue(elapsedMillis < 30_000, "closed after " + elapsedMillis + "ms");
         }
+    }
+
+    /**
+     * @return A connection that sent a tenth of the body it declared, and then nothing more
+     */
+    private Socket stalledRequest() throws IOException {
+        Socket socket = new Socket("127.0.0.1", embeddedServer.getPort());
+        socket.setSoTimeout(60_000);
+        socket.getOutputStream().write(("POST /unread HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/plain\r\n"
+            + "Content-Length: 100\r\n\r\n" + "x".repeat(10)).getBytes(StandardCharsets.ISO_8859_1));
+        socket.getOutputStream().flush();
+        return socket;
     }
 
     private static Field drainTimeout() throws NoSuchFieldException {

@@ -39,6 +39,19 @@ class BufferedFormDecoderSpec extends Specification {
         fields[0].metadata().fileName() == "draft;final.txt"
     }
 
+    void "the quoted-pairs of a quoted parameter of the disposition are decoded"() {
+        given:
+        byte[] body = ('--bnd\r\nContent-Disposition: form-data; name="file"; filename="say \\"hi\\" a\\\\b.txt"\r\n\r\nx\r\n--bnd--\r\n')
+            .getBytes(StandardCharsets.ISO_8859_1)
+
+        when:
+        def fields = BufferedFormDecoder.decode(MediaType.of("multipart/form-data; boundary=bnd"), body, StandardCharsets.UTF_8)
+
+        then:
+        fields.size() == 1
+        fields[0].metadata().fileName() == 'say "hi" a\\b.txt'
+    }
+
     void "a delimiter followed by transport padding ends the part"() {
         given:
         byte[] body = "--bnd\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\none\r\n--bnd \t\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\ntwo\r\n--bnd--".getBytes(StandardCharsets.ISO_8859_1)

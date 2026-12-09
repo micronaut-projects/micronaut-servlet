@@ -228,6 +228,10 @@ public final class DefaultServletHttpRequest<B> implements
      */
     private @Nullable Map<String, List<String>> unboundedForm;
     /**
+     * The fields of the URL-encoded form only, without the query, decoded with {@link #unboundedForm}.
+     */
+    private @Nullable Map<String, List<String>> formFields;
+    /**
      * A copy of the body of a URL-encoded form streamed through a {@code ReadListener}, which its fields are decoded
      * from, or {@code null}.
      */
@@ -893,7 +897,39 @@ public final class DefaultServletHttpRequest<B> implements
         if (unboundedForm != null || !mayHaveBody() || !isUrlEncodedForm()) {
             return;
         }
-        this.unboundedForm = decodeForm(readFormBytes());
+        Map<String, List<String>> fields = decodeForm(readFormBytes());
+        Map<String, List<String>> all = new LinkedHashMap<>();
+        delegate.getParameterMap().forEach((name, values) -> all.put(name, new ArrayList<>(Arrays.asList(values))));
+        fields.forEach((name, values) -> all.computeIfAbsent(name, k -> new ArrayList<>(values.size())).addAll(values));
+        this.formFields = fields;
+        this.unboundedForm = all;
+    }
+
+    @Override
+    public @Nullable List<String> getFormValues(String name) {
+        if (isUrlEncodedForm()) {
+            getParameters();
+            Map<String, List<String>> fields = formFields;
+            return fields == null ? List.of() : fields.getOrDefault(name, List.of());
+        }
+        if (!isMultipartForm()) {
+            return null;
+        }
+        // the container merges the text parts of a multipart form into its parameters, after those of the query;
+        // a filter adds to the parameters of this request, not to those of the container
+        String[] parameters = delegate.getParameterValues(name);
+        if (parameters == null) {
+            return List.of();
+        }
+        List<String> values = new ArrayList<>(Arrays.asList(parameters));
+        String queryString = delegate.getQueryString();
+        if (queryString != null && !queryString.isEmpty()) {
+            // each value of the query once, as it is merged into the parameters once
+            new QueryStringDecoder(queryString, getCharacterEncoding(), false).parameters()
+                .getOrDefault(name, List.of())
+                .forEach(values::remove);
+        }
+        return values;
     }
 
     /**
@@ -935,11 +971,10 @@ public final class DefaultServletHttpRequest<B> implements
 
     /**
      * @param bytes The bytes of the URL-encoded form
-     * @return The query parameters the container parsed, followed by the fields of the form, in their order
+     * @return The fields of the form, in their order
      */
     private Map<String, List<String>> decodeForm(byte[] bytes) {
         Map<String, List<String>> fields = new LinkedHashMap<>();
-        delegate.getParameterMap().forEach((name, values) -> fields.put(name, new ArrayList<>(Arrays.asList(values))));
         Charset charset = getCharacterEncoding();
         int count = 0;
         for (String pair : new String(bytes, charset).split("&")) {

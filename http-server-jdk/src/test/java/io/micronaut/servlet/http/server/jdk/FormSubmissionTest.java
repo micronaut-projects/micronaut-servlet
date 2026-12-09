@@ -81,9 +81,25 @@ class FormSubmissionTest {
         assertEquals("[one, two]", httpClient.toBlocking().retrieve(request));
     }
 
+    @Test
+    void aCollectionOfTheBodyLeavesOutAParameterAFilterAdded(@Client("/") HttpClient httpClient) {
+        HttpRequest<?> request = HttpRequest.POST("/book/tags", "tags=one&tags=two")
+            .header("X-Add-Tag", "fromFilter")
+            .contentType(MediaType.APPLICATION_FORM_URLENCODED_TYPE);
+        assertEquals("[one, two]", httpClient.toBlocking().retrieve(request));
+    }
+
     @Requires(property = "spec.name", value = "FormSubmissionTest")
     @ServerFilter("/book/**")
     static class CopyFilter {
+        @RequestFilter
+        void addTag(HttpRequest<?> request) {
+            String tag = request.getHeaders().get("X-Add-Tag");
+            if (tag != null && request.getParameters() instanceof io.micronaut.http.MutableHttpParameters parameters) {
+                parameters.add("tags", tag);
+            }
+        }
+
         @RequestFilter
         CompletableFuture<@Nullable HttpResponse<?>> readCopy(HttpRequest<?> request) {
             if (!request.getHeaders().contains("X-Read-Copy") || !(request instanceof ServerHttpRequest<?> server)) {
