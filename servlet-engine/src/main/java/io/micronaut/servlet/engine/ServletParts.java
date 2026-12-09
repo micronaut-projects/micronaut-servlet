@@ -21,6 +21,7 @@ import io.micronaut.http.exceptions.ContentLengthExceededException;
 import io.micronaut.http.exceptions.HttpStatusException;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.Part;
 import org.jspecify.annotations.Nullable;
 
@@ -48,16 +49,71 @@ public final class ServletParts {
      */
     private static final int MAX_EPILOGUE = 8192;
 
+    /**
+     * The request attribute set once the container refused the parts for their size, see {@link #closesConnection}.
+     */
+    private static final String CLOSES_CONNECTION = ServletParts.class.getName() + ".closesConnection";
+
     private ServletParts() {
     }
 
     /**
-     * @param request The request
+     * @param request  The request
+     * @param response The response
      * @return Its parts
      * @throws IOException      If the parts cannot be read
      * @throws ServletException If the request is not a multipart request
      */
-    public static Collection<Part> parts(HttpServletRequest request) throws IOException, ServletException {
+    public static Collection<Part> parts(HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {
+        try {
+            return parts(request);
+        } catch (ContentLengthExceededException e) {
+            closeAfterResponse(request, response);
+            throw e;
+        }
+    }
+
+    /**
+     * @param request  The request
+     * @param response The response
+     * @param name     The name of the part
+     * @return The part, or {@code null} if the request has none of that name
+     * @throws IOException      If the parts cannot be read
+     * @throws ServletException If the request is not a multipart request
+     */
+    public static @Nullable Part part(HttpServletRequest request, @Nullable HttpServletResponse response, String name) throws IOException, ServletException {
+        try {
+            return part(request, name);
+        } catch (ContentLengthExceededException e) {
+            closeAfterResponse(request, response);
+            throw e;
+        }
+    }
+
+    /**
+     * @param request The request
+     * @return Whether the container refused the parts of the request for their size: the connection is then closed
+     * by the container once the response went out, and what is left of the body is not drained
+     */
+    public static boolean closesConnection(HttpServletRequest request) {
+        return request.getAttribute(CLOSES_CONNECTION) != null;
+    }
+
+    /**
+     * A container that refused the parts stopped reading the body somewhere in the middle, and what it does with
+     * the rest differs: Jetty fails the content of the request and drops the connection once the response
+     * completes, which, without {@code Connection: close}, a client may already reuse for its next request. The
+     * response, which is not committed yet, says the connection closes, so the container closes it after the
+     * response, and the client does not reuse it.
+     */
+    private static void closeAfterResponse(HttpServletRequest request, @Nullable HttpServletResponse response) {
+        request.setAttribute(CLOSES_CONNECTION, Boolean.TRUE);
+        if (response != null && !response.isCommitted() && !"HTTP/2.0".equals(request.getProtocol())) {
+            response.setHeader("Connection", "close");
+        }
+    }
+
+    private static Collection<Part> parts(HttpServletRequest request) throws IOException, ServletException {
         requireBoundary(request);
         try {
             Collection<Part> parts = request.getParts();
@@ -72,14 +128,7 @@ public final class ServletParts {
         }
     }
 
-    /**
-     * @param request The request
-     * @param name    The name of the part
-     * @return The part, or {@code null} if the request has none of that name
-     * @throws IOException      If the parts cannot be read
-     * @throws ServletException If the request is not a multipart request
-     */
-    public static @Nullable Part part(HttpServletRequest request, String name) throws IOException, ServletException {
+    private static @Nullable Part part(HttpServletRequest request, String name) throws IOException, ServletException {
         requireBoundary(request);
         try {
             Part part = request.getPart(name);

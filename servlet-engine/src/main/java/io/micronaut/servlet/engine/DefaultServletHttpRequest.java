@@ -931,7 +931,7 @@ public final class DefaultServletHttpRequest<B> implements
      */
     private @Nullable Collection<Part> containerParts() {
         try {
-            return ServletParts.parts((HttpServletRequest) delegate());
+            return ServletParts.parts((HttpServletRequest) delegate(), primaryResponse.getNativeResponse());
         } catch (UnsupportedOperationException e) {
             // a runtime that does not parse multipart bodies, e.g. the JDK server: decoded from the byte body
             return null;
@@ -1249,7 +1249,7 @@ public final class DefaultServletHttpRequest<B> implements
             return Flux.defer(() -> {
                 Collection<Part> parts;
                 try {
-                    parts = ServletParts.parts((HttpServletRequest) delegate());
+                    parts = ServletParts.parts((HttpServletRequest) delegate(), primaryResponse.getNativeResponse());
                 } catch (UnsupportedOperationException e) {
                     // a runtime that does not parse multipart bodies, e.g. the JDK server: the parts are decoded
                     // from the byte body, as for a body a filter read
@@ -1330,14 +1330,14 @@ public final class DefaultServletHttpRequest<B> implements
     @Override
     public void discardUnreadBody(Runnable then) {
         ServletStreamPublisher publisher = streamPublisher;
-        if (publisher == null && (!mayHaveBody() || (bodyStreamOpened && delegate.isAsyncSupported()))) {
-            // no body, or one read inline: the container drops what is left of a small body itself
+        if ((publisher == null && (!mayHaveBody() || (bodyStreamOpened && delegate.isAsyncSupported())))
+            || ServletParts.closesConnection(delegate)) {
+            // no body, one read inline, or parts the container refused: the container drops what is left itself
             then.run();
             return;
         }
         if (bodyTooLarge != null || bodyBeyondDrainLimit) {
-            // what is left is known to exceed the drain limit: the client is told the connection closes, and it is
-            // closed once the response went out, rather than read to its end
+            // what is left exceeds the drain limit: the connection is closed after the response instead of drained
             closeConnection(bodyTooLarge != null ? bodyTooLarge : new ContentLengthExceededException(maxBodySize, maxBodySize + 1));
             then.run();
             return;
