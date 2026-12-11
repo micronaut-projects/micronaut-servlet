@@ -89,6 +89,8 @@ class InheritedChannelStreamSpec extends Specification {
 
         then: "so the runtime can discard it before closing the connection"
         available == 100
+        input.read(new byte[100], 0, 100) == 100
+        input.available() == 0
 
         cleanup:
         channel?.close()
