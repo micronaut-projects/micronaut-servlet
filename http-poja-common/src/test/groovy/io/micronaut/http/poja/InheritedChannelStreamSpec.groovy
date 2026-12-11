@@ -75,6 +75,8 @@ class InheritedChannelStreamSpec extends Specification {
         }
         server.bind(null)
         def address = (UnixDomainSocketAddress) server.localAddress
+        // the socket file goes to jdk.net.unixdomain.tmpdir (/tmp by default); remove it even if cleanup does not run
+        address.path.toFile().deleteOnExit()
         SocketChannel client = SocketChannel.open(address)
         SocketChannel channel = server.accept()
         Channels.newOutputStream(client).write(new byte[100])

@@ -101,6 +101,8 @@ class InheritedChannelServingSpec extends Specification {
             }
             server.bind(null)
             unixAddress = (UnixDomainSocketAddress) server.localAddress
+            // the socket file goes to jdk.net.unixdomain.tmpdir (/tmp by default); remove it even if cleanup does not run
+            unixAddress.path.toFile().deleteOnExit()
         }
         client = SocketChannel.open(server.localAddress)
         channel = server.accept()
