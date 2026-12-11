@@ -30,7 +30,6 @@ import java.io.OutputStream;
 import java.nio.channels.Channel;
 import java.nio.channels.Channels;
 import java.nio.channels.ReadableByteChannel;
-import java.nio.channels.SocketChannel;
 import java.nio.channels.WritableByteChannel;
 
 /**
@@ -124,19 +123,16 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
     }
 
     /**
-     * The input stream of an inherited channel. On some Java versions (such as 17) the stream of
-     * {@link Channels#newInputStream} reports nothing available for a socket channel, while the runtime relies on
-     * {@link InputStream#available()} to discard input the client has already sent before it closes the connection,
-     * so the socket's own stream is used.
+     * The input stream of an inherited channel. On the Java 25 baseline, for a socket channel, TCP or Unix-domain, the
+     * stream of {@link Channels#newInputStream} reports in {@link InputStream#available()} the bytes the peer has
+     * already sent, which the runtime relies on to discard pending input before it closes the connection. Java 17 does
+     * not: its channel stream reports nothing available, so this method is not safe to use there as is. Do not use
+     * {@code SocketChannel.socket()} instead: it throws {@link UnsupportedOperationException} for Unix-domain sockets.
      *
      * @param channel The inherited channel
      * @return The input stream
-     * @throws IOException If the stream cannot be created
      */
-    private static InputStream channelInputStream(Channel channel) throws IOException {
-        if (channel instanceof SocketChannel socketChannel && socketChannel.isBlocking()) {
-            return socketChannel.socket().getInputStream();
-        }
+    private static InputStream channelInputStream(Channel channel) {
         return Channels.newInputStream((ReadableByteChannel) channel);
     }
 
