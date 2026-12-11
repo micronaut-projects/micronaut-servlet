@@ -27,11 +27,9 @@ import io.micronaut.servlet.http.ServletHttpHandler;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.InetSocketAddress;
 import java.nio.channels.Channel;
 import java.nio.channels.Channels;
 import java.nio.channels.ReadableByteChannel;
-import java.nio.channels.SocketChannel;
 import java.nio.channels.WritableByteChannel;
 
 /**
@@ -125,20 +123,14 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
     }
 
     /**
-     * The input stream of an inherited channel. On some Java versions (such as 17) the stream of
-     * {@link Channels#newInputStream} reports nothing available for a TCP socket channel, while the runtime relies on
-     * {@link InputStream#available()} to discard input the client has already sent before it closes the connection,
-     * so the TCP socket's own stream is used. Unix-domain sockets require the channel stream.
+     * The input stream of an inherited channel. For a socket channel, TCP or Unix-domain, the stream of
+     * {@link Channels#newInputStream} reports in {@link InputStream#available()} the bytes the peer has already sent,
+     * which the runtime relies on to discard pending input before it closes the connection.
      *
      * @param channel The inherited channel
      * @return The input stream
-     * @throws IOException If the stream cannot be created
      */
-    private static InputStream channelInputStream(Channel channel) throws IOException {
-        if (channel instanceof SocketChannel socketChannel && socketChannel.isBlocking()
-            && socketChannel.getRemoteAddress() instanceof InetSocketAddress) {
-            return socketChannel.socket().getInputStream();
-        }
+    private static InputStream channelInputStream(Channel channel) {
         return Channels.newInputStream((ReadableByteChannel) channel);
     }
 

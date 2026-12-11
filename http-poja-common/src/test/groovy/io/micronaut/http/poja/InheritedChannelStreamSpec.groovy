@@ -65,6 +65,40 @@ class InheritedChannelStreamSpec extends Specification {
         }
     }
 
+    void "the input of a Unix-domain socket channel reports the data its peer has sent"() {
+        given:
+        ServerSocketChannel server
+        try {
+            server = ServerSocketChannel.open(StandardProtocolFamily.UNIX)
+        } catch (UnsupportedOperationException e) {
+            throw new TestAbortedException("Unix-domain sockets are unavailable", e)
+        }
+        server.bind(null)
+        def address = (UnixDomainSocketAddress) server.localAddress
+        SocketChannel client = SocketChannel.open(address)
+        SocketChannel channel = server.accept()
+        Channels.newOutputStream(client).write(new byte[100])
+
+        when:
+        InputStream input = PojaHttpServerlessApplication.channelInputStream(channel)
+        int available = 0
+        for (int i = 0; i < 50 && available == 0; i++) {
+            Thread.sleep(20)
+            available = input.available()
+        }
+
+        then: "so the runtime can discard it before closing the connection"
+        available == 100
+
+        cleanup:
+        channel?.close()
+        client?.close()
+        server?.close()
+        if (address != null) {
+            Files.deleteIfExists(address.path)
+        }
+    }
+
     void "the input of a pipe reads the data written to its sink"() {
         given:
         Pipe pipe = Pipe.open()
