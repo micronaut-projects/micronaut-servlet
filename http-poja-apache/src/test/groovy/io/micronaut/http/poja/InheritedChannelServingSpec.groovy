@@ -115,12 +115,19 @@ class InheritedChannelServingSpec extends Specification {
     // sends the whole request, serves the connection the way PojaHttpServerlessApplication#start() serves an
     // inherited channel, and reads the response once the server has closed the connection
     private String exchange(String request) {
+        byte[] requestBytes = request.getBytes(StandardCharsets.ISO_8859_1)
         OutputStream clientOutput = Channels.newOutputStream(client)
-        clientOutput.write(request.getBytes(StandardCharsets.ISO_8859_1))
+        clientOutput.write(requestBytes)
         clientOutput.flush()
+        CountingInputStream input = new CountingInputStream(PojaHttpServerlessApplication.channelInputStream(channel))
+        // a completed write can still sit in the client's send buffer: wait until the server side can read all of it,
+        // so that what the server reads does not depend on how fast the request arrives
+        for (int i = 0; i < 250 && input.available() < requestBytes.length; i++) {
+            sleep(20)
+        }
+        assert input.available() == requestBytes.length
         Thread serving = Thread.start {
             try {
-                CountingInputStream input = new CountingInputStream(PojaHttpServerlessApplication.channelInputStream(channel))
                 OutputStream output = Channels.newOutputStream(channel)
                 try {
                     application.start(input, output)
@@ -140,12 +147,9 @@ class InheritedChannelServingSpec extends Specification {
             channel.close()
             throw new AssertionError("The connection was not served within 10 seconds")
         }
+        // a connection reset fails the test: the client must read the response up to a clean end of stream
         ByteArrayOutputStream received = new ByteArrayOutputStream()
-        try {
-            Channels.newInputStream(client).transferTo(received)
-        } catch (IOException ignored) {
-            // connection reset after the response
-        }
+        Channels.newInputStream(client).transferTo(received)
         return received.toString(StandardCharsets.ISO_8859_1)
     }
 
