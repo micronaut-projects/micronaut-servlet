@@ -123,9 +123,11 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
     }
 
     /**
-     * The input stream of an inherited channel. For a socket channel, TCP or Unix-domain, the stream of
-     * {@link Channels#newInputStream} reports in {@link InputStream#available()} the bytes the peer has already sent,
-     * which the runtime relies on to discard pending input before it closes the connection.
+     * The input stream of an inherited channel. On the Java 25 baseline, for a socket channel, TCP or Unix-domain, the
+     * stream of {@link Channels#newInputStream} reports in {@link InputStream#available()} the bytes the peer has
+     * already sent, which the runtime relies on to discard pending input before it closes the connection. Java 17 does
+     * not: its channel stream reports nothing available, so this method is not safe to use there as is. Do not use
+     * {@code SocketChannel.socket()} instead: it throws {@link UnsupportedOperationException} for Unix-domain sockets.
      *
      * @param channel The inherited channel
      * @return The input stream
