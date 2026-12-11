@@ -11,6 +11,7 @@ import io.micronaut.http.annotation.Post
 import io.micronaut.http.poja.apache.ApacheServerlessApplication
 import org.opentest4j.TestAbortedException
 import spock.lang.Specification
+import spock.lang.Timeout
 
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
@@ -25,6 +26,7 @@ import java.util.concurrent.TimeUnit
  * The runtime serves a connection through the streams it builds for an inherited channel, for TCP and Unix-domain
  * sockets, including the discard of pending input before it closes the connection.
  */
+@Timeout(30)
 class InheritedChannelServingSpec extends Specification {
 
     ApplicationContext context
