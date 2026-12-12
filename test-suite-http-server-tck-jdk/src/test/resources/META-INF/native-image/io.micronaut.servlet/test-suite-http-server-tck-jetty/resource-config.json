@@ -5,6 +5,15 @@
         "pattern": "assets/.*"
       },
       {
+        "pattern": "static-fn(/.*)?"
+      },
+      {
+        "pattern": "precompressed(/.*)?"
+      },
+      {
+        "pattern": "\\QMETA-INF/micronaut-tck-fuzz-known-failures.txt\\E"
+      },
+      {
         "pattern": "\\Qlogback.xml\\E"
       }
     ]
