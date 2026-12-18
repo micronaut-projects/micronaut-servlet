@@ -23,6 +23,7 @@ import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.env.DevelopmentActive;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.servlet.engine.MicronautServletConfiguration;
+import io.micronaut.web.router.Router;
 import jakarta.inject.Singleton;
 import jakarta.servlet.ServletContainerInitializer;
 import org.eclipse.jetty.server.RequestLog;
@@ -36,6 +37,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -49,6 +51,10 @@ import java.util.concurrent.atomic.AtomicReference;
  * {@code classpath:} path of Jetty's own static resources or of a key store is, is found with the generation's loader
  * as well, which the loader lets go of once the server is built. A context handler of the generation that took the
  * context class loader as it was created gets the one it would have had otherwise.
+ *
+ * <p>The server it produces is the one the generation runs: the server kept by {@link RetainedJettyServer}, with the
+ * handlers of this generation staged in it, when it can be kept, so that the {@link Server} bean of every generation is
+ * the running server.</p>
  *
  * <p>Not a subclass of {@link JettyFactory}: a subclass of a factory produces every bean of the factory again, its
  * request logs included.</p>
@@ -71,7 +77,10 @@ final class DevelopmentJettyFactory {
      * @param jettySslConfiguration The Jetty SSL configuration
      * @param servletContainerInitializers The servlet container initializers
      * @param requestLog The access log
-     * @return The Jetty server, not started
+     * @param router The router
+     * @param connectors The connector configurations
+     * @param retained The server kept across restarts
+     * @return The Jetty server the generation runs: the kept one, possibly running already, or the one built
      * @throws Exception If the server cannot be built
      */
     @Singleton
@@ -82,7 +91,10 @@ final class DevelopmentJettyFactory {
                                   MicronautServletConfiguration configuration,
                                   JettyConfiguration.JettySslConfiguration jettySslConfiguration,
                                   Collection<ServletContainerInitializer> servletContainerInitializers,
-                                  @Nullable RequestLog requestLog) throws Exception {
+                                  @Nullable RequestLog requestLog,
+                                  Router router,
+                                  List<JettyConfiguration.ConnectorConfiguration> connectors,
+                                  RetainedJettyServer retained) throws Exception {
         Thread thread = Thread.currentThread();
         ClassLoader loader = thread.getContextClassLoader();
         ClassLoader library = DevelopmentJettyFactory.class.getClassLoader();
@@ -102,7 +114,9 @@ final class DevelopmentJettyFactory {
                 context.setClassLoader(loader);
             }
         }
-        return server;
+        // the production server adds connectors for the ports the routes expose and for connector configurations
+        // once built, which a kept, running server must not get again: a server with any is not kept
+        return retained.serve(server, router.getExposedPorts().isEmpty() && connectors.isEmpty());
     }
 
     /**
