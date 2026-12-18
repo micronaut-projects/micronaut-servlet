@@ -29,22 +29,27 @@ import jakarta.inject.Singleton;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.SessionTrackingMode;
+import jakarta.servlet.http.HttpServletResponse;
 import org.apache.catalina.Container;
 import org.apache.catalina.Context;
 import org.apache.catalina.Host;
 import org.apache.catalina.LifecycleException;
+import org.apache.catalina.Wrapper;
 import org.apache.catalina.connector.Connector;
 import org.apache.catalina.connector.Request;
 import org.apache.catalina.connector.Response;
 import org.apache.catalina.mapper.MappingData;
 import org.apache.catalina.startup.Tomcat;
 import org.apache.catalina.util.SessionConfig;
+import org.apache.catalina.util.URLEncoder;
 import org.apache.catalina.valves.ValveBase;
 import org.apache.coyote.AbstractProtocol;
 import org.apache.coyote.UpgradeProtocol;
 import org.apache.tomcat.util.buf.MessageBytes;
 import org.apache.tomcat.util.http.ServerCookie;
 import org.apache.tomcat.util.http.ServerCookies;
+import org.apache.tomcat.util.net.SSLSupport;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,7 +57,10 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
+import java.util.StringJoiner;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -365,12 +373,17 @@ final class RetainedTomcatServer {
 
     /**
      * Maps a request again, to the contexts of the generation that serves it: it was mapped as it arrived, maybe to the
-     * context of a generation that stopped meanwhile, or to none while none was deployed.
+     * context of a generation that stopped meanwhile, or to none while none was deployed. What Tomcat does once it
+     * mapped an arriving request to a context, and does not for one mapped to none, is done for the context it is
+     * mapped to now: the session it asks for is read as that context tracks sessions, a request for the root of the
+     * context without its trailing slash is redirected, and a TRACE request is refused unless the connector allows it.
+     *
+     * @return Whether the request is served, rather than answered already
      */
-    private static void remap(Request request, List<Context> contexts) throws IOException {
+    private static boolean remap(Request request, Response response, List<Context> contexts) throws IOException, ServletException {
         Context mapped = request.getContext();
         if (mapped != null && contexts.contains(mapped)) {
-            return;
+            return true;
         }
         MappingData mapping = request.getMappingData();
         mapping.recycle();
@@ -379,29 +392,95 @@ final class RetainedTomcatServer {
         MessageBytes host = connector.getUseIPVHosts() ? coyote.localName() : coyote.serverName();
         connector.getService().getMapper().map(host, coyote.decodedURI(), null, mapping);
         Context context = request.getContext();
-        if (context == null || request.getRequestedSessionId() != null) {
-            return;
+        if (context == null) {
+            // answered with a 404 by the engine or the host
+            return true;
         }
-        // the session the request asks for, which is parsed as it arrives only when a context was mapped
-        String fromUri = request.getPathParameter(SessionConfig.getSessionUriParamName(context));
-        if (fromUri != null) {
-            request.setRequestedSessionId(fromUri);
-            request.setRequestedSessionURL(true);
-            return;
+        requestedSession(request, context);
+        if (!mapping.redirectPath.isNull()) {
+            redirect(request, response, context, mapping.redirectPath);
+            return false;
         }
-        if (context.getCookies()) {
-            String name = SessionConfig.getSessionCookieName(context);
-            ServerCookies cookies = request.getServerCookies();
-            for (int i = 0; i < cookies.getCookieCount(); i++) {
-                ServerCookie cookie = cookies.getCookie(i);
-                if (cookie.getName().equals(name)) {
-                    request.setRequestedSessionId(cookie.getValue().toString());
-                    request.setRequestedSessionCookie(true);
-                    request.setRequestedSessionURL(false);
-                    return;
+        if (!connector.getAllowTrace() && "TRACE".equals(coyote.getMethod())) {
+            // the host answers it with the error, without handing it to the context
+            refuseTrace(request, response);
+        }
+        return true;
+    }
+
+    /**
+     * Reads the session a request asks for, as the context it is mapped to tracks sessions: from the URL, then from a
+     * cookie, which overrides it, or from the SSL session only.
+     */
+    private static void requestedSession(Request request, Context context) {
+        // read as the request arrived for the context it was mapped to then, if any
+        request.recycleSessionInfo();
+        Set<SessionTrackingMode> modes = context.getServletContext().getEffectiveSessionTrackingModes();
+        if (modes.contains(SessionTrackingMode.URL)) {
+            String fromUri = request.getPathParameter(SessionConfig.getSessionUriParamName(context));
+            if (fromUri != null) {
+                request.setRequestedSessionId(fromUri);
+                request.setRequestedSessionURL(true);
+            }
+        }
+        if (modes.contains(SessionTrackingMode.COOKIE)) {
+            sessionFromCookies(request, context);
+        }
+        if (request.getRequestedSessionId() == null && modes.equals(EnumSet.of(SessionTrackingMode.SSL))
+            && request.getConnector().getSecure()
+            && request.getAttribute(SSLSupport.SESSION_ID_KEY) instanceof String fromSsl) {
+            request.setRequestedSessionId(fromSsl);
+            request.setRequestedSessionSSL(true);
+        }
+    }
+
+    private static void sessionFromCookies(Request request, Context context) {
+        String name = SessionConfig.getSessionCookieName(context);
+        ServerCookies cookies = request.getServerCookies();
+        for (int i = 0; i < cookies.getCookieCount(); i++) {
+            ServerCookie cookie = cookies.getCookie(i);
+            if (!cookie.getName().equals(name)) {
+                continue;
+            }
+            if (!request.isRequestedSessionIdFromCookie()) {
+                // the first overrides the one in the URL
+                request.setRequestedSessionId(cookie.getValue().toString());
+                request.setRequestedSessionCookie(true);
+                request.setRequestedSessionURL(false);
+            } else if (!request.isRequestedSessionIdValid()) {
+                // the next replaces it, until one is valid
+                request.setRequestedSessionId(cookie.getValue().toString());
+            }
+        }
+    }
+
+    private static void redirect(Request request, Response response, Context context, MessageBytes redirectPath) throws IOException {
+        StringBuilder location = new StringBuilder(URLEncoder.DEFAULT.encode(redirectPath.toString(), StandardCharsets.UTF_8));
+        if (request.isRequestedSessionIdFromURL()) {
+            location.append(';').append(SessionConfig.getSessionUriParamName(context)).append('=').append(request.getRequestedSessionId());
+        }
+        String query = request.getQueryString();
+        if (query != null) {
+            location.append('?').append(query);
+        }
+        response.sendRedirect(location.toString());
+    }
+
+    private static void refuseTrace(Request request, Response response) throws IOException, ServletException {
+        StringJoiner allowed = new StringJoiner(", ");
+        Wrapper wrapper = request.getWrapper();
+        String[] methods = wrapper != null ? wrapper.getServletMethods() : null;
+        if (methods != null) {
+            for (String method : methods) {
+                if (!"TRACE".equals(method)) {
+                    allowed.add(method);
                 }
             }
         }
+        if (allowed.length() > 0) {
+            response.addHeader("Allow", allowed.toString());
+        }
+        response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED, "TRACE method is not allowed");
     }
 
     /**
@@ -439,8 +518,9 @@ final class RetainedTomcatServer {
         private void serve(Generation<List<Context>> running, Request request, Response response) throws IOException, ServletException {
             request.setNote(ADMITTED_NOTE, Boolean.TRUE);
             try {
-                remap(request, running.served());
-                getNext().invoke(request, response);
+                if (remap(request, response, running.served())) {
+                    getNext().invoke(request, response);
+                }
             } finally {
                 boolean counted = false;
                 if (request.isAsync()) {

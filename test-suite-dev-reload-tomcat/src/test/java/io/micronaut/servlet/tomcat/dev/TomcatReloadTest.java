@@ -264,6 +264,36 @@ class TomcatReloadTest {
     }
 
     @Test
+    void aTraceRequestHeldWhileNoContextIsDeployedIsRefusedAsTomcatRefusesIt() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            int port = TomcatApp.properties(harness, Map.of());
+            harness.source("example.PlainServlet", TomcatApp.PLAIN_SERVLET.formatted("first"));
+            harness.start();
+            Tomcat[] server = {harness.context().getBean(Tomcat.class)};
+            HttpClient client = HttpClient.newHttpClient();
+            HttpRequest trace = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/plain/x"))
+                .timeout(Duration.ofSeconds(30)).method("TRACE", HttpRequest.BodyPublishers.noBody()).build();
+            assertEquals(405, client.send(trace, HttpResponse.BodyHandlers.ofString()).statusCode());
+
+            harness.source("example.PlainServlet", TomcatApp.PLAIN_SERVLET.formatted("second"));
+            harness.source("example.SlowStart", SLOW_START.formatted(1500));
+            CompletableFuture<Void> reload = CompletableFuture.runAsync(harness::reload);
+            // the first generation's context is removed, and the next one's not deployed yet: Tomcat maps the request
+            // to no context, and the gate maps it once the next generation runs
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+            while (server[0].getHost().findChildren().length > 0) {
+                assertTrue(System.nanoTime() < deadline, "the first generation's context was not removed");
+                Thread.sleep(5);
+            }
+            HttpResponse<String> held = client.send(trace, HttpResponse.BodyHandlers.ofString());
+            reload.get(60, TimeUnit.SECONDS);
+            assertEquals(405, held.statusCode(), held.body());
+            assertEquals("plain second", TomcatApp.get(port, "/plain/x"));
+            server[0] = null;
+        }
+    }
+
+    @Test
     void aServerWhosePortIsInUseFailsToStartAndTheNextGenerationStartsOnceItIsFree() throws Exception {
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
             harness.timeout(Duration.ofSeconds(15));
