@@ -17,4 +17,6 @@ dependencies {
 
     testAnnotationProcessor(mn.micronaut.inject.java)
     testImplementation(libs.junit.jupiter.engine)
+    // the LiveReload script filter refers to the development runtime
+    testImplementation(mn.micronaut.dev)
 }

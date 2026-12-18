@@ -20,6 +20,7 @@ import io.micronaut.dev.tck.ReloadHarness;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -29,6 +30,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.GZIPInputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -58,10 +60,12 @@ class TomcatLiveReloadTest {
         import jakarta.servlet.http.HttpServlet;
         import jakarta.servlet.http.HttpServletRequest;
         import jakarta.servlet.http.HttpServletResponse;
+        import java.io.ByteArrayOutputStream;
         import java.io.IOException;
         import java.io.PrintWriter;
         import java.io.UncheckedIOException;
         import java.nio.charset.StandardCharsets;
+        import java.util.zip.GZIPOutputStream;
 
         public final class MoreLiveReloadServlets {
 
@@ -91,11 +95,11 @@ class TomcatLiveReloadTest {
                 @Override
                 protected void doGet(HttpServletRequest req, HttpServletResponse res) throws ServletException {
                     AsyncContext context = req.startAsync();
-                    context.hasOriginalRequestAndResponse();
                     context.setTimeout(20000);
                     context.addListener(context.createListener(Quiet.class), req, res);
                     res.setHeader("X-Facts", (req.getAsyncContext() == context) + "," + (context.getRequest() == req)
-                        + "," + (context.getResponse() == res) + "," + context.getTimeout());
+                        + "," + (context.getResponse() == res) + "," + context.getTimeout()
+                        + "," + context.hasOriginalRequestAndResponse());
                     context.start(() -> {
                         try {
                             res.setContentType(HTML);
@@ -161,6 +165,8 @@ class TomcatLiveReloadTest {
                         res.sendError(410, "gone");
                     } else if ("redirect".equals(kind)) {
                         res.sendRedirect("/plain-writer");
+                    } else if ("redirect-keep".equals(kind)) {
+                        res.sendRedirect("/plain-writer", false);
                     } else {
                         res.sendError(410);
                     }
@@ -172,8 +178,15 @@ class TomcatLiveReloadTest {
                 @Override
                 protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
                     res.setContentType(HTML);
-                    ServletOutputStream out = res.getOutputStream();
-                    out.write("junk".getBytes(StandardCharsets.UTF_8));
+                    if (req.getParameter("switch") != null) {
+                        // the writer before the reset, the stream after it
+                        res.getWriter().write("junk");
+                        res.reset();
+                        res.setContentType(HTML);
+                        res.getOutputStream().write(PAGE.getBytes(StandardCharsets.UTF_8));
+                        return;
+                    }
+                    res.getOutputStream().write("junk".getBytes(StandardCharsets.UTF_8));
                     if (req.getParameter("buffer") != null) {
                         res.resetBuffer();
                     } else {
@@ -181,7 +194,7 @@ class TomcatLiveReloadTest {
                         res.reset();
                         res.setContentType(HTML);
                     }
-                    out.write(PAGE.getBytes(StandardCharsets.UTF_8));
+                    res.getOutputStream().write(PAGE.getBytes(StandardCharsets.UTF_8));
                 }
             }
 
@@ -286,8 +299,17 @@ class TomcatLiveReloadTest {
                 @Override
                 protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
                     res.setContentType(HTML);
-                    res.getWriter().write(PAGE);
-                    res.setHeader("Content-Encoding", "identity");
+                    if (req.getParameter("gzip") != null) {
+                        ByteArrayOutputStream compressed = new ByteArrayOutputStream();
+                        try (GZIPOutputStream gzip = new GZIPOutputStream(compressed)) {
+                            gzip.write(PAGE.getBytes(StandardCharsets.UTF_8));
+                        }
+                        res.getOutputStream().write(compressed.toByteArray());
+                        res.setHeader("Content-Encoding", "gzip");
+                    } else {
+                        res.getWriter().write(PAGE);
+                        res.setHeader("Content-Encoding", "identity");
+                    }
                 }
             }
 
@@ -345,6 +367,9 @@ class TomcatLiveReloadTest {
                 response.headers().firstValue("content-length").ifPresent(length ->
                     assertEquals(response.body().length, Integer.parseInt(length), path));
             }
+            // the length the servlet sets is served, counting the script
+            assertEquals(String.valueOf(expected.getBytes(StandardCharsets.UTF_8).length),
+                get(client, port, "/plain-stream").headers().firstValue("content-length").orElse(null));
 
             for (String path : new String[] {"/plain-json", "/site/notes.txt"}) {
                 HttpResponse<byte[]> response = get(client, port, path);
@@ -388,7 +413,7 @@ class TomcatLiveReloadTest {
             // completed through its context, from a thread the context started: the page gets the script
             HttpResponse<byte[]> completed = get(client, port, "/more-async-complete");
             assertEquals(withScript, text(completed));
-            assertEquals("true,true,true,20000", completed.headers().firstValue("X-Facts").orElse(null));
+            assertEquals("true,true,true,20000,false", completed.headers().firstValue("X-Facts").orElse(null));
 
             // the page of a request the container times out, of one dispatched again, or dispatched to another
             // context's path, is sent as written
@@ -410,9 +435,15 @@ class TomcatLiveReloadTest {
             assertTrue(redirect.headers().firstValue("Location").orElse("").endsWith("/plain-writer"));
             assertFalse(text(redirect).contains("<p>hi</p>"), text(redirect));
             assertFalse(text(redirect).contains("livereload.js"), text(redirect));
+            // a redirect that keeps the buffer sends the page held back, as written
+            HttpResponse<byte[]> kept = get(client, port, "/more-error?kind=redirect-keep");
+            assertEquals(302, kept.statusCode());
+            assertTrue(kept.headers().firstValue("Location").orElse("").endsWith("/plain-writer"));
+            assertEquals(TomcatApp.PAGE, text(kept));
 
-            // what was written before a reset is dropped, and the page written after it gets the script
-            for (String path : new String[] {"/more-reset", "/more-reset?buffer"}) {
+            // what was written before a reset is dropped, and the page written after it gets the script, also through
+            // the stream after the writer
+            for (String path : new String[] {"/more-reset", "/more-reset?buffer", "/more-reset?switch"}) {
                 HttpResponse<byte[]> response = get(client, port, path);
                 assertEquals(withScript, text(response), path);
                 assertLength(response, path);
@@ -441,16 +472,25 @@ class TomcatLiveReloadTest {
             assertEquals(withScript, text(stream));
             assertEquals("stream=true,writer=refused", stream.headers().firstValue("X-Misuse").orElse(null));
 
-            // a response flushed before it is written, one whose encoding is set late and one written without
-            // blocking are sent as written
-            for (String path : new String[] {"/more-early-flush", "/more-early-flush?stream", "/more-late-encoding", "/more-non-blocking"}) {
+            // a response flushed before it is written and one written without blocking are sent as written
+            for (String path : new String[] {"/more-early-flush", "/more-early-flush?stream", "/more-non-blocking"}) {
                 HttpResponse<byte[]> response = get(client, port, path);
                 assertEquals(200, response.statusCode(), path);
                 assertEquals(TomcatApp.PAGE, text(response), path);
             }
             assertEquals("true", get(client, port, "/more-non-blocking").headers().firstValue("X-Ready").orElse(null));
 
-            // a HEAD request has no body for the script to go in
+            // an identity coding set late leaves the page as it is, so it gets the script; a page encoded after all is
+            // sent as written
+            assertEquals(withScript, text(get(client, port, "/more-late-encoding")));
+            HttpResponse<byte[]> gzipped = get(client, port, "/more-late-encoding?gzip");
+            assertEquals("gzip", gzipped.headers().firstValue("Content-Encoding").orElse(null));
+            try (GZIPInputStream gunzip = new GZIPInputStream(new ByteArrayInputStream(gzipped.body()))) {
+                assertEquals(TomcatApp.PAGE, new String(gunzip.readAllBytes(), StandardCharsets.UTF_8));
+            }
+
+            // a HEAD request has no body for the script to go in; that the filter leaves its response alone is
+            // DevelopmentLiveReloadFilterSpec's to check, since Tomcat drops the body of a HEAD response itself
             HttpResponse<byte[]> head = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/plain-writer"))
                 .timeout(Duration.ofSeconds(30)).method("HEAD", HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofByteArray());
             assertEquals(200, head.statusCode());
