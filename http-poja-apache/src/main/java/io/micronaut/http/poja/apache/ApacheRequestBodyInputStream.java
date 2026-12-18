@@ -172,6 +172,46 @@ final class ApacheRequestBodyInputStream extends FilterInputStream {
         }
     }
 
+    /**
+     * @return Whether the body went past the size limit
+     */
+    boolean isLimitExceeded() {
+        // without the lock, as isFinished
+        return exceeded;
+    }
+
+    /**
+     * Read up to {@code limit} more bytes of a body the connection is closed for, such as one over the size limit,
+     * once the response is sent and whatever the size limit: closing a connection with unread input resets it, and
+     * the client may then lose the response before it reads it. Only call it once the body is detached.
+     *
+     * @param limit The most bytes to read
+     */
+    void linger(long limit) {
+        lock.lock();
+        try {
+            if (finished || failed || (continueHandler != null && !continueSent)) {
+                // nothing more is coming: the client does not send a body it waits for 100 Continue to send
+                return;
+            }
+            byte[] buffer = new byte[DISCARD_BUFFER_SIZE];
+            long read = 0;
+            while (read < limit) {
+                int n = in.read(buffer, 0, (int) Math.min(buffer.length, limit - read));
+                if (n < 0) {
+                    finished = true;
+                    return;
+                }
+                read += n;
+            }
+        } catch (IOException | RuntimeException e) {
+            // the connection is being closed anyway
+            failed = true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
     private boolean discardLocked() {
         discarding = true;
         if (finished) {

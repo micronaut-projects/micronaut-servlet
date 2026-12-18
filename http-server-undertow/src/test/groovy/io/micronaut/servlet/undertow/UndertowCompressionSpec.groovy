@@ -65,6 +65,30 @@ class UndertowCompressionSpec extends Specification {
         new String(response.body()) == LARGE
     }
 
+    void "a response is sent as it is when the client accepts no encoding the server has"() {
+        when:
+        HttpResponse<byte[]> response = send('/compression/large', 'br')
+
+        then: "identity is acceptable unless excluded (RFC 9110 12.5.3), so this is not a 406"
+        response.statusCode() == 200
+        !isGzip(response)
+        response.headers().firstValue(HttpHeaders.CONTENT_ENCODING).isEmpty()
+        new String(response.body()) == LARGE
+    }
+
+    void "a request that excludes identity too is answered with the resource rather than 406"() {
+        when: "RFC 9110 12.5.3: the header is disregarded, as on the Netty server"
+        HttpResponse<byte[]> response = send('/compression/large', acceptEncoding)
+
+        then:
+        response.statusCode() == 200
+        !isGzip(response)
+        new String(response.body()) == LARGE
+
+        where:
+        acceptEncoding << ['*;q=0', 'br, identity;q=0']
+    }
+
     void "compression can be turned off"() {
         given:
         EmbeddedServer server = ApplicationContext.run(EmbeddedServer, [
