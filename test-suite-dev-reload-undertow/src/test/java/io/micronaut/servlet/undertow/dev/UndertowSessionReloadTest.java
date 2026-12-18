@@ -28,9 +28,14 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The container sessions of an Undertow application in development mode, kept across a restart: the next generation
@@ -71,6 +76,32 @@ class UndertowSessionReloadTest {
             assertEquals("third new value=idle cart=idle/current opaque=null counter=1", session(idle, port, ""));
 
             ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void requestsThatArriveWhileTheirSessionIsRestoredReadItsAttributes() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            int port = UndertowApp.properties(harness, Map.of());
+            sources(harness, "first", 1);
+            harness.start();
+            HttpClient client = client();
+            assertEquals("first new value=kept cart=kept/current opaque=set counter=1", session(client, port, "?set=kept&slow"));
+            String id = session(client, port, "?id");
+
+            sources(harness, "second", 1);
+            harness.reload();
+            // the slow attribute takes a second to deserialize: the other requests arrive while the first restores the
+            // session, and wait for it
+            List<CompletableFuture<HttpResponse<String>>> responses = new ArrayList<>();
+            for (int i = 0; i < 3; i++) {
+                responses.add(client.sendAsync(request(port, ""), HttpResponse.BodyHandlers.ofString()));
+            }
+            for (CompletableFuture<HttpResponse<String>> response : responses) {
+                String body = response.get(30, TimeUnit.SECONDS).body();
+                assertTrue(body.endsWith(" value=kept cart=kept/current opaque=null counter=1"), body);
+            }
+            assertEquals(id, session(client, port, "?id"));
         }
     }
 
@@ -167,6 +198,7 @@ class UndertowSessionReloadTest {
         harness.source("example.SessionServlet", UndertowApp.SESSION_SERVLET.formatted(generation));
         harness.source("example.Cart", UndertowApp.SESSION_CART);
         harness.source("example.Counter", UndertowApp.SESSION_COUNTER.formatted(counterVersion));
+        harness.source("example.Slow", UndertowApp.SESSION_SLOW);
     }
 
     private static HttpClient client() {
@@ -174,8 +206,12 @@ class UndertowSessionReloadTest {
     }
 
     private static String session(HttpClient client, int port, String query) throws Exception {
-        HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/session" + query))
-            .timeout(Duration.ofSeconds(30)).GET().build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = client.send(request(port, query), HttpResponse.BodyHandlers.ofString());
         return response.statusCode() == 200 ? response.body() : response.statusCode() + " " + response.body();
+    }
+
+    private static HttpRequest request(int port, String query) {
+        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/session" + query))
+            .timeout(Duration.ofSeconds(30)).GET().build();
     }
 }

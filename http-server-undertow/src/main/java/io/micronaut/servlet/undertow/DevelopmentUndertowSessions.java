@@ -43,7 +43,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -58,9 +62,12 @@ import java.util.concurrent.atomic.AtomicReference;
  * since a servlet deployment does not create a session under an id a client asks for: here the persistence manager
  * loads none, and a handler of the deployment restores the session, creating it under the saved id through the
  * deployment's session id generator. The restored session is new to the request that restores it, and has a new
- * creation time. A session that is not requested before the next restart stays saved for the generation after.
- * Undertow undeploys a deployment by destroying its sessions, which tells their listeners and their attributes that
- * they are unbound.</p>
+ * creation time; another request for the same session waits until it is restored, for at most ten seconds. A session
+ * that is not requested before the next restart stays saved for the generation after. Undertow undeploys a deployment
+ * by destroying its sessions, which tells their listeners and their attributes that they are unbound.</p>
+ *
+ * <p>Only a session that is live as the deployment stops is saved: one invalidated or timed out by then is not, and
+ * one invalidated while it is saved is removed from the store again.</p>
  *
  * <p>Only for a deployment that has no persistence manager of its own, and unless
  * {@value DevelopmentSessionStore#PERSIST_PROPERTY} is false. Once no session saved for the deployment is left to
@@ -80,6 +87,10 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
      * The id of the session a handler restores on this thread, which the deployment's generator hands the session.
      */
     private static final ThreadLocal<String> RESTORING = new ThreadLocal<>();
+    /**
+     * How long a request waits for another to restore the session they both ask for.
+     */
+    private static final long RESTORE_WAIT_SECONDS = 10;
 
     private final DevelopmentSessionStore store;
 
@@ -117,6 +128,10 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
          */
         private final Map<String, Session> live = new ConcurrentHashMap<>();
         /**
+         * The sessions being restored, by id, each completed once its request restored it.
+         */
+        private final Map<String, CompletableFuture<Void>> pending = new ConcurrentHashMap<>();
+        /**
          * Whether a session saved for the deployment may be left to restore.
          */
         private volatile boolean restoring;
@@ -131,21 +146,34 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
         @Override
         public void persistSessions(String name, Map<String, PersistentSession> sessionData) {
             sessionData.forEach((id, persistent) -> {
-                Map<String, byte[]> attributes = DevelopmentSessionStore.serialize(id, persistent.getSessionData());
-                Session session = live.get(id);
-                SavedSession saved = null;
-                if (session != null) {
-                    try {
-                        saved = SavedSession.of(id, session.getCreationTime(), session.getLastAccessedTime(), session.getMaxInactiveInterval(), attributes);
-                    } catch (IllegalStateException e) {
-                        // invalidated meanwhile
-                    }
+                try {
+                    persist(name, id, persistent);
+                } catch (RuntimeException | LinkageError e) {
+                    LOG.debug("A session of {} cannot be saved", name, e);
                 }
-                if (saved == null) {
-                    saved = new SavedSession(id, -1, -1, SavedSession.UNKNOWN_INTERVAL, persistent.getExpiration().getTime(), Map.copyOf(attributes));
-                }
-                store.save(name, saved);
             });
+        }
+
+        private void persist(String name, String id, PersistentSession persistent) {
+            Session session = live.get(id);
+            if (session == null) {
+                // invalidated meanwhile
+                return;
+            }
+            SavedSession saved;
+            try {
+                saved = SavedSession.of(id, session.getCreationTime(), session.getLastAccessedTime(), session.getMaxInactiveInterval(),
+                    DevelopmentSessionStore.serialize(persistent.getSessionData()));
+            } catch (IllegalStateException e) {
+                // invalidated meanwhile
+                return;
+            }
+            store.save(name, saved);
+            if (live.get(id) != session) {
+                // invalidated while it was saved: its listener, which removes it from the live sessions before it
+                // removes it from the store, may have run before it was saved
+                store.remove(name, id);
+            }
         }
 
         @Override
@@ -184,7 +212,11 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
 
         @Override
         public void sessionDestroyed(Session session, HttpServerExchange exchange, SessionDestroyedReason reason) {
-            live.remove(session.getId());
+            live.remove(session.getId(), session);
+            if (reason != SessionDestroyedReason.UNDEPLOY) {
+                // invalidated or timed out: not to be restored, should it have been saved meanwhile
+                store.remove(deploymentName, session.getId());
+            }
         }
 
         @Override
@@ -195,7 +227,7 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
         }
 
         /**
-         * Restores the session the request asks for, if it was saved.
+         * Restores the session the request asks for, if it was saved, or waits for the request that restores it.
          */
         private void restore(HttpServerExchange exchange) {
             ServletRequestContext request = exchange.getAttachment(ServletRequestContext.ATTACHMENT_KEY);
@@ -208,13 +240,48 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
             if (id == null) {
                 return;
             }
-            SavedSession saved = store.remove(deploymentName, id);
-            if (saved == null) {
+            if (!store.contains(deploymentName, id)) {
+                // a request that restores it registers it as pending before it removes it from the store
+                CompletableFuture<Void> inProgress = pending.get(id);
+                if (inProgress != null) {
+                    await(inProgress);
+                }
                 return;
             }
-            if (store.sessions(deploymentName).isEmpty()) {
-                restoring = false;
+            CompletableFuture<Void> restored = new CompletableFuture<>();
+            CompletableFuture<Void> other = pending.putIfAbsent(id, restored);
+            if (other != null) {
+                await(other);
+                return;
             }
+            try {
+                SavedSession saved = store.remove(deploymentName, id);
+                if (saved != null) {
+                    restore(exchange, servletContext, id, saved, loader);
+                }
+            } finally {
+                pending.remove(id, restored);
+                restored.complete(null);
+                if (pending.isEmpty() && store.isEmpty(deploymentName)) {
+                    restoring = false;
+                }
+            }
+        }
+
+        /**
+         * Waits for another request to restore the session this one asks for.
+         */
+        private void await(CompletableFuture<Void> inProgress) {
+            try {
+                inProgress.get(RESTORE_WAIT_SECONDS, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException | TimeoutException e) {
+                LOG.debug("A session of {} was not restored in time for a request that asks for it", deploymentName);
+            }
+        }
+
+        private void restore(HttpServerExchange exchange, ServletContextImpl servletContext, String id, SavedSession saved, ClassLoader loader) {
             if (saved.isExpiredAt(System.currentTimeMillis()) || live.containsKey(id)) {
                 return;
             }
@@ -226,9 +293,7 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
                 } finally {
                     RESTORING.remove();
                 }
-                if (saved.maxInactiveInterval() != SavedSession.UNKNOWN_INTERVAL) {
-                    session.setMaxInactiveInterval(saved.maxInactiveInterval());
-                }
+                session.setMaxInactiveInterval(saved.maxInactiveInterval());
                 Map<String, Object> attributes = DevelopmentSessionStore.deserialize(saved, loader);
                 HttpSessionEvent event = new HttpSessionEvent(session);
                 attributes.forEach((name, value) -> {
@@ -243,8 +308,8 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
                         listener.sessionDidActivate(event);
                     }
                 });
-            } catch (RuntimeException e) {
-                LOG.debug("The session {} of {} cannot be restored", id, deploymentName, e);
+            } catch (RuntimeException | LinkageError e) {
+                LOG.debug("A session of {} cannot be restored", deploymentName, e);
             }
         }
     }
