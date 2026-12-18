@@ -1,11 +1,5 @@
 plugins { id 'java' }
-repositories {
-    maven {
-        url = "https://central.sonatype.com/repository/maven-snapshots/"
-        mavenContent { snapshotsOnly() }
-    }
-    mavenCentral()
-}
+repositories { mavenLocal(); mavenCentral() }
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
 def mnVersion = project.findProperty('mnVersion') ?: '5.2.0'
 def servletVersion = project.findProperty('servletVersion') ?: '6.2.0-SNAPSHOT'
