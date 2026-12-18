@@ -34,3 +34,18 @@ micronaut.server.tomcat.access-log.enabled: true,
 micronaut.server.tomcat.access-log.pattern: combined
 micronaut.server.tomcat.access-log.directory: /var/logs
 ----
+
+=== Development Mode Sessions
+
+When the application runs in development mode and restarts after a change, the HTTP sessions of the Tomcat contexts survive the restart: as a generation stops, each context saves its sessions in memory, with the serialized form of each attribute, and the context of the next generation restores them as it starts, under the same session ids, so the session cookies of the clients keep working. A restored session keeps its creation time, the time it was last accessed and its maximum inactive interval, and its attributes are deserialized with the classes of the new generation. Attributes that implement `HttpSessionActivationListener` are told the session was passivated and activated. A session that expired is not restored, nor is one that was invalidated before the restart.
+
+An attribute that is not `Serializable`, or fails to serialize, is not kept, and one that no longer deserializes, for example because its class was removed or changed incompatibly (such as a new `serialVersionUID`), is not restored: each is dropped on its own, and the rest of the session is kept. The logger `io.micronaut.servlet.http.server.DevelopmentSessionStore` names each dropped attribute at debug level.
+
+This is on by default in development mode, and only there: a production server never saves its sessions. It applies to the contexts that have no session manager of their own and are not distributable. To turn it off, so that each restart starts with no sessions:
+
+[configuration]
+----
+micronaut.servlet.dev.sessions.persist: false
+----
+
+Changing this property discards the sessions saved so far.
