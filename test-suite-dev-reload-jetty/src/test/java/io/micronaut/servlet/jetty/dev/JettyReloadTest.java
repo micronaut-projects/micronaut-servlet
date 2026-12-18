@@ -19,11 +19,13 @@ import io.micronaut.context.ApplicationContext;
 import io.micronaut.dev.tck.ReloadHarness;
 import io.micronaut.dev.tck.ReloadTck;
 import io.micronaut.runtime.server.EmbeddedServer;
+import io.micronaut.servlet.http.server.DevelopmentRequestGate;
 import io.micronaut.servlet.jetty.JettyServer;
 import org.eclipse.jetty.server.Server;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.lang.reflect.Field;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -69,6 +71,43 @@ class JettyReloadTest {
         }
         """;
 
+    /**
+     * The system property naming the file a {@link #GATED_CONTROLLER} waits on while it exists.
+     */
+    private static final String REQUEST_GATE = "jetty.reload.request-gate";
+
+    /**
+     * A controller that marks its entry with a file beside the gate, then answers once the gate file is deleted.
+     */
+    private static final String GATED_CONTROLLER = """
+        package example;
+
+        import io.micronaut.http.annotation.Controller;
+        import io.micronaut.http.annotation.Get;
+        import io.micronaut.http.annotation.Produces;
+        import io.micronaut.http.MediaType;
+        import io.micronaut.scheduling.TaskExecutors;
+        import io.micronaut.scheduling.annotation.ExecuteOn;
+        import java.nio.file.Files;
+        import java.nio.file.Path;
+
+        @Controller("/slow")
+        public class SlowController {
+            @Get
+            @Produces(MediaType.TEXT_PLAIN)
+            @ExecuteOn(TaskExecutors.BLOCKING)
+            public String slow() throws Exception {
+                Path gate = Path.of(System.getProperty("jetty.reload.request-gate"));
+                Files.writeString(Path.of(gate + ".entered"), "");
+                long deadline = System.nanoTime() + 60_000_000_000L;
+                while (Files.exists(gate) && System.nanoTime() < deadline) {
+                    Thread.sleep(10);
+                }
+                return "%s";
+            }
+        }
+        """;
+
     private static final String OTHER_PORT_CONTROLLER = """
         package example;
 
@@ -103,6 +142,10 @@ class JettyReloadTest {
             ApplicationContext first = harness.context();
             assertOneServer(first);
             Server server = first.getBean(JettyServer.class).getServer();
+            assertSame(server, first.getBean(Server.class), "the Jetty server bean is the running server");
+            // starting the running generation again changes nothing
+            first.getBean(JettyServer.class).start();
+            assertEquals("first", JettyApp.get(port, "/hello"));
             Object kept = bean(first, KEPT_SERVER);
             first = null;
 
@@ -116,6 +159,8 @@ class JettyReloadTest {
             assertOneServer(second);
             JettyServer secondServer = second.getBean(JettyServer.class);
             assertSame(server, secondServer.getServer(), "the Jetty server is the first generation's");
+            assertSame(server, second.getBean(Server.class), "the Jetty server bean is the running, kept server");
+            secondServer.start();
             assertEquals(port, secondServer.getPort());
             assertTrue(secondServer.isRunning());
             assertTrue(server.isRunning());
@@ -196,17 +241,52 @@ class JettyReloadTest {
 
     @Test
     void aRequestInFlightFinishesOnTheStoppingGeneration() throws Exception {
+        Path gate = project.resolve("request-gate");
+        Path entered = project.resolve("request-gate.entered");
+        System.setProperty(REQUEST_GATE, gate.toString());
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
             int port = JettyApp.properties(harness, Map.of());
-            harness.source("example.SlowController", JettyApp.SLOW_CONTROLLER.formatted(1500, "slow first"));
+            harness.source("example.SlowController", GATED_CONTROLLER.formatted("slow first"));
             harness.start();
+            Object kept = bean(harness.context(), KEPT_SERVER);
+            Object firstGeneration = currentGeneration(kept);
+            Files.writeString(gate, "");
             CompletableFuture<String> inFlight = CompletableFuture.supplyAsync(() -> JettyApp.get(port, "/slow"));
-            Thread.sleep(300);
+            awaitFile(entered, "the request did not reach the controller");
 
             harness.source("example.SlowController", JettyApp.SLOW_CONTROLLER.formatted(0, "slow second"));
-            harness.reload();
+            CompletableFuture<Void> reload = CompletableFuture.runAsync(harness::reload);
+            // the first generation retires while its request is still in the controller: the restart drains it
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+            while (currentGeneration(kept) == firstGeneration) {
+                assertTrue(System.nanoTime() < deadline, "the first generation did not retire");
+                Thread.sleep(10);
+            }
+            assertFalse(inFlight.isDone(), "answered before the first generation retired");
+            Files.delete(gate);
+
             assertEquals("slow first", inFlight.get(30, TimeUnit.SECONDS), "drained on the generation it arrived on");
+            reload.get(60, TimeUnit.SECONDS);
             assertEquals("slow second", JettyApp.get(port, "/slow"));
+        } finally {
+            System.clearProperty(REQUEST_GATE);
+        }
+    }
+
+    /**
+     * The generation the kept server serves, read from it: it changes once the running generation retires.
+     */
+    private static Object currentGeneration(Object kept) throws ReflectiveOperationException {
+        Field gate = kept.getClass().getDeclaredField("gate");
+        gate.setAccessible(true);
+        return ((DevelopmentRequestGate<?>) gate.get(kept)).current();
+    }
+
+    private static void awaitFile(Path file, String message) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        while (!Files.exists(file)) {
+            assertTrue(System.nanoTime() < deadline, message);
+            Thread.sleep(10);
         }
     }
 

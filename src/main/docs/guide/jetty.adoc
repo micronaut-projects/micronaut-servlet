@@ -46,6 +46,23 @@ micronaut.server.jetty.access-log.pattern: >
     %{client}a - %u %t "%r" %s %O
 ----
 
+=== Development Mode Restarts
+
+When the application runs in development mode and restarts after a change, Jetty keeps its server across the restart: the port stays bound and the thread pool is reused, while each restart builds new handlers, with a new servlet context and its servlets, filters, listeners, static resources and compression.
+
+Requests to any mapping, Micronaut's or a servlet mounted beside it, behave as follows during a reload:
+
+* While the development launcher compiles and applies a batch of changes, new requests wait until the batch is admitted, then are served by the generation that runs at that point.
+* While one generation stops and the next starts, new requests wait for the next generation.
+* Requests already in flight on the stopping generation finish on it, for `micronaut.dev.requests.drain-timeout` at most (10 seconds without a launcher), before its handlers stop.
+* A request that waits for longer than `micronaut.dev.requests.hold-timeout` in all (30 seconds without a launcher), across both waits, is answered with a `503 Service Unavailable` and a `Retry-After: 1` header.
+
+The server is not kept, and the next generation builds its own, when:
+
+* a change touches the configuration under `micronaut.server` (which includes the Jetty, connector and access log settings), `micronaut.servlet` or `micronaut.ssl`;
+* the routes expose a port other than the server's, with `@Controller(port = ...)`;
+* additional connectors are configured under `micronaut.server.jetty.connectors`.
+
 == Jetty support for https://logback.qos.ch/access.html[Logback access]
 
 If you want to use https://logback.qos.ch/access.html[Logback access] library with jetty you have to provide logback dependency on classpath:
