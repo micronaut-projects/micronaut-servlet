@@ -20,6 +20,7 @@ import io.micronaut.core.async.publisher.Publishers;
 import io.micronaut.core.bind.BoundExecutable;
 import io.micronaut.core.bind.DefaultExecutableBinder;
 import io.micronaut.core.convert.ConversionContext;
+import io.micronaut.core.convert.ConversionService;
 import io.micronaut.core.execution.CompletableFutureExecutionFlow;
 import io.micronaut.core.execution.DelayedExecutionFlow;
 import io.micronaut.core.execution.ExecutionFlow;
@@ -111,6 +112,10 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
      */
     private @Nullable List<Runnable> deferred = new ArrayList<>();
 
+    // The references below are set when the session opens and dropped once it has closed (see release()): a
+    // container may keep the endpoint for a while after the close, e.g. Undertow in the task that times a send out,
+    // and they must not keep the application, its beans and their classes alive meanwhile. A callback that runs
+    // late finds them null and does nothing.
     private @Nullable ServletWebSocketSupport support;
     private @Nullable WebSocketBean<Object> webSocketBean;
     private @Nullable HttpRequest<?> originatingRequest;
@@ -519,19 +524,21 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
     }
 
     private void onPongMessage(PongMessage message) {
-        if (pongMethod == null || pongBodyArgument == null) {
+        ExecutableMethod<Object, ?> method = pongMethod;
+        Argument<?> argument = pongBodyArgument;
+        if (method == null || argument == null) {
             return;
         }
-        Object pong = pongOf(message);
+        Object pong = pongOf(argument, message);
         if (routeEndpoint != null) {
             // like a ping, a pong of a WebSocket route is handled at once, not in the turn of the messages
-            invoke(pongMethod, Map.of(pongBodyArgument, pong), null);
+            invoke(method, Map.of(argument, pong), null);
             return;
         }
-        dispatch(() -> invoke(pongMethod, Map.of(pongBodyArgument, pong), null));
+        dispatch(() -> invoke(method, Map.of(argument, pong), null));
     }
 
-    private Object pongOf(PongMessage message) {
+    private static Object pongOf(Argument<?> pongBodyArgument, PongMessage message) {
         Object pong;
         if (pongBodyArgument.getType().isInstance(message)) {
             // A Jakarta handler takes the container's PongMessage as it is.
@@ -595,9 +602,14 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
             closeSession(CloseReason.UNSUPPORTED_DATA);
             return ExecutionFlow.just(null);
         }
+        ServletWebSocketSupport support = this.support;
+        if (support == null) {
+            // a message the container delivers after the close
+            return ExecutionFlow.just(null);
+        }
         Object decoded;
         try {
-            decoded = decode(messageMethod, bodyArgument, text, bytes);
+            decoded = decode(support, messageMethod, bodyArgument, text, bytes);
         } catch (Exception e) {
             return forwardError(e);
         }
@@ -617,10 +629,12 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
      * readers.
      */
     @SuppressWarnings("unchecked")
-    private @Nullable Object decode(ExecutableMethod<Object, ?> messageMethod,
+    private @Nullable Object decode(ServletWebSocketSupport support,
+                                    ExecutableMethod<Object, ?> messageMethod,
                                     Argument<?> bodyArgument,
                                     @Nullable String text,
                                     byte @Nullable [] bytes) throws DecodeException, IOException {
+        JakartaCodecs codecs = this.codecs;
         if (codecs != null && !codecs.isEmpty()) {
             Object decoded = text != null
                 ? codecs.decodeText(text, bodyArgument)
@@ -729,9 +743,11 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
                 return;
             }
             try {
-                if (processedMessage != null) {
+                ServletWebSocketSupport support = this.support;
+                ServletWebSocketSession session = micronautSession;
+                if (processedMessage != null && support != null && session != null) {
                     support.applicationContext()
-                        .publishEvent(new WebSocketMessageProcessedEvent<>(micronautSession, processedMessage));
+                        .publishEvent(new WebSocketMessageProcessedEvent<>(session, processedMessage));
                 }
             } finally {
                 done.complete(null);
@@ -758,6 +774,11 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
     private ExecutionFlow<Object> invokeHandler(ExecutableMethod<Object, ?> method,
                                                 Map<Argument<?>, Object> preBound,
                                                 boolean sendResult) {
+        ServletWebSocketSupport support = this.support;
+        if (support == null) {
+            // the session closed and its references were dropped
+            return ExecutionFlow.just(null);
+        }
         Executor executor = routeEndpoint != null
             ? routeExecutor(method)
             : support.executorSelector().selectExecutor(method, support.threadSelectionConfiguration());
@@ -798,18 +819,25 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
                                                 Map<Argument<?>, Object> bindings,
                                                 boolean sendResult,
                                                 PropagatedContext propagatedContext) {
+        ServletWebSocketSupport support = this.support;
+        WebSocketBean<Object> bean = webSocketBean;
+        HttpRequest<?> originating = originatingRequest;
+        if (support == null || bean == null || originating == null) {
+            // the session closed before the executor ran the handler
+            return ExecutionFlow.just(null);
+        }
         boolean suspend = method.isSuspend();
         HttpRequest<?> request = suspend
-            ? WebSocketHandshakeRequest.snapshot(originatingRequest)
-            : originatingRequest;
+            ? WebSocketHandshakeRequest.snapshot(originating)
+            : originating;
         BoundExecutable<Object, ?> bound = new DefaultExecutableBinder<WebSocketState>(bindings)
             .bind(method, support.binderRegistry(), new WebSocketState(micronautSession, request));
         if (suspend) {
-            ExecutionFlow<Object> completion = invokeSuspend(bound, request, propagatedContext);
+            ExecutionFlow<Object> completion = invokeSuspend(support, bean, bound, request, propagatedContext);
             // A suspend handler's value is only known once the coroutine completes.
             return sendResult ? completion.flatMap(value -> sendResult(method, value, propagatedContext)) : completion;
         }
-        Object result = bound.invoke(webSocketBean.getTarget());
+        Object result = bound.invoke(bean.getTarget());
         return sendResult ? sendResult(method, result, propagatedContext) : toFlow(result, propagatedContext);
     }
 
@@ -822,20 +850,24 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
      * handler would be treated as already finished and neither its result nor its failure
      * would be seen.</p>
      *
+     * @param support           The shared infrastructure
+     * @param bean              The bean the connection is dispatched to
      * @param bound             The bound handler
      * @param request           The request this invocation owns, which holds its continuation
      * @param propagatedContext The context to run the handler under
      * @return A flow completing when the coroutine completes
      */
-    private ExecutionFlow<Object> invokeSuspend(BoundExecutable<Object, ?> bound,
+    private ExecutionFlow<Object> invokeSuspend(ServletWebSocketSupport support,
+                                                WebSocketBean<Object> bean,
+                                                BoundExecutable<Object, ?> bound,
                                                 HttpRequest<?> request,
                                                 PropagatedContext propagatedContext) {
         CoroutineHelper coroutineHelper = support.coroutineHelper();
         if (coroutineHelper == null) {
-            return toFlow(bound.invoke(webSocketBean.getTarget()), propagatedContext);
+            return toFlow(bound.invoke(bean.getTarget()), propagatedContext);
         }
         coroutineHelper.setupCoroutineContext(request, Context.empty(), propagatedContext);
-        Object result = bound.invoke(webSocketBean.getTarget());
+        Object result = bound.invoke(bean.getTarget());
         if (!KotlinUtils.isKotlinCoroutineSuspended(result)) {
             // The handler completed without suspending, so this is its actual return value.
             return toFlow(result, propagatedContext);
@@ -883,7 +915,13 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
      * or JSON.
      */
     private void sendReturnValue(ExecutableMethod<Object, ?> method, Object value) {
+        ServletWebSocketSession session = micronautSession;
+        if (session == null) {
+            // the session closed while the handler ran
+            return;
+        }
         Object message = value;
+        JakartaCodecs codecs = this.codecs;
         if (codecs != null && !codecs.isEmpty()) {
             try {
                 message = codecs.encode(value);
@@ -894,7 +932,7 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
         MediaType mediaType = method.stringValue(Produces.class)
             .map(MediaType::of)
             .orElse(MediaType.APPLICATION_JSON_TYPE);
-        micronautSession.sendSync(message, mediaType);
+        session.sendSync(message, mediaType);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -905,8 +943,9 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
         if (Publishers.isConvertibleToPublisher(result)) {
             // Subscribed eagerly: a lazy subscription would happen after the propagation
             // scope has exited, leaving the handler's reactive code without the request.
+            ServletWebSocketSupport support = this.support;
             return ReactiveExecutionFlow.fromPublisherEager(
-                Publishers.convertToPublisher(support.conversionService(), result),
+                Publishers.convertToPublisher(support != null ? support.conversionService() : ConversionService.SHARED, result),
                 propagatedContext
             );
         }
@@ -925,7 +964,8 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
             deferred = null;
         }
         closeRoute();
-        ExecutableMethod<Object, ?> closeMethod = webSocketBean != null ? handler(webSocketBean.closeMethod()) : null;
+        WebSocketBean<Object> bean = webSocketBean;
+        ExecutableMethod<Object, ?> closeMethod = bean != null ? handler(bean.closeMethod()) : null;
         if (closeMethod == null) {
             finishClose();
             return;
@@ -970,12 +1010,60 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
     }
 
     private void finishClose() {
-        if (codecs != null) {
-            codecs.destroy();
+        try {
+            if (codecs != null) {
+                codecs.destroy();
+            }
+            if (micronautSession != null) {
+                sessionClosed(micronautSession, opened);
+            }
+        } finally {
+            release();
         }
-        if (micronautSession != null) {
-            sessionClosed(micronautSession, opened);
+    }
+
+    /**
+     * Drops the references of the endpoint to the application once the session has closed and its close handler
+     * has run: the container may keep the endpoint for a while longer, e.g. Undertow until the task that would time
+     * a send out is due, and the endpoint must not keep the application, its beans and their classes alive
+     * meanwhile, which in development mode would keep a retired generation alive. What the container calls on the
+     * endpoint afterwards, or a handler that completes afterwards, finds them null and does nothing.
+     */
+    private void release() {
+        Session session = nativeSession;
+        EndpointConfig config = endpointConfig;
+        synchronized (gate) {
+            deferred = null;
         }
+        support = null;
+        webSocketBean = null;
+        originatingRequest = null;
+        micronautSession = null;
+        nativeSession = null;
+        endpointConfig = null;
+        jakartaEndpoint = null;
+        codecs = null;
+        textMethod = null;
+        binaryMethod = null;
+        pongMethod = null;
+        textBodyArgument = null;
+        binaryBodyArgument = null;
+        pongBodyArgument = null;
+        routeEndpoint = null;
+        routeExecutor = ImmediateExecutor.INSTANCE;
+        routeMessages = null;
+        released(session, config);
+    }
+
+    /**
+     * Called once the endpoint has dropped its references to the application, after the session closed, to drop
+     * those of a subclass. Nothing by default.
+     *
+     * @param session The container's session, or {@code null} if the endpoint never opened
+     * @param config  The endpoint configuration the session was opened with, or {@code null}
+     */
+    protected void released(@Nullable Session session, @Nullable EndpointConfig config) {
+        // nothing by default
     }
 
     /**
@@ -987,10 +1075,16 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
      */
     private ExecutionFlow<Object> forwardError(Throwable failure) {
         // a handler of a route fails with the failure of its stage, e.g. of a thenCompose
+        if (support == null && closed.get()) {
+            // the session closed and its references were dropped: nothing is left to tell
+            LOG.debug("WebSocket failure after the session closed: {}", failure.getMessage(), failure);
+            return ExecutionFlow.just(null);
+        }
         Throwable cause = routeEndpoint != null && failure instanceof CompletionException && failure.getCause() != null
             ? failure.getCause()
             : failure;
-        ExecutableMethod<Object, ?> errorMethod = webSocketBean != null ? handler(webSocketBean.errorMethod()) : null;
+        WebSocketBean<Object> bean = webSocketBean;
+        ExecutableMethod<Object, ?> errorMethod = bean != null ? handler(bean.errorMethod()) : null;
         if (errorMethod == null) {
             handleUnexpected(cause);
             return ExecutionFlow.just(null);
@@ -1019,8 +1113,9 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
     }
 
     private void closeSession(CloseReason reason) {
-        if (micronautSession != null) {
-            micronautSession.close(reason);
+        ServletWebSocketSession session = micronautSession;
+        if (session != null) {
+            session.close(reason);
         }
     }
 
