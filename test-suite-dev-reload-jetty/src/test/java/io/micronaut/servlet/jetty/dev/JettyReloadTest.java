@@ -19,6 +19,7 @@ import io.micronaut.context.ApplicationContext;
 import io.micronaut.dev.tck.ReloadHarness;
 import io.micronaut.dev.tck.ReloadTck;
 import io.micronaut.runtime.server.EmbeddedServer;
+import io.micronaut.servlet.http.server.DevelopmentRequestGate;
 import io.micronaut.servlet.jetty.JettyServer;
 import org.eclipse.jetty.server.Server;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -277,9 +277,9 @@ class JettyReloadTest {
      * The generation the kept server serves, read from it: it changes once the running generation retires.
      */
     private static Object currentGeneration(Object kept) throws ReflectiveOperationException {
-        Field current = kept.getClass().getDeclaredField("current");
-        current.setAccessible(true);
-        return ((AtomicReference<?>) current.get(kept)).get();
+        Field gate = kept.getClass().getDeclaredField("gate");
+        gate.setAccessible(true);
+        return ((DevelopmentRequestGate<?>) gate.get(kept)).current();
     }
 
     private static void awaitFile(Path file, String message) throws InterruptedException {
