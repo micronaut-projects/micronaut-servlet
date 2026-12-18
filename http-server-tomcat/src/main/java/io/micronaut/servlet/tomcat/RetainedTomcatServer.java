@@ -108,6 +108,7 @@ final class RetainedTomcatServer {
      * Created once, as the first generation starts, and kept from then on.
      */
     RetainedTomcatServer() {
+        // the first generation that uses it hands it its server
     }
 
     /**
@@ -173,7 +174,7 @@ final class RetainedTomcatServer {
      * requests and those held for it from then on.
      *
      * @return The generation
-     * @throws LifecycleException If the server or a context cannot start
+     * @throws LifecycleException If the server, one of its connectors or a context cannot start
      */
     Generation<List<Context>> start() throws LifecycleException {
         Tomcat kept;
@@ -188,13 +189,46 @@ final class RetainedTomcatServer {
         }
         List<Context> deployed = DevelopmentRequestGate.withLoaderOf(RetainedTomcatServer.class, () -> {
             if (contexts == null) {
-                kept.start();
-                return contexts(kept.getHost());
+                return startServer(kept);
             }
             deploy(kept.getHost(), contexts);
             return contexts;
         });
         return gate.start(deployed);
+    }
+
+    /**
+     * Starts a server the generation built, with its connectors and its contexts, as the production server starts: a
+     * connector that cannot start, as one whose port is in use, fails it. So does a context that does not start, as one
+     * whose listener fails, which leaves the server, and its host, started without it. A server that fails is stopped,
+     * with what started of it: the generation, or the next one, which then builds a server of its own, may start again.
+     *
+     * @param built The server
+     * @return Its contexts, started
+     * @throws LifecycleException If the server, one of its connectors or a context cannot start
+     */
+    private static List<Context> startServer(Tomcat built) throws LifecycleException {
+        try {
+            TomcatServer.startFailingOnConnectors(built);
+            List<Context> started = contexts(built.getHost());
+            for (Context context : started) {
+                requireStarted(context);
+            }
+            return started;
+        } catch (LifecycleException | RuntimeException e) {
+            try {
+                built.stop();
+            } catch (LifecycleException | RuntimeException stopFailure) {
+                e.addSuppressed(stopFailure);
+            }
+            throw e;
+        }
+    }
+
+    private static void requireStarted(Context context) throws LifecycleException {
+        if (!context.getState().isAvailable()) {
+            throw new LifecycleException("The context at the path '" + context.getPath() + "' of the generation did not start");
+        }
     }
 
     /**
@@ -209,9 +243,7 @@ final class RetainedTomcatServer {
             for (Context context : contexts) {
                 // starts it, and maps it once started
                 host.addChild(context);
-                if (!context.getState().isAvailable()) {
-                    throw new LifecycleException("The context " + context.getName() + " of the generation did not start");
-                }
+                requireStarted(context);
             }
         } catch (LifecycleException | RuntimeException e) {
             // a context that failed to start stays in the host, where the next generation's would clash with it
@@ -390,18 +422,15 @@ final class RetainedTomcatServer {
                 getNext().invoke(request, response);
                 return;
             }
-            Generation<List<Context>> running = null;
-            while (running == null) {
-                BlockedRequest[] waiting = new BlockedRequest[1];
-                running = gate.admit(() -> waiting[0] = new BlockedRequest());
+            BlockedRequest[] waiting = new BlockedRequest[1];
+            Generation<List<Context>> running = gate.admit(() -> waiting[0] = new BlockedRequest());
+            if (running == null) {
+                // held, for a batch of changes or for the next generation, within the hold timeout in all
+                Outcome outcome = waiting[0].await();
+                running = outcome.entered();
                 if (running == null) {
-                    Outcome outcome = waiting[0].await();
-                    if (outcome.message() != null) {
-                        unavailable(response, outcome.message());
-                        return;
-                    }
-                    // entered as admitted, or to go through the gate again
-                    running = outcome.entered();
+                    unavailable(response, outcome.message());
+                    return;
                 }
             }
             serve(running, request, response);
@@ -439,12 +468,12 @@ final class RetainedTomcatServer {
     }
 
     /**
-     * What a held request is resumed with: the generation that counted it, if any, or a 503.
+     * What a held request is resumed with: the generation that counted it, or a 503.
      *
      * @param entered The generation, if any
-     * @param message The body of the 503, if any
+     * @param message The body of the 503, when no generation counted it
      */
-    private record Outcome(@Nullable Generation<List<Context>> entered, @Nullable String message) {
+    private record Outcome(@Nullable Generation<List<Context>> entered, String message) {
     }
 
     /**
@@ -469,8 +498,8 @@ final class RetainedTomcatServer {
         }
 
         @Override
-        protected void resume(@Nullable Generation<List<Context>> entered) {
-            outcome.complete(new Outcome(entered, null));
+        protected void resume(Generation<List<Context>> entered) {
+            outcome.complete(new Outcome(entered, ""));
         }
 
         @Override
