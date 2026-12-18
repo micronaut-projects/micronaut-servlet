@@ -59,7 +59,7 @@ final class DevelopmentJettyServer extends JettyServer {
     /**
      * @param applicationContext The application context
      * @param applicationConfiguration The application configuration
-     * @param server The server this generation built
+     * @param server The server this generation runs: the one kept by {@link RetainedJettyServer}, when it can be kept
      * @param router The router
      * @param jettyConfiguration The Jetty configuration
      * @param connectors The connector configurations
@@ -75,11 +75,8 @@ final class DevelopmentJettyServer extends JettyServer {
                            List<JettyConfiguration.ConnectorConfiguration> connectors,
                            @Nullable ApplicationEventPublisher<ServerShutdownEvent> serverShutdownEventPublisher,
                            RetainedJettyServer retained) {
-        // the production server adds connectors for the ports the routes expose and for connector configurations
-        // once built, which a kept, running server must not get again: a server with any is not kept
-        super(applicationContext, applicationConfiguration,
-            retained.serve(server, router.getExposedPorts().isEmpty() && connectors.isEmpty()),
-            router, jettyConfiguration, connectors, serverShutdownEventPublisher);
+        // the server DevelopmentJettyFactory hands the generation: the kept one, when it can be kept
+        super(applicationContext, applicationConfiguration, server, router, jettyConfiguration, connectors, serverShutdownEventPublisher);
         this.retained = retained;
         // the launcher's, looked up once per generation: none without a launcher
         retained.admission(RequestAdmission.current());
@@ -88,7 +85,10 @@ final class DevelopmentJettyServer extends JettyServer {
     @Override
     protected void startServer() throws Exception {
         if (retained.holds(getServer())) {
-            generation.set(retained.start());
+            // starting a running generation again changes nothing, as starting a started Jetty server does
+            if (generation.get() == null) {
+                generation.set(retained.start());
+            }
         } else {
             super.startServer();
         }

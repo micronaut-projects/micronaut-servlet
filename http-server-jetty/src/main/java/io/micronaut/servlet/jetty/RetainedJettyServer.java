@@ -149,6 +149,13 @@ final class RetainedJettyServer {
         return current != null ? current.holdTimeout() : DEFAULT_HOLD_TIMEOUT;
     }
 
+    /**
+     * The time, on {@link System#nanoTime()}, by which a request that starts waiting now is answered with a 503.
+     */
+    private long holdDeadline() {
+        return System.nanoTime() + holdTimeout().toNanos();
+    }
+
     private Duration drainTimeout() {
         RequestAdmission current = admission.get();
         return current != null ? current.drainTimeout() : DEFAULT_DRAIN_TIMEOUT;
@@ -385,8 +392,14 @@ final class RetainedJettyServer {
         return signature.toString();
     }
 
-    private @Nullable Generation hold(Request request, Response response, Callback callback) {
-        HeldRequest waiting = new HeldRequest(request, response, callback);
+    /**
+     * Holds a request until the next generation runs, or answers it with a 503 at its deadline.
+     *
+     * @param deadline The time, on {@link System#nanoTime()}, by which the request is answered with a 503: a request
+     *                 that already waited, for a batch of changes, waits no longer than the hold timeout in all
+     */
+    private @Nullable Generation hold(Request request, Response response, Callback callback, long deadline) {
+        HeldRequest waiting = new HeldRequest(request, response, callback, deadline);
         Server kept;
         synchronized (lock) {
             Generation running = current.get();
@@ -409,8 +422,12 @@ final class RetainedJettyServer {
                 held.remove(waiting);
             }
             waiting.unavailable("The application is restarting and did not finish within " + timeout.toMillis() + " ms; retry shortly.");
-        }, timeout.toMillis(), TimeUnit.MILLISECONDS));
+        }, remainingNanos(deadline), TimeUnit.NANOSECONDS));
         return null;
+    }
+
+    private static long remainingNanos(long deadline) {
+        return Math.max(0, deadline - System.nanoTime());
     }
 
     /**
@@ -418,7 +435,7 @@ final class RetainedJettyServer {
      * hold timeout.
      */
     private void holdForAdmission(RequestAdmission batch, Request request, Response response, Callback callback) {
-        HeldRequest waiting = new HeldRequest(request, response, callback);
+        HeldRequest waiting = new HeldRequest(request, response, callback, holdDeadline());
         Server kept;
         synchronized (lock) {
             kept = closed ? null : server;
@@ -428,17 +445,28 @@ final class RetainedJettyServer {
             return;
         }
         Duration timeout = holdTimeout();
-        waiting.timeout.set(kept.getScheduler().schedule(
-            () -> waiting.unavailable("The application is reloading and did not finish within " + timeout.toMillis() + " ms; retry shortly."),
-            timeout.toMillis(), TimeUnit.MILLISECONDS));
-        batch.whenAdmitted().thenRun(() -> admitted(kept, waiting));
+        // the batch keeps its admission callbacks until it is admitted, which a long compilation delays: whichever of
+        // the timeout and the admission comes first takes the request, so that the other keeps no exchange reachable
+        AtomicReference<@Nullable HeldRequest> pending = new AtomicReference<>(waiting);
+        waiting.timeout.set(kept.getScheduler().schedule(() -> {
+            HeldRequest timedOut = pending.getAndSet(null);
+            if (timedOut != null) {
+                timedOut.unavailable("The application is reloading and did not finish within " + timeout.toMillis() + " ms; retry shortly.");
+            }
+        }, remainingNanos(waiting.deadline), TimeUnit.NANOSECONDS));
+        batch.whenAdmitted().thenRun(() -> {
+            HeldRequest admittedRequest = pending.getAndSet(null);
+            if (admittedRequest != null) {
+                admitted(kept, admittedRequest);
+            }
+        });
     }
 
     /**
      * A request held while a batch was in progress is admitted: once the batch is done, or as a restart is about to stop
      * the running generation. It is counted on the running generation right away, on the thread that admits it, so that
      * a restart drains it as a request in flight on the generation it arrived on; while none runs, it waits for the
-     * next one.
+     * next one, until the deadline it was held with.
      */
     private void admitted(Server kept, HeldRequest waiting) {
         if (!waiting.claim()) {
@@ -452,7 +480,7 @@ final class RetainedJettyServer {
                 try {
                     boolean handled = entered != null
                         ? gate.handleEntered(entered, waiting.request, waiting.response, waiting.callback)
-                        : gate.handleOn(null, waiting.request, waiting.response, waiting.callback);
+                        : gate.handleOn(null, waiting.request, waiting.response, waiting.callback, waiting.deadline);
                     if (!handled) {
                         Response.writeError(waiting.request, waiting.response, waiting.callback, HttpStatus.NOT_FOUND_404);
                     }
@@ -473,7 +501,7 @@ final class RetainedJettyServer {
             kept.getThreadPool().execute(() -> {
                 if (request.claim()) {
                     try {
-                        if (!gate.handleOn(current.get(), request.request, request.response, request.callback)) {
+                        if (!gate.handleOn(current.get(), request.request, request.response, request.callback, request.deadline)) {
                             Response.writeError(request.request, request.response, request.callback, HttpStatus.NOT_FOUND_404);
                         }
                     } catch (Throwable e) {
@@ -501,20 +529,20 @@ final class RetainedJettyServer {
                 return true;
             }
             Generation running = current.get();
-            if (running == null) {
-                running = hold(request, response, callback);
-                if (running == null) {
-                    return true;
-                }
+            if (running != null && running.enter()) {
+                return handleEntered(running, request, response, callback);
             }
-            return handleOn(running, request, response, callback);
+            // none runs, or it retired meanwhile: waits for the next one
+            long deadline = holdDeadline();
+            Generation next = hold(request, response, callback, deadline);
+            return next == null || handleOn(next, request, response, callback, deadline);
         }
 
-        boolean handleOn(@Nullable Generation running, Request request, Response response, Callback callback) throws Exception {
+        boolean handleOn(@Nullable Generation running, Request request, Response response, Callback callback, long deadline) throws Exception {
             if (running == null || !running.enter()) {
-                // retired meanwhile: waits for the next one
-                Generation next = hold(request, response, callback);
-                return next == null || handleOn(next, request, response, callback);
+                // retired meanwhile: waits for the next one, until the deadline it already waits for
+                Generation next = hold(request, response, callback, deadline);
+                return next == null || handleOn(next, request, response, callback, deadline);
             }
             return handleEntered(running, request, response, callback);
         }
@@ -681,13 +709,18 @@ final class RetainedJettyServer {
         private final Request request;
         private final Response response;
         private final Callback callback;
+        /**
+         * The time, on {@link System#nanoTime()}, by which it is answered with a 503.
+         */
+        private final long deadline;
         private final AtomicBoolean claimed = new AtomicBoolean();
         private final AtomicReference<Scheduler.@Nullable Task> timeout = new AtomicReference<>();
 
-        HeldRequest(Request request, Response response, Callback callback) {
+        HeldRequest(Request request, Response response, Callback callback, long deadline) {
             this.request = request;
             this.response = response;
             this.callback = callback;
+            this.deadline = deadline;
         }
 
         boolean claim() {
