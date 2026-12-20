@@ -172,7 +172,11 @@ public final class DevelopmentRequestGate<G> {
             held.remove(request);
             release(request);
         }
-        request.unavailable("The application is restarting and did not finish within " + holdTimeout().toMillis() + " ms; retry shortly.");
+        request.unavailable(notFinished());
+    }
+
+    private String notFinished() {
+        return "The application is restarting and did not finish within " + holdTimeout().toMillis() + " ms; retry shortly.";
     }
 
     /**
@@ -306,15 +310,26 @@ public final class DevelopmentRequestGate<G> {
      * it waits for already, until the next one runs.
      */
     private void dispatch(HeldRequest<G> request) {
+        if (request.waitedPast(holdTimeout())) {
+            // the timeout of the caller is late: a request admitted past the hold timeout is answered with a 503 now,
+            // rather than held again for the next generation
+            request.unavailable(notFinished());
+            return;
+        }
         Generation<G> entered = enterOrHold(request);
         if (entered == null) {
             return;
         }
-        if (request.claim()) {
-            request.resume(entered);
-        } else {
+        if (!request.claim()) {
             // answered with a 503 meanwhile
             entered.exit();
+        } else if (request.waitedPast(holdTimeout())) {
+            // the timeout of the caller is late: the request is answered with a 503 at the hold timeout, as the timeout the
+            // claim cancelled would have, rather than served past it
+            entered.exit();
+            request.reject(notFinished());
+        } else {
+            request.resume(entered);
         }
     }
 
@@ -395,6 +410,7 @@ public final class DevelopmentRequestGate<G> {
      */
     public abstract static class HeldRequest<G> {
         private final AtomicBoolean claimed = new AtomicBoolean();
+        private final long heldAt = System.nanoTime();
 
         /**
          * Claims the request, once: to resume it or to answer it with a 503.
@@ -407,6 +423,14 @@ public final class DevelopmentRequestGate<G> {
             }
             claimed();
             return true;
+        }
+
+        /**
+         * @param timeout The hold timeout
+         * @return Whether the request waited for longer than the hold timeout since it was held
+         */
+        final boolean waitedPast(Duration timeout) {
+            return System.nanoTime() - heldAt - timeout.toNanos() >= 0;
         }
 
         /**
