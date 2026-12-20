@@ -18,13 +18,19 @@ package io.micronaut.servlet.undertow.dev;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.dev.tck.ReloadHarness;
 import io.micronaut.dev.tck.ReloadTck;
+import io.micronaut.core.io.socket.SocketUtils;
 import io.micronaut.runtime.server.EmbeddedServer;
+import io.micronaut.servlet.http.server.DevelopmentRequestGate;
 import io.micronaut.servlet.undertow.UndertowServer;
+import io.micronaut.servlet.websocket.WebSocketContainerHolder;
 import io.undertow.Undertow;
 import io.undertow.servlet.Servlets;
+import io.undertow.websockets.jsr.ServerWebSocketContainer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.lang.reflect.Field;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -41,6 +47,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -84,6 +91,110 @@ class UndertowReloadTest {
             @Produces(MediaType.TEXT_PLAIN)
             public String other() {
                 return "other";
+            }
+        }
+        """;
+
+    /**
+     * Customises the builder of each generation: its root handler, a listener of its own on {@code extra.port}.
+     */
+    private static final String BUILDER_CUSTOMIZER = """
+        package example;
+
+        import io.micronaut.context.annotation.Property;
+        import io.micronaut.context.event.BeanCreatedEvent;
+        import io.micronaut.context.event.BeanCreatedEventListener;
+        import io.undertow.Undertow;
+        import jakarta.inject.Singleton;
+
+        @Singleton
+        public class BuilderCustomizer implements BeanCreatedEventListener<Undertow.Builder> {
+            private final int extraPort;
+
+            public BuilderCustomizer(@Property(name = "extra.port") int extraPort) {
+                this.extraPort = extraPort;
+            }
+
+            @Override
+            public Undertow.Builder onCreated(BeanCreatedEvent<Undertow.Builder> event) {
+                return event.getBean()
+                    .setHandler(exchange -> exchange.getResponseSender().send("custom %1$s"))
+                    .addHttpListener(extraPort, "localhost", exchange -> exchange.getResponseSender().send("extra %1$s"));
+            }
+        }
+        """;
+
+    /**
+     * Gives the builder of each generation an XNIO worker of its own, which a builder has before its server starts.
+     */
+    private static final String WORKER_CUSTOMIZER = """
+        package example;
+
+        import io.micronaut.context.event.BeanCreatedEvent;
+        import io.micronaut.context.event.BeanCreatedEventListener;
+        import io.undertow.Undertow;
+        import jakarta.inject.Singleton;
+        import org.xnio.OptionMap;
+        import org.xnio.Options;
+        import org.xnio.Xnio;
+        import org.xnio.XnioWorker;
+
+        @Singleton
+        public class WorkerCustomizer implements BeanCreatedEventListener<Undertow.Builder> {
+            private XnioWorker worker;
+
+            @Override
+            public Undertow.Builder onCreated(BeanCreatedEvent<Undertow.Builder> event) {
+                try {
+                    worker = Xnio.getInstance(Undertow.class.getClassLoader())
+                        .createWorker(OptionMap.builder()
+                            .set(Options.WORKER_IO_THREADS, 1)
+                            .set(Options.WORKER_TASK_MAX_THREADS, 4)
+                            // not shut down: the server may stop after this listener is destroyed, and closing its
+                            // listener needs the IO threads, which a shut down worker no longer runs
+                            .set(Options.THREAD_DAEMON, true)
+                            .getMap());
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+                return event.getBean().setWorker(worker);
+            }
+
+        }
+        """;
+
+    /**
+     * Records the URI of the embedded server as the application starts, before the server does.
+     */
+    private static final String URI_PROBE = """
+        package example;
+
+        import io.micronaut.context.event.ApplicationEventListener;
+        import io.micronaut.context.event.StartupEvent;
+        import io.micronaut.http.MediaType;
+        import io.micronaut.http.annotation.Controller;
+        import io.micronaut.http.annotation.Get;
+        import io.micronaut.http.annotation.Produces;
+        import io.micronaut.runtime.server.EmbeddedServer;
+
+        @Controller("/uri")
+        public class UriProbe implements ApplicationEventListener<StartupEvent> {
+            private final EmbeddedServer server;
+            private String uri;
+
+            public UriProbe(EmbeddedServer server) {
+                this.server = server;
+            }
+
+            @Override
+            public void onApplicationEvent(StartupEvent event) {
+                uri = server.getURI() + " " + server.isRunning() + " %s";
+            }
+
+            @Get
+            @Produces(MediaType.TEXT_PLAIN)
+            public String uri() {
+                return uri;
             }
         }
         """;
@@ -162,17 +273,164 @@ class UndertowReloadTest {
 
     @Test
     void aRequestInFlightFinishesOnTheStoppingGeneration() throws Exception {
+        Path gate = project.resolve("request-gate");
+        Path entered = project.resolve("request-gate.entered");
+        System.setProperty(UndertowApp.REQUEST_GATE, gate.toString());
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
             int port = UndertowApp.properties(harness, Map.of());
-            harness.source("example.SlowController", UndertowApp.SLOW_CONTROLLER.formatted(1500, "slow first"));
+            harness.source("example.GatedController", UndertowApp.GATED_CONTROLLER.formatted("gated first"));
             harness.start();
-            CompletableFuture<String> inFlight = CompletableFuture.supplyAsync(() -> UndertowApp.get(port, "/slow"));
-            Thread.sleep(300);
+            // the request waits in the controller until the gate file is deleted
+            Files.writeString(gate, "");
+            CompletableFuture<String> inFlight = CompletableFuture.supplyAsync(() -> UndertowApp.get(port, "/gated"));
+            awaitFile(entered);
+            DevelopmentRequestGate<?> requests = requestGate(harness.context());
+            Object first = requests.current();
+            assertNotNull(first, "the first generation runs");
 
-            harness.source("example.SlowController", UndertowApp.SLOW_CONTROLLER.formatted(0, "slow second"));
+            harness.source("example.GatedController", UndertowApp.GATED_CONTROLLER.formatted("gated second"));
+            CompletableFuture<Void> reload = CompletableFuture.runAsync(harness::reload);
+            // the first generation retires, and waits for the request in flight before it stops
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+            while (requests.current() == first) {
+                assertTrue(System.nanoTime() < deadline, "the first generation did not retire");
+                Thread.sleep(10);
+            }
+            assertFalse(inFlight.isDone(), "answered before the controller returned: " + (inFlight.isDone() ? inFlight.join() : ""));
+
+            Files.delete(gate);
+            assertEquals("gated first", inFlight.get(30, TimeUnit.SECONDS), "drained on the generation it arrived on");
+            reload.get(60, TimeUnit.SECONDS);
+            assertEquals("gated second", UndertowApp.get(port, "/gated"));
+        } finally {
+            System.clearProperty(UndertowApp.REQUEST_GATE);
+        }
+    }
+
+    /**
+     * A request held while a batch compiles is counted on the generation that runs as the batch is admitted. When its
+     * connection closed meanwhile, which over HTTP/2 the server sees at once, Undertow would not run its handler: the
+     * count is released all the same, and the next restart does not wait for it.
+     */
+    @Test
+    void aHeldRequestWhoseConnectionClosedDoesNotHoldTheNextRestart() throws Exception {
+        Path gate = project.resolve("compile-gate");
+        Path entered = project.resolve("compile-gate.entered");
+        System.setProperty(CompileGate.GATE, gate.toString());
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            // a request left counted would hold the restart for that long
+            harness.manifest("requests.drain-timeout", "60s");
+            int port = UndertowApp.properties(harness, Map.of("micronaut.server.http-version", "2.0"));
+            harness.source("example.PlainServlet", UndertowApp.PLAIN_SERVLET.formatted("first"));
+            harness.start();
+
+            HttpClient http2 = HttpClient.newBuilder().version(HttpClient.Version.HTTP_2).build();
+            HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/plain/x")).build();
+            // the first request upgrades the connection
+            assertEquals("plain first", http2.send(request, HttpResponse.BodyHandlers.ofString()).body());
+            HttpResponse<String> upgraded = http2.send(request, HttpResponse.BodyHandlers.ofString());
+            assertEquals(HttpClient.Version.HTTP_2, upgraded.version());
+
+            Files.writeString(gate, "");
+            harness.source("example.PlainServlet", UndertowApp.PLAIN_SERVLET.formatted("second"));
+            CompletableFuture<Void> reload = CompletableFuture.runAsync(harness::reload);
+            awaitFile(entered);
+            CompletableFuture<HttpResponse<String>> held = http2.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+            Thread.sleep(500);
+            assertFalse(held.isDone(), "the request is held while the batch compiles");
+            // the connection of the held request closes
+            http2.shutdownNow();
+            assertTrue(http2.awaitTermination(Duration.ofSeconds(10)));
+
+            Files.delete(gate);
+            reload.get(30, TimeUnit.SECONDS);
+            assertEquals("plain second", UndertowApp.get(port, "/plain/x"));
+
+            harness.source("example.PlainServlet", UndertowApp.PLAIN_SERVLET.formatted("third"));
+            CompletableFuture<Void> next = CompletableFuture.runAsync(harness::reload);
+            next.get(30, TimeUnit.SECONDS);
+            assertEquals("plain third", UndertowApp.get(port, "/plain/x"));
+        } finally {
+            System.clearProperty(CompileGate.GATE);
+        }
+    }
+
+    /**
+     * Before the kept server started, the development server answers as the production server does before it starts;
+     * a later generation, before its own start, already finds the listener of the kept server.
+     */
+    @Test
+    void theUriOfTheServerBeforeItStarts() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            int port = UndertowApp.properties(harness, Map.of());
+            harness.source("example.UriProbe", URI_PROBE.formatted("first"));
+            harness.start();
+            assertEquals("http://localhost false first", UndertowApp.get(port, "/uri"));
+
+            harness.source("example.UriProbe", URI_PROBE.formatted("second"));
             harness.reload();
-            assertEquals("slow first", inFlight.get(30, TimeUnit.SECONDS), "drained on the generation it arrived on");
-            assertEquals("slow second", UndertowApp.get(port, "/slow"));
+            String second = UndertowApp.get(port, "/uri");
+            assertTrue(second.startsWith("http://") && second.endsWith(":" + port + " false second"), second);
+        }
+    }
+
+    /**
+     * A listener of the builder may replace its root handler and add listeners with handlers of their own: each
+     * generation then runs a server of its own, which serves what the generation's listener configured, and whose worker
+     * its WebSocket container uses.
+     */
+    @Test
+    void aGenerationWhoseBuilderAListenerCustomisesRunsAServerOfItsOwn() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            int extra = SocketUtils.findAvailableTcpPort();
+            int port = UndertowApp.properties(harness, Map.of("extra.port", String.valueOf(extra)));
+            harness.source("example.HelloController", UndertowApp.CONTROLLER.formatted("first"));
+            harness.source("example.BuilderCustomizer", BUILDER_CUSTOMIZER.formatted("first"));
+            harness.start();
+            // a generation's own server starts after the generation, and nothing holds the requests meanwhile
+            assertEquals("custom first", awaitGet(port, "/hello", "custom first"));
+            assertEquals("extra first", UndertowApp.get(extra, "/"));
+            assertWebSocketsUseTheWorkerOfTheServer(harness.context());
+
+            harness.source("example.BuilderCustomizer", BUILDER_CUSTOMIZER.formatted("second"));
+            harness.reload();
+            assertEquals("custom second", awaitGet(port, "/hello", "custom second"));
+            assertEquals("extra second", UndertowApp.get(extra, "/"));
+            assertWebSocketsUseTheWorkerOfTheServer(harness.context());
+            assertOneServer(harness.context());
+
+            // without it, the next generation keeps a server again (the class changes rather than goes: a deleted
+            // source can outlive its deletion by a batch)
+            harness.source("example.BuilderCustomizer", "package example; public class BuilderCustomizer { }");
+            harness.source("example.HelloController", UndertowApp.CONTROLLER.formatted("third"));
+            harness.reload();
+            // the kept server starts after the generation too, its listeners once it starts
+            assertEquals("third", awaitGet(port, "/hello", "third"));
+            assertFalse(UndertowApp.get(extra, "/").startsWith("extra"), "the listener of the customised generation is closed");
+            Object kept = bean(harness.context(), KEPT_SERVER);
+            harness.source("example.HelloController", UndertowApp.CONTROLLER.formatted("fourth"));
+            harness.reload();
+            ReloadTck.assertRetained(harness, kept);
+            kept = null;
+            assertEquals("fourth", UndertowApp.get(port, "/hello"));
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aBuilderWithAWorkerOfItsOwnServesRequests() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            int port = UndertowApp.properties(harness, Map.of());
+            harness.source("example.HelloController", UndertowApp.CONTROLLER.formatted("first"));
+            harness.source("example.WorkerCustomizer", WORKER_CUSTOMIZER);
+            harness.start();
+            // the generation runs a server of its own, which starts after it
+            assertEquals("first", awaitGet(port, "/hello", "first"));
+
+            harness.source("example.HelloController", UndertowApp.CONTROLLER.formatted("second"));
+            harness.reload();
+            assertEquals("second", awaitGet(port, "/hello", "second"));
         }
     }
 
@@ -353,6 +611,7 @@ class UndertowReloadTest {
             WebSocket socket = connect(port, events);
             socket.sendText("a", true);
             assertEquals("text first a", events.poll(10, TimeUnit.SECONDS));
+            assertWebSocketsUseTheWorkerOfTheServer(harness.context());
 
             harness.source("example.EchoEndpoint", UndertowApp.WEBSOCKET_ENDPOINT.formatted("second"));
             harness.reload();
@@ -363,6 +622,7 @@ class UndertowReloadTest {
             WebSocket again = connect(port, next);
             again.sendText("b", true);
             assertEquals("text second b", next.poll(10, TimeUnit.SECONDS));
+            assertWebSocketsUseTheWorkerOfTheServer(harness.context());
             again.sendClose(WebSocket.NORMAL_CLOSURE, "done").get(10, TimeUnit.SECONDS);
             socket = null;
             again = null;
@@ -415,6 +675,59 @@ class UndertowReloadTest {
         assertEquals(1, context.getBeansOfType(EmbeddedServer.class).size(), "one embedded server");
         assertEquals(1, context.getBeansOfType(Undertow.class).size(), "one Undertow server");
         assertEquals("io.micronaut.servlet.undertow.DevelopmentUndertowServer", context.getBean(EmbeddedServer.class).getClass().getName());
+    }
+
+    /**
+     * The JSR-356 container of the generation's deployment uses the worker of the kept server, rather than the one of
+     * Undertow's static default container.
+     */
+    private static void assertWebSocketsUseTheWorkerOfTheServer(ApplicationContext context) {
+        Object container = context.getBean(WebSocketContainerHolder.class).get();
+        assertTrue(container instanceof ServerWebSocketContainer, "the container of the deployment: " + container);
+        assertNotNull(((ServerWebSocketContainer) container).getXnioWorker());
+        assertSame(context.getBean(UndertowServer.class).getServer().getWorker(), ((ServerWebSocketContainer) container).getXnioWorker(),
+            "the WebSocket container uses the worker of the running server");
+    }
+
+    /**
+     * Requests the path on a new connection each time until the expected body is answered: a generation that runs a
+     * server of its own starts it after the generation started, and a connection kept alive to the server of the
+     * previous generation, whose worker the application gave it and which therefore stays, would be answered by it.
+     *
+     * @return The last answer
+     */
+    private static String awaitGet(int port, String path, String expected) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        String answer;
+        do {
+            try (HttpClient client = HttpClient.newHttpClient()) {
+                HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                    .timeout(Duration.ofSeconds(10)).GET().build(), HttpResponse.BodyHandlers.ofString());
+                answer = response.statusCode() == 200 ? response.body() : response.statusCode() + " " + response.body();
+            } catch (IOException e) {
+                answer = e.getClass().getSimpleName() + ": " + e.getMessage();
+            }
+            if (expected.equals(answer)) {
+                return answer;
+            }
+            Thread.sleep(50);
+        } while (System.nanoTime() < deadline);
+        return answer;
+    }
+
+    private static DevelopmentRequestGate<?> requestGate(ApplicationContext context) throws ReflectiveOperationException {
+        Object kept = bean(context, KEPT_SERVER);
+        Field gate = kept.getClass().getDeclaredField("gate");
+        gate.setAccessible(true);
+        return (DevelopmentRequestGate<?>) gate.get(kept);
+    }
+
+    private static void awaitFile(Path file) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        while (!Files.exists(file)) {
+            assertTrue(System.nanoTime() < deadline, file + " was not created");
+            Thread.sleep(10);
+        }
     }
 
     private static boolean running(Undertow undertow) {

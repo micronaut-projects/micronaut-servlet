@@ -44,6 +44,11 @@ final class TestSession implements Session {
      * {@link #completeOldest()}; a handler that sends synchronously needs that.
      */
     boolean autoCompleteSends;
+    /**
+     * Whether the session was invalidated, as a container does once the close was handled, after which it refuses
+     * {@link #getUserProperties()}.
+     */
+    boolean invalidated;
     int maxTextMessageBufferSize;
     int maxBinaryMessageBufferSize;
     long maxIdleTimeout;
@@ -151,6 +156,9 @@ final class TestSession implements Session {
 
     @Override
     public Map<String, Object> getUserProperties() {
+        if (invalidated) {
+            throw new IllegalStateException("The session is closed");
+        }
         return userProperties;
     }
 
