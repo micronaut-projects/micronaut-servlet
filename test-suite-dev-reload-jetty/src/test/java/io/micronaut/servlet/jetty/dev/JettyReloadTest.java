@@ -114,7 +114,8 @@ class JettyReloadTest {
     private static final String LISTENER_SAW_STARTED = "jetty.reload.listener-saw-started";
 
     /**
-     * A listener of the Jetty server bean, as an application customizes the server with.
+     * A listener of the Jetty server bean, as an application customizes the server with: it adds a bean of the
+     * generation, named by the argument, to the server.
      */
     private static final String SERVER_LISTENER = """
         package example;
@@ -129,6 +130,12 @@ class JettyReloadTest {
             @Override
             public Server onCreated(BeanCreatedEvent<Server> event) {
                 System.setProperty("jetty.reload.listener-saw-started", String.valueOf(event.getBean().isStarted()));
+                event.getBean().addBean(new Object() {
+                    @Override
+                    public String toString() {
+                        return "generation %s";
+                    }
+                });
                 return event.getBean();
             }
         }
@@ -203,22 +210,34 @@ class JettyReloadTest {
     }
 
     @Test
-    void aListenerOfTheServerBeanSeesTheServerTheGenerationBuilt() throws Exception {
+    void aListenerOfTheServerBeanSeesAndCustomizesTheServerTheGenerationBuilt() throws Exception {
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
             int port = JettyApp.properties(harness, Map.of());
             harness.source("example.HelloController", JettyApp.CONTROLLER.formatted("first"));
-            harness.source("example.ServerListener", SERVER_LISTENER);
+            harness.source("example.ServerListener", SERVER_LISTENER.formatted("first"));
             harness.start();
             assertEquals("false", System.getProperty(LISTENER_SAW_STARTED));
             Server server = harness.context().getBean(JettyServer.class).getServer();
+            assertTrue(hasBean(server, "generation first"));
 
             System.clearProperty(LISTENER_SAW_STARTED);
             harness.source("example.HelloController", JettyApp.CONTROLLER.formatted("second"));
+            harness.source("example.ServerListener", SERVER_LISTENER.formatted("second"));
             harness.reload();
             // the server this generation built, not the kept one, which runs already
             assertEquals("false", System.getProperty(LISTENER_SAW_STARTED));
-            assertSame(server, harness.context().getBean(Server.class), "the Jetty server bean is the running, kept server");
+            // what the listener added to it is not lost: the generation runs the server it customized, on the same port
+            Server running = harness.context().getBean(JettyServer.class).getServer();
+            assertNotSame(server, running, "a customized server is the generation's own, not the kept one");
+            assertSame(running, harness.context().getBean(Server.class), "the Jetty server bean is the running server");
+            assertTrue(hasBean(running, "generation second"));
+            assertFalse(hasBean(running, "generation first"));
+            assertFalse(server.isRunning(), "the server of the previous generation is stopped");
             assertEquals("second", JettyApp.get(port, "/hello"));
+            server = null;
+            running = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
         } finally {
             System.clearProperty(LISTENER_SAW_STARTED);
         }
@@ -503,6 +522,10 @@ class JettyReloadTest {
 
             ReloadTck.assertRetiredGenerationsCollected(harness);
         }
+    }
+
+    private static boolean hasBean(Server server, String name) {
+        return server.getBeans().stream().anyMatch(bean -> name.equals(bean.toString()));
     }
 
     private static HttpResponse<String> awaitUnavailable(int port, String path) throws Exception {

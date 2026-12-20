@@ -23,9 +23,13 @@ import io.micronaut.context.event.BeanCreatedEvent;
 import io.micronaut.context.event.BeanCreatedEventListener;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.order.Ordered;
+import io.micronaut.core.type.Argument;
+import io.micronaut.inject.BeanDefinition;
 import io.micronaut.web.router.Router;
 import jakarta.inject.Singleton;
 import org.eclipse.jetty.server.Server;
+
+import java.util.List;
 
 /**
  * Hands the Jetty server a generation built to {@link RetainedJettyServer}, once every other listener of the server bean
@@ -35,8 +39,10 @@ import org.eclipse.jetty.server.Server;
  *
  * <p>A listener of the server bean, such as a customizer of the application or the development LiveReload, sees the
  * server this generation built, with its own handlers, as it would without restarts, never the kept server another
- * generation started. Only the server {@link DevelopmentJettyFactory} builds is handed over: another server bean of
- * the application is left as it is.</p>
+ * generation started. A generation whose server such a listener of the application customizes runs that server, which
+ * is not kept, since the kept server takes only the handlers, request log and virtual threads executor of a generation's.
+ * Only the server {@link DevelopmentJettyFactory} builds is handed over: another server bean of the application is left
+ * as it is.</p>
  *
  * @author graemerocher
  * @since 6.3.0
@@ -46,6 +52,11 @@ import org.eclipse.jetty.server.Server;
 @Requires(beans = JettyFactory.class)
 @DevelopmentActive
 final class DevelopmentJettyServerRetention implements BeanCreatedEventListener<Server>, Ordered {
+
+    /**
+     * The listeners of the server of this module, which change only what the kept server takes from a generation's.
+     */
+    private static final List<Class<?>> OWN_LISTENERS = List.of(DevelopmentJettyServerRetention.class);
 
     private final RetainedJettyServer retained;
     private final BeanProvider<Router> router;
@@ -71,9 +82,35 @@ final class DevelopmentJettyServerRetention implements BeanCreatedEventListener<
         // the production server adds connectors for the ports the routes expose and for connector configurations
         // once built, which a kept, running server must not get again: a server with any is not kept. A connector
         // configuration is created with the server, so whether there is one is told by its definitions alone
+        // a listener of the application may customize the server it saw in ways the kept server does not take, such as
+        // a bean it adds or the settings of its thread pool: a generation whose server one customizes runs that server
         boolean retainable = router.get().getExposedPorts().isEmpty()
-            && beanContext.getBeanDefinitions(JettyConfiguration.ConnectorConfiguration.class).isEmpty();
+            && beanContext.getBeanDefinitions(JettyConfiguration.ConnectorConfiguration.class).isEmpty()
+            && !customisesServer(beanContext);
         return retained.serve(event.getBean(), retainable);
+    }
+
+    /**
+     * Whether a listener of the application customizes the server once it is created.
+     *
+     * @param beanContext The bean context
+     * @return True if a listener of the server, or of a type the server is, exists, other than those of this module
+     * whose changes the kept server takes: a listener of every bean, of {@code Object}, is not one, as it is no
+     * customizer of the server
+     */
+    @SuppressWarnings("rawtypes")
+    private static boolean customisesServer(BeanContext beanContext) {
+        for (BeanDefinition<BeanCreatedEventListener> definition : beanContext.getBeanDefinitions(BeanCreatedEventListener.class)) {
+            if (OWN_LISTENERS.contains(definition.getBeanType())) {
+                continue;
+            }
+            List<Argument<?>> arguments = definition.getTypeArguments(BeanCreatedEventListener.class);
+            Class<?> type = arguments.isEmpty() ? Object.class : arguments.get(0).getType();
+            if (type != Object.class && type.isAssignableFrom(Server.class)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
