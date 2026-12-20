@@ -40,7 +40,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * starting it deploys them in the kept server, and stopping it, or shutting it down gracefully, retires this generation
  * while the kept server, its ports and its executors stay for the next one. It hands the kept server the development
  * launcher's {@link RequestAdmission}, which holds requests while a batch of changes is in progress and sets the hold
- * and drain timeouts.
+ * and drain timeouts. The server it runs is the {@link Tomcat} bean of the generation, which
+ * {@link DevelopmentTomcatServerRetention} makes the kept one, when it can be kept.
  *
  * @author graemerocher
  * @since 6.3.0
@@ -61,7 +62,7 @@ final class DevelopmentTomcatServer extends TomcatServer {
      * @param applicationContext The application context
      * @param applicationConfiguration The application configuration
      * @param serverShutdownEventPublisher The publisher of the server shutdown event
-     * @param tomcat The server this generation built
+     * @param tomcat The server this generation runs: the one kept by {@link RetainedTomcatServer}, when it can be kept
      * @param retained The server kept across restarts
      */
     @Inject
@@ -70,7 +71,7 @@ final class DevelopmentTomcatServer extends TomcatServer {
                             @Nullable ApplicationEventPublisher<ServerShutdownEvent> serverShutdownEventPublisher,
                             Tomcat tomcat,
                             RetainedTomcatServer retained) {
-        super(applicationContext, applicationConfiguration, serverShutdownEventPublisher, retained.serve(tomcat));
+        super(applicationContext, applicationConfiguration, serverShutdownEventPublisher, tomcat);
         this.retained = retained;
         // the launcher's, looked up once per generation: none without a launcher
         retained.admission(RequestAdmission.current());
@@ -79,7 +80,11 @@ final class DevelopmentTomcatServer extends TomcatServer {
     @Override
     protected void startServer() throws Exception {
         if (retained.holds(getServer())) {
-            generation.set(retained.start());
+            // starting a running generation again changes nothing, as starting a started Tomcat server does: a new
+            // generation in its place would not count the requests in flight, which its stop would then not wait for
+            if (generation.get() == null) {
+                generation.set(retained.start());
+            }
         } else {
             super.startServer();
         }
