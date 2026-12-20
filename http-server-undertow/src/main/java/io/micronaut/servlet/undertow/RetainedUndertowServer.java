@@ -26,6 +26,7 @@ import io.micronaut.servlet.http.server.DevelopmentRequestGate;
 import io.micronaut.servlet.http.server.DevelopmentRequestGate.Generation;
 import io.undertow.Undertow;
 import io.undertow.connector.ByteBufferPool;
+import io.undertow.server.Connectors;
 import io.undertow.server.DefaultByteBufferPool;
 import io.undertow.server.HttpHandler;
 import io.undertow.server.HttpServerExchange;
@@ -47,7 +48,7 @@ import org.xnio.XnioWorker;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The Undertow server kept across the restarts of the application in development mode, with its listeners, so that
@@ -59,16 +60,18 @@ import java.util.concurrent.atomic.AtomicReference;
  * <p>The gate is a {@link DevelopmentRequestGate}: while the development launcher's {@link RequestAdmission} says a
  * batch of changes compiles or applies, and while one generation stops and the next starts, a request to any mapping,
  * Micronaut's or not, waits, without a thread, for {@link RequestAdmission#holdTimeout()} at most, after which it is
- * answered with a 503 and a {@code Retry-After}. The requests in flight on the stopping generation may finish on it, for
- * {@link RequestAdmission#drainTimeout()} at most, before its deployment stops.</p>
+ * answered with a 503 and a {@code Retry-After}; the hold timeout bounds both waits together. The requests in flight
+ * on the stopping generation may finish on it, for {@link RequestAdmission#drainTimeout()} at most, before its
+ * deployment stops.</p>
  *
  * <p>Retained across restarts until a change under {@value HttpServerConfiguration#PREFIX}, which configures the
  * server, its listeners, Undertow, its options and the access log, {@value MicronautServletConfiguration#PREFIX}, which
  * configures the worker threads, or {@value SslConfiguration#PREFIX}: the next generation then builds its own server,
  * and this one is stopped with the stopped context. A generation whose routes expose other ports does not use it
- * either. The server starts with the loader of Undertow's integration as the context class loader, since its XNIO
- * threads keep the one they start with. The JSR-356 containers of the deployments use its worker, and a buffer pool of
- * this bean, rather than Undertow's static default container, whose worker would start with a generation's loader.</p>
+ * either, nor does one whose builder a listener customises. The server starts with the loader of Undertow's
+ * integration as the context class loader, since its XNIO threads keep the one they start with. The JSR-356
+ * containers of the deployments use its worker, and a buffer pool of this bean, rather than Undertow's static default
+ * container, whose worker would start with a generation's loader.</p>
  *
  * @author graemerocher
  * @since 6.3.0
@@ -88,6 +91,10 @@ final class RetainedUndertowServer {
     private final GateHandler handler = new GateHandler();
     private final ByteBufferPool webSocketBuffers = new DefaultByteBufferPool(true, WEBSOCKET_BUFFER_SIZE);
     private @Nullable Undertow server;
+    /**
+     * Whether the kept server started: a worker given to the builder is set before the server starts.
+     */
+    private boolean started;
     private @Nullable String listeners;
     /**
      * What the generation that uses the server serves, until it starts.
@@ -129,7 +136,7 @@ final class RetainedUndertowServer {
             // a deployment staged by a generation that never started is replaced
             unstarted = staged;
             staged = served;
-            if (kept != null && kept.getWorker() != null && signature.equals(listeners)) {
+            if (kept != null && started && signature.equals(listeners)) {
                 LOG.debug("Undertow server on {} retained across the restart", signature);
                 serving = kept;
             } else {
@@ -141,6 +148,7 @@ final class RetainedUndertowServer {
                 builder.setHandler(handler);
                 serving = builder.build();
                 server = serving;
+                started = false;
                 listeners = signature;
             }
         }
@@ -156,6 +164,31 @@ final class RetainedUndertowServer {
     }
 
     /**
+     * Releases the kept server, if any, for a generation that runs a server of its own: it stops, and its ports with
+     * it, and the requests it held are answered with a 503.
+     */
+    void release() {
+        Undertow released;
+        Served unstarted;
+        synchronized (lock) {
+            released = server;
+            unstarted = staged;
+            server = null;
+            started = false;
+            listeners = null;
+            staged = null;
+        }
+        if (unstarted != null) {
+            undeploy(unstarted);
+        }
+        if (released != null) {
+            LOG.debug("The generation runs an Undertow server of its own: the one kept is stopped");
+            closeGate();
+            stop(released);
+        }
+    }
+
+    /**
      * Whether the given server is the one kept here.
      *
      * @param candidate The server
@@ -164,6 +197,18 @@ final class RetainedUndertowServer {
     boolean holds(Undertow candidate) {
         synchronized (lock) {
             return server == candidate;
+        }
+    }
+
+    /**
+     * Whether the given server is the one kept here, and started, so that it has listeners.
+     *
+     * @param candidate The server
+     * @return True if kept here and started
+     */
+    boolean listening(Undertow candidate) {
+        synchronized (lock) {
+            return server == candidate && started;
         }
     }
 
@@ -196,24 +241,40 @@ final class RetainedUndertowServer {
     Generation<Served> start() {
         Undertow kept;
         Served served;
+        boolean running;
         synchronized (lock) {
             kept = server;
             served = staged;
             staged = null;
+            running = started;
         }
         if (kept == null || served == null) {
             throw new IllegalStateException("No generation staged its deployment in the retained Undertow server");
         }
-        if (kept.getWorker() == null) {
+        if (!running) {
             try {
                 DevelopmentRequestGate.withLoaderOf(RetainedUndertowServer.class, () -> {
                     kept.start();
                     return null;
                 });
             } catch (RuntimeException e) {
-                // the generation fails to start: its deployment leaves the static container now, as nothing else will
+                // the generation fails to start: its deployment leaves the static container now, as nothing else will,
+                // and the server is not kept, so that the next generation builds and starts one of its own. It is not
+                // stopped: a start that failed shut its worker down, and stopping it would wait for its IO threads
                 undeploy(served);
+                synchronized (lock) {
+                    if (server == kept) {
+                        server = null;
+                        listeners = null;
+                    }
+                }
+                closeGate();
                 throw e;
+            }
+            synchronized (lock) {
+                if (server == kept) {
+                    started = true;
+                }
             }
         }
         return gate.start(served);
@@ -251,6 +312,7 @@ final class RetainedUndertowServer {
             released = server;
             unstarted = staged;
             server = null;
+            started = false;
             listeners = null;
             staged = null;
         }
@@ -282,9 +344,17 @@ final class RetainedUndertowServer {
      */
     static void undeploy(Served served) {
         DeploymentManager manager = served.manager();
-        if (manager == null) {
-            return;
+        if (manager != null) {
+            undeploy(manager);
         }
+    }
+
+    /**
+     * Stops a deployment and removes it from Undertow's static container, unless another deployment took its name.
+     *
+     * @param manager The deployment
+     */
+    static void undeploy(DeploymentManager manager) {
         // the deployment is gone once undeployed
         DeploymentInfo info = manager.getDeployment() == null ? null : manager.getDeployment().getDeploymentInfo();
         try {
@@ -319,12 +389,6 @@ final class RetainedUndertowServer {
         }
     }
 
-    private @Nullable Undertow kept() {
-        synchronized (lock) {
-            return server;
-        }
-    }
-
     /**
      * What a generation serves: the root handler its factory built, and its servlet deployment.
      *
@@ -342,20 +406,38 @@ final class RetainedUndertowServer {
 
         @Override
         public void handleRequest(HttpServerExchange exchange) throws Exception {
+            handle(exchange, System.nanoTime() + gate.holdTimeout().toNanos());
+        }
+
+        /**
+         * Hands the exchange to the running generation, or holds it until the given deadline at most.
+         *
+         * @param exchange The exchange
+         * @param deadline When a held exchange is answered with a 503, in {@link System#nanoTime()}: the hold
+         *                 timeout bounds the wait for a batch and the wait for the next generation together
+         */
+        void handle(HttpServerExchange exchange, long deadline) throws Exception {
             HeldExchange[] waiting = new HeldExchange[1];
-            Generation<Served> running = gate.admit(() -> waiting[0] = new HeldExchange(exchange));
+            Generation<Served> running = gate.admit(() -> waiting[0] = new HeldExchange(exchange, deadline));
             if (running == null) {
                 HeldExchange held = waiting[0];
                 // the exchange stays open once this returns: it is resumed, or answered, from another thread
                 exchange.dispatch(SameThreadExecutor.INSTANCE, held::ready);
                 return;
             }
-            handleEntered(running, exchange);
+            handleEntered(running, exchange, running::exit);
         }
 
-        void handleEntered(Generation<Served> running, HttpServerExchange exchange) throws Exception {
+        /**
+         * Hands the exchange to the generation that counted it.
+         *
+         * @param running The generation
+         * @param exchange The exchange
+         * @param exit Releases the count of the exchange once it completes
+         */
+        void handleEntered(Generation<Served> running, HttpServerExchange exchange, Runnable exit) throws Exception {
             exchange.addExchangeCompleteListener((ended, next) -> {
-                running.exit();
+                exit.run();
                 next.proceed();
             });
             running.served().handler().handleRequest(exchange);
@@ -368,17 +450,26 @@ final class RetainedUndertowServer {
      */
     private final class HeldExchange extends DevelopmentRequestGate.HeldRequest<Served> {
         private final HttpServerExchange exchange;
+        private final long deadline;
+        /**
+         * Whether the count of the generation that admitted the exchange was released: once, whether the exchange
+         * completes, its connection closed before it could be resumed, or its IO thread refused it.
+         */
+        private final AtomicBoolean exited = new AtomicBoolean();
+        // guarded by this
         private boolean ready;
+        private boolean claimed;
         private @Nullable Runnable pending;
-        private final AtomicReference<XnioExecutor.@Nullable Key> timeout = new AtomicReference<>();
+        private XnioExecutor.@Nullable Key timeout;
 
-        HeldExchange(HttpServerExchange exchange) {
+        HeldExchange(HttpServerExchange exchange, long deadline) {
             this.exchange = exchange;
+            this.deadline = deadline;
         }
 
         /**
          * The handler that held the exchange returned: what the gate decided meanwhile runs now, or the hold timeout
-         * starts.
+         * starts, for what remains of it.
          */
         void ready() {
             Runnable action;
@@ -391,27 +482,38 @@ final class RetainedUndertowServer {
                 action.run();
                 return;
             }
-            long millis = gate.holdTimeout().toMillis();
-            timeout.set(exchange.getIoThread().executeAfter(() -> gate.expire(this), millis, TimeUnit.MILLISECONDS));
+            long millis = Math.max(0, TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()));
+            XnioExecutor.Key key = exchange.getIoThread().executeAfter(() -> gate.expire(this), millis, TimeUnit.MILLISECONDS);
+            boolean cancel;
+            synchronized (this) {
+                // claimed while the timeout was scheduled: claimed() found no timeout to cancel
+                cancel = claimed;
+                if (!cancel) {
+                    timeout = key;
+                }
+            }
+            if (cancel) {
+                key.remove();
+            }
         }
 
         @Override
         protected void claimed() {
-            XnioExecutor.Key key = timeout.get();
+            XnioExecutor.Key key;
+            synchronized (this) {
+                claimed = true;
+                key = timeout;
+                timeout = null;
+            }
             if (key != null) {
+                // the task would keep the exchange until it is due
                 key.remove();
             }
         }
 
         @Override
         protected void resume(@Nullable Generation<Served> entered) {
-            whenReady(() -> exchange.dispatch(exchange.getIoThread(), resumed -> {
-                if (entered != null) {
-                    handler.handleEntered(entered, resumed);
-                } else {
-                    handler.handleRequest(resumed);
-                }
-            }));
+            whenReady(() -> dispatch(entered));
         }
 
         @Override
@@ -422,6 +524,40 @@ final class RetainedUndertowServer {
                 rejected.getResponseHeaders().put(Headers.CONTENT_TYPE, "text/plain;charset=utf-8");
                 rejected.getResponseSender().send(message);
             }));
+        }
+
+        /**
+         * Resumes the exchange on its IO thread: on the generation that counted it, or through the gate again, until
+         * the same deadline. Undertow would skip the handler of an exchange whose connection closed meanwhile, which
+         * would never release the count, so the check is made here.
+         */
+        private void dispatch(@Nullable Generation<Served> entered) {
+            Runnable resumed = () -> {
+                if (!exchange.getConnection().isOpen()) {
+                    exit(entered);
+                    return;
+                }
+                Connectors.executeRootHandler(next -> {
+                    if (entered != null) {
+                        handler.handleEntered(entered, next, () -> exit(entered));
+                    } else {
+                        handler.handle(next, deadline);
+                    }
+                }, exchange);
+            };
+            try {
+                exchange.dispatch(exchange.getIoThread(), resumed);
+            } catch (RuntimeException e) {
+                // the IO thread stops with the server
+                exit(entered);
+                LOG.debug("Cannot resume a request held by the development gate", e);
+            }
+        }
+
+        private void exit(@Nullable Generation<Served> entered) {
+            if (entered != null && exited.compareAndSet(false, true)) {
+                entered.exit();
+            }
         }
 
         private void whenReady(Runnable action) {

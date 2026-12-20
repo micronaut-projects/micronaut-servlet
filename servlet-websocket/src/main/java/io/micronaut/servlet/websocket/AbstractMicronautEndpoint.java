@@ -695,7 +695,9 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
 
     private @Nullable Argument<?> resolveBodyArgument(ExecutableMethod<Object, ?> method, boolean pong) {
         WebSocketState state = new WebSocketState(micronautSession, originatingRequest);
-        BoundExecutable<Object, ?> probe = new DefaultExecutableBinder<WebSocketState>(frameworkArguments(method))
+        Map<Argument<?>, Object> framework = frameworkArguments(method, routeEndpoint != null, micronautSession,
+            originatingRequest, nativeSession, endpointConfig);
+        BoundExecutable<Object, ?> probe = new DefaultExecutableBinder<WebSocketState>(framework)
             .tryBind(method, support.binderRegistry(), state);
         List<Argument<?>> unbound = probe.getUnboundArguments();
         if (unbound.size() != 1) {
@@ -714,15 +716,25 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
      * The arguments every handler may take by type and that no binder knows: the container's
      * {@link Session} and the {@link EndpointConfig}, which is what a Jakarta handler declares.
      *
-     * @param method The handler
+     * @param method        The handler
+     * @param route         Whether the endpoint is a WebSocket route of the route builder
+     * @param session       The Micronaut session
+     * @param request       The upgrade request
+     * @param nativeSession The container's session
+     * @param config        The endpoint configuration
      * @return The pre-bound arguments
      */
-    private Map<Argument<?>, Object> frameworkArguments(ExecutableMethod<?, ?> method) {
-        if (routeEndpoint != null) {
+    private static Map<Argument<?>, Object> frameworkArguments(ExecutableMethod<?, ?> method,
+                                                               boolean route,
+                                                               @Nullable ServletWebSocketSession session,
+                                                               @Nullable HttpRequest<?> request,
+                                                               @Nullable Session nativeSession,
+                                                               @Nullable EndpointConfig config) {
+        if (route) {
             // the handler functions of a route take the session and the upgrade request
-            return preBind(method, micronautSession, originatingRequest);
+            return preBind(method, session, request);
         }
-        return preBind(method, nativeSession, endpointConfig);
+        return preBind(method, nativeSession, config);
     }
 
     /**
@@ -774,19 +786,26 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
     private ExecutionFlow<Object> invokeHandler(ExecutableMethod<Object, ?> method,
                                                 Map<Argument<?>, Object> preBound,
                                                 boolean sendResult) {
+        // Read once, here: release() drops them once the session closed, possibly while the handler waits for its
+        // executor, and the handler is bound against what was read, rather than against fields read again later.
         ServletWebSocketSupport support = this.support;
-        if (support == null) {
+        WebSocketBean<Object> bean = webSocketBean;
+        HttpRequest<?> originating = originatingRequest;
+        ServletWebSocketSession session = micronautSession;
+        WebSocketRouteEndpoint route = routeEndpoint;
+        if (support == null || bean == null || originating == null || session == null) {
             // the session closed and its references were dropped
             return ExecutionFlow.just(null);
         }
-        Executor executor = routeEndpoint != null
-            ? routeExecutor(method)
+        Executor executor = route != null
+            ? routeExecutor(method, route)
             : support.executorSelector().selectExecutor(method, support.threadSelectionConfiguration());
-        Map<Argument<?>, Object> bindings = bindings(method, preBound);
+        Map<Argument<?>, Object> bindings = bindings(method, preBound,
+            frameworkArguments(method, route != null, session, originating, nativeSession, endpointConfig));
         PropagatedContext propagatedContext = propagatedContext();
         return ExecutionFlow.async(executor, () -> propagatedContext.propagate(() -> {
             try {
-                return bindAndInvoke(method, bindings, sendResult, propagatedContext);
+                return bindAndInvoke(support, bean, session, originating, method, bindings, sendResult, propagatedContext);
             } catch (Throwable e) { // NOSONAR an Error a handler throws must reach @OnError too, not the executor
                 return ExecutionFlow.error(e);
             }
@@ -798,15 +817,16 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
      * stream of the messages, which receives them in the order they were read and signals its
      * subscriber on the executor of the route.
      */
-    private Executor routeExecutor(ExecutableMethod<Object, ?> method) {
-        if (method == textMethod && routeEndpoint != null && routeEndpoint.streamsMessages()) {
+    private Executor routeExecutor(ExecutableMethod<Object, ?> method, WebSocketRouteEndpoint route) {
+        if (method == textMethod && route.streamsMessages()) {
             return ImmediateExecutor.INSTANCE;
         }
         return routeExecutor;
     }
 
-    private Map<Argument<?>, Object> bindings(ExecutableMethod<Object, ?> method, Map<Argument<?>, Object> preBound) {
-        Map<Argument<?>, Object> arguments = frameworkArguments(method);
+    private static Map<Argument<?>, Object> bindings(ExecutableMethod<Object, ?> method,
+                                                     Map<Argument<?>, Object> preBound,
+                                                     Map<Argument<?>, Object> arguments) {
         if (preBound.isEmpty()) {
             return arguments;
         }
@@ -815,23 +835,24 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
         return combined;
     }
 
-    private ExecutionFlow<Object> bindAndInvoke(ExecutableMethod<Object, ?> method,
+    /**
+     * Binds and invokes a handler against the references read as it was dispatched, which stay consistent even if
+     * the session closes meanwhile and the endpoint drops its own.
+     */
+    private ExecutionFlow<Object> bindAndInvoke(ServletWebSocketSupport support,
+                                                WebSocketBean<Object> bean,
+                                                ServletWebSocketSession session,
+                                                HttpRequest<?> originating,
+                                                ExecutableMethod<Object, ?> method,
                                                 Map<Argument<?>, Object> bindings,
                                                 boolean sendResult,
                                                 PropagatedContext propagatedContext) {
-        ServletWebSocketSupport support = this.support;
-        WebSocketBean<Object> bean = webSocketBean;
-        HttpRequest<?> originating = originatingRequest;
-        if (support == null || bean == null || originating == null) {
-            // the session closed before the executor ran the handler
-            return ExecutionFlow.just(null);
-        }
         boolean suspend = method.isSuspend();
         HttpRequest<?> request = suspend
             ? WebSocketHandshakeRequest.snapshot(originating)
             : originating;
         BoundExecutable<Object, ?> bound = new DefaultExecutableBinder<WebSocketState>(bindings)
-            .bind(method, support.binderRegistry(), new WebSocketState(micronautSession, request));
+            .bind(method, support.binderRegistry(), new WebSocketState(session, request));
         if (suspend) {
             ExecutionFlow<Object> completion = invokeSuspend(support, bean, bound, request, propagatedContext);
             // A suspend handler's value is only known once the coroutine completes.

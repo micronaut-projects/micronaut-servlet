@@ -41,6 +41,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * next one. It hands the kept server the development launcher's {@link RequestAdmission}, which holds requests while a
  * batch of changes is in progress and sets the hold and drain timeouts.
  *
+ * <p>A generation that runs a server of its own, see {@link DevelopmentUndertowFactory}, runs it as the production
+ * server does, and undeploys its deployment as it stops.</p>
+ *
  * @author graemerocher
  * @since 6.3.0
  */
@@ -75,11 +78,19 @@ final class DevelopmentUndertowServer extends UndertowServer {
         retained.admission(RequestAdmission.current());
     }
 
+    /**
+     * Serves the generation through the kept server, unless it does already: starting the server again starts no
+     * other generation.
+     */
     @Override
     protected void startServer() throws Exception {
         if (retained.holds(getServer())) {
-            generation.set(retained.start());
-        } else {
+            synchronized (generation) {
+                if (generation.get() == null) {
+                    generation.set(retained.start());
+                }
+            }
+        } else if (!super.isRunning()) {
             super.startServer();
         }
     }
@@ -94,6 +105,12 @@ final class DevelopmentUndertowServer extends UndertowServer {
             getApplicationContext().findBean(UndertowFactory.class).ifPresent(UndertowFactory::shutdownHandlerExecutor);
         } else {
             super.stopServer();
+            if (!retained.holds(getServer())) {
+                // the deployment of a generation with a server of its own leaves Undertow's static container with it
+                getApplicationContext().findBean(UndertowFactory.class)
+                    .map(UndertowFactory::getDeploymentManager)
+                    .ifPresent(RetainedUndertowServer::undeploy);
+            }
         }
     }
 
@@ -129,9 +146,10 @@ final class DevelopmentUndertowServer extends UndertowServer {
 
     @Override
     public String getScheme() {
-        if (retained.holds(getServer())) {
+        if (retained.listening(getServer())) {
             return listener() instanceof Undertow.ListenerInfo info ? info.getProtcol() : "http";
         }
+        // before the kept server started, as the production server answers before it starts
         return super.getScheme();
     }
 
@@ -153,7 +171,7 @@ final class DevelopmentUndertowServer extends UndertowServer {
     }
 
     private @Nullable InetSocketAddress address() {
-        if (!retained.holds(getServer()) || getServer().getWorker() == null) {
+        if (!retained.listening(getServer())) {
             return null;
         }
         Undertow.ListenerInfo info = listener();
