@@ -92,6 +92,7 @@ final class RetainedJettyServer {
 
     private static final Logger LOG = LoggerFactory.getLogger(RetainedJettyServer.class);
     private static final String RETRY_AFTER_SECONDS = "1";
+    private static final String NOT_RUNNING = "The application is not running";
     /**
      * How long a request waits for the next generation without a development launcher, which otherwise sets it.
      */
@@ -413,7 +414,7 @@ final class RetainedJettyServer {
             }
         }
         if (kept == null) {
-            waiting.unavailable("The application is not running");
+            waiting.unavailable(NOT_RUNNING);
             return null;
         }
         Duration timeout = holdTimeout();
@@ -450,7 +451,7 @@ final class RetainedJettyServer {
             kept = closed ? null : server;
         }
         if (kept == null) {
-            waiting.unavailable("The application is not running");
+            waiting.unavailable(NOT_RUNNING);
             return;
         }
         Duration timeout = holdTimeout();
@@ -486,25 +487,7 @@ final class RetainedJettyServer {
     private void admitted(Server kept, HeldRequest waiting) {
         Generation running = current.get();
         if (running != null && running.enter()) {
-            if (!waiting.claim()) {
-                // answered with a 503 meanwhile
-                running.exit();
-                return;
-            }
-            try {
-                kept.getThreadPool().execute(() -> {
-                    try {
-                        if (!gate.handleEntered(running, waiting.request, waiting.response, waiting.callback)) {
-                            Response.writeError(waiting.request, waiting.response, waiting.callback, HttpStatus.NOT_FOUND_404);
-                        }
-                    } catch (Throwable e) {
-                        Response.writeError(waiting.request, waiting.response, waiting.callback, e);
-                    }
-                });
-            } catch (RejectedExecutionException e) {
-                running.exit();
-                waiting.reject("The server is stopping");
-            }
+            serveEntered(kept, running, waiting);
             return;
         }
         boolean started;
@@ -521,7 +504,32 @@ final class RetainedJettyServer {
             // the next generation started meanwhile: the worker that takes the request claims it
             dispatch(kept, waiting);
         } else if (!holding) {
-            waiting.unavailable("The application is not running");
+            waiting.unavailable(NOT_RUNNING);
+        }
+    }
+
+    /**
+     * Serves an admitted request on the generation it was counted on, unless it was answered with a 503 meanwhile.
+     */
+    private void serveEntered(Server kept, Generation running, HeldRequest waiting) {
+        if (!waiting.claim()) {
+            // answered with a 503 meanwhile
+            running.exit();
+            return;
+        }
+        try {
+            kept.getThreadPool().execute(() -> {
+                try {
+                    if (!gate.handleEntered(running, waiting.request, waiting.response, waiting.callback)) {
+                        Response.writeError(waiting.request, waiting.response, waiting.callback, HttpStatus.NOT_FOUND_404);
+                    }
+                } catch (Throwable e) {
+                    Response.writeError(waiting.request, waiting.response, waiting.callback, e);
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            running.exit();
+            waiting.reject("The server is stopping");
         }
     }
 
