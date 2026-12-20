@@ -210,6 +210,41 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
         new String(fake.bodyAtRedirect, StandardCharsets.US_ASCII) == page
     }
 
+    void "a redirect that keeps a page exactly the size of the container's buffer is sent before the page"() {
+        given:
+        def fake = new FakeResponse(bufferSize: PAGE.length())
+
+        when:
+        run(fake) { HttpServletResponse res ->
+            res.setContentType('text/html')
+            res.outputStream.write(PAGE.getBytes(StandardCharsets.US_ASCII))
+            res.sendRedirect('/to', false)
+        }
+
+        then: 'the page did not fill the buffer, which would have sent it with a 200'
+        fake.redirects == [['/to', false]]
+        fake.statusAtCommit == null
+        new String(fake.bodyAtRedirect, StandardCharsets.US_ASCII) == PAGE
+    }
+
+    void "a redirect that keeps a page the container's buffer cannot grow to hold is sent without it"() {
+        given:
+        def fake = new FakeResponse(bufferSize: 16, refuseResize: true)
+
+        when:
+        run(fake) { HttpServletResponse res ->
+            res.setContentType('text/html')
+            res.outputStream.write(PAGE.getBytes(StandardCharsets.US_ASCII))
+            res.sendRedirect('/to', 307, false)
+        }
+
+        then: 'the redirect sets its status and location, rather than following a 200'
+        fake.redirects == [['/to', 307, false]]
+        fake.statusAtCommit == null
+        fake.bodyAtRedirect.length == 0
+        fake.body.size() == 0
+    }
+
     void "a character the writer waits on is dropped with the buffer it was written to"() {
         given:
         def fake = new FakeResponse()
@@ -384,7 +419,7 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
             isCommitted() >> { fake.committed }
             getBufferSize() >> { fake.bufferSize }
             setBufferSize(_ as Integer) >> { int size ->
-                if (fake.committed || fake.body.size() > 0) {
+                if (fake.refuseResize || fake.committed || fake.body.size() > 0) {
                     throw new IllegalStateException("content written")
                 }
                 fake.bufferSize = size
@@ -436,6 +471,7 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
         int flushes
         // as a container does, what overflows the buffer is sent, with the status set then
         int bufferSize = Integer.MAX_VALUE
+        boolean refuseResize
         Integer statusAtCommit
         final ServletOutputStream stream = new ServletOutputStream() {
             @Override
@@ -474,7 +510,8 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
         }
 
         void overflow() {
-            if (!committed && body.size() > bufferSize) {
+            // as a container that flushes its buffer once it is full
+            if (!committed && body.size() >= bufferSize) {
                 statusAtCommit = status
                 committed = true
             }

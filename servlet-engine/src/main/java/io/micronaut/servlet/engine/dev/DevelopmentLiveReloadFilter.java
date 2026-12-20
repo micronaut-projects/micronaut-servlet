@@ -732,14 +732,17 @@ public final class DevelopmentLiveReloadFilter implements Filter {
                     // the body kept is complete: the encoder hands over its last bytes before the redirect commits
                     e.end();
                 }
-                if (mode == Mode.BUFFERING && buffer.size() > getBufferSize()) {
-                    // the container commits what overflows its buffer, with the status it has then, a 200: the page
-                    // held back, which nothing of reached the container yet, goes into its buffer whole, so that the
-                    // redirect sets its status and location before anything is sent
+                if (mode == Mode.BUFFERING && buffer.size() >= getBufferSize()) {
+                    // the container commits its buffer once it is full, with the status it has then, a 200: the page
+                    // held back, which nothing of reached the container yet, goes into its buffer whole with room to
+                    // spare, so that the redirect sets its status and location before anything is sent
                     try {
-                        super.setBufferSize(buffer.size());
+                        super.setBufferSize(buffer.size() + 1);
                     } catch (IllegalStateException ex) {
-                        LOG.debug("Cannot grow the buffer of the response to hold the page a redirect keeps", ex);
+                        // the page cannot go out with the redirect: the redirect goes without it, rather than after a 200
+                        LOG.debug("Cannot grow the buffer of the response to hold the page a redirect keeps: the page is dropped", ex);
+                        discard();
+                        return;
                     }
                 }
                 passthrough();
