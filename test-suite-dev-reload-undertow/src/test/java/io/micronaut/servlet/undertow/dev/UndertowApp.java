@@ -50,7 +50,16 @@ final class UndertowApp {
         }
         """;
 
-    static final String SLOW_CONTROLLER = """
+    /**
+     * The system property naming the gate file of {@link #GATED_CONTROLLER}.
+     */
+    static final String REQUEST_GATE = "servlet.dev.request-gate";
+
+    /**
+     * A controller whose request creates the file {@code <gate>.entered} and then waits while the file named by
+     * {@value #REQUEST_GATE} exists.
+     */
+    static final String GATED_CONTROLLER = """
         package example;
 
         import io.micronaut.http.annotation.Controller;
@@ -59,14 +68,23 @@ final class UndertowApp {
         import io.micronaut.http.MediaType;
         import io.micronaut.scheduling.TaskExecutors;
         import io.micronaut.scheduling.annotation.ExecuteOn;
+        import java.nio.file.Files;
+        import java.nio.file.Path;
 
-        @Controller("/slow")
-        public class SlowController {
+        @Controller("/gated")
+        public class GatedController {
             @Get
             @Produces(MediaType.TEXT_PLAIN)
             @ExecuteOn(TaskExecutors.BLOCKING)
-            public String slow() throws InterruptedException {
-                Thread.sleep(%d);
+            public String gated() throws Exception {
+                String gate = System.getProperty("servlet.dev.request-gate");
+                if (gate != null) {
+                    Files.writeString(Path.of(gate + ".entered"), "");
+                    long deadline = System.nanoTime() + 60_000_000_000L;
+                    while (Files.exists(Path.of(gate)) && System.nanoTime() < deadline) {
+                        Thread.sleep(10);
+                    }
+                }
                 return "%s";
             }
         }

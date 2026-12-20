@@ -25,12 +25,15 @@ import io.micronaut.core.order.Ordered;
 import io.undertow.servlet.api.DeploymentInfo;
 import io.undertow.websockets.jsr.WebSocketDeploymentInfo;
 import jakarta.inject.Singleton;
+import org.xnio.XnioWorker;
+
+import java.util.function.Supplier;
 
 /**
  * Gives the JSR-356 container of a generation's deployment, which the WebSocket support of the servlet module
  * configures, the worker of the Undertow server kept across restarts and a buffer pool of it. Without them, Undertow
  * uses its static default container, whose worker threads start with the context class loader of the generation that
- * first needs it, and keep it, and that generation, from then on.
+ * first needs it, and keep it, and that generation, from then on. A worker or buffer pool chosen otherwise is kept.
  *
  * <p>Asynchronous sends of a generation get no timeout unless {@code micronaut.servlet.websocket.async-send-timeout}
  * sets one: for a send it cannot write at once, Undertow schedules a task on the kept worker that would time it out,
@@ -52,6 +55,11 @@ final class DevelopmentUndertowWebSockets implements BeanCreatedEventListener<De
      * Undertow's own default for the timeout of an asynchronous send, which is replaced; a timeout chosen otherwise is kept.
      */
     private static final long UNDERTOW_DEFAULT_SEND_TIMEOUT = new WebSocketDeploymentInfo().getDefaultAsyncSendTimeout();
+    /**
+     * The class of the supplier a new {@link WebSocketDeploymentInfo} has, which supplies the worker of Undertow's static
+     * default container: it is replaced, while a supplier set otherwise is kept.
+     */
+    private static final Class<?> UNDERTOW_DEFAULT_WORKER = new WebSocketDeploymentInfo().getWorker().getClass();
 
     private final RetainedUndertowServer retained;
 
@@ -66,7 +74,8 @@ final class DevelopmentUndertowWebSockets implements BeanCreatedEventListener<De
     public DeploymentInfo onCreated(BeanCreatedEvent<DeploymentInfo> event) {
         DeploymentInfo deploymentInfo = event.getBean();
         if (deploymentInfo.getServletContextAttributes().get(WebSocketDeploymentInfo.ATTRIBUTE_NAME) instanceof WebSocketDeploymentInfo webSockets) {
-            if (webSockets.getWorker() == null) {
+            Supplier<XnioWorker> worker = webSockets.getWorker();
+            if (worker == null || worker.getClass() == UNDERTOW_DEFAULT_WORKER) {
                 // looked up as a container needs it: the kept server starts after the first generation deploys
                 webSockets.setWorker(retained::worker);
             }
