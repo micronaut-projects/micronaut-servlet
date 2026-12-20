@@ -18,7 +18,6 @@ package io.micronaut.servlet.engine;
 import io.micronaut.servlet.http.AsyncRequestBodySourceHolder;
 import io.micronaut.http.body.AsyncRequestBodySource;
 import io.micronaut.core.annotation.Internal;
-import io.micronaut.core.async.propagation.ReactivePropagation;
 import io.micronaut.core.convert.ArgumentConversionContext;
 import io.micronaut.core.convert.ConversionContext;
 import io.micronaut.core.convert.ConversionService;
@@ -32,6 +31,7 @@ import io.micronaut.core.util.ArrayUtils;
 import io.micronaut.core.util.CollectionUtils;
 import io.micronaut.core.util.StringUtils;
 import io.micronaut.core.util.SupplierUtil;
+import io.micronaut.http.BasicHttpAttributes;
 import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpMethod;
 import io.micronaut.http.HttpParameters;
@@ -61,7 +61,9 @@ import io.micronaut.http.form.FormCapableHttpRequest;
 import io.micronaut.http.multipart.FormFieldMetadata;
 import io.micronaut.http.multipart.RawFormField;
 import io.micronaut.http.server.exceptions.InternalServerException;
+import io.micronaut.http.server.multipart.FormFactory;
 import io.micronaut.http.simple.SimpleHttpHeaders;
+import io.micronaut.http.uri.QueryStringDecoder;
 import io.micronaut.servlet.http.BodyBuilder;
 import io.micronaut.servlet.http.LimitedInputStream;
 import io.micronaut.servlet.http.BufferedFormDecoder;
@@ -69,7 +71,6 @@ import io.micronaut.servlet.http.ParsedBodyHolder;
 import io.micronaut.servlet.http.SSLSessionProvider;
 import io.micronaut.servlet.http.ServletExchange;
 import io.micronaut.servlet.http.ServletHttpRequest;
-import io.micronaut.servlet.http.StreamingBodyRoutes;
 import io.micronaut.servlet.http.ServletHttpResponse;
 import io.micronaut.servlet.http.StreamedServletMessage;
 import io.micronaut.web.router.RouteAttributes;
@@ -127,6 +128,7 @@ import java.util.Set;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -160,6 +162,17 @@ public final class DefaultServletHttpRequest<B> implements
     private static final String NULL_KEY = "Attribute key cannot be null";
     private static final String NULL_PARAMETER_NAME = "Parameter name cannot be null";
     private static final Logger LOG = LoggerFactory.getLogger(DefaultServletHttpRequest.class);
+    /**
+     * The largest declared body read inline, with a blocking read before the route runs. A larger one is streamed:
+     * reading it whole first would hold the route, and its rejection (e.g. an argument that fails to bind), until
+     * the client sent all of it, while a client may wait for that response before it sends the rest.
+     */
+    private static final long MAX_INLINE_LENGTH = 64 * 1024L;
+    /**
+     * The attribute under which {@code BasicHttpAttributes.addUnconsumedBodyDiscard} keeps the discards of the
+     * streaming arguments that claimed the body.
+     */
+    private static final String UNCONSUMED_BODY_DISCARDS = BasicHttpAttributes.class.getName() + ".UNCONSUMED_BODY_DISCARDS";
     private static final String X509_CERTIFICATE_ATTRIBUTE = "jakarta.servlet.request.X509Certificate";
 
     private final ConversionService conversionService;
@@ -211,16 +224,14 @@ public final class DefaultServletHttpRequest<B> implements
      */
     private volatile boolean bodyBeyondDrainLimit;
     /**
-     * Set while a body streamed with blocking reads on the IO executor, see {@link #createBlockingStreamBody}, has
-     * not reached its end: a read of it may be waiting for the rest of the body, so what is left is only drained once
-     * the response is sent.
-     */
-    private volatile boolean blockingStreamOpen;
-    /**
      * The fields of a URL-encoded form that declared no length, read through the size limit before the container
      * could parse the same bytes unbounded; {@code null} until such a form is asked for, and for every other request.
      */
     private @Nullable Map<String, List<String>> unboundedForm;
+    /**
+     * The fields of the URL-encoded form only, without the query, decoded with {@link #unboundedForm}.
+     */
+    private @Nullable Map<String, List<String>> formFields;
     /**
      * A copy of the body of a URL-encoded form streamed through a {@code ReadListener}, which its fields are decoded
      * from, or {@code null}.
@@ -258,14 +269,7 @@ public final class DefaultServletHttpRequest<B> implements
     private @Nullable AsyncContext asyncContext;
 
     /**
-     * Default constructor.
-     *
-     * @param conversionService  The servlet request
-     * @param delegate           The servlet request
-     * @param response           The servlet response
-     * @param messageBodyHandlerRegistry      The message body handler registry
-     * @param bodyBuilder        Body Builder
-     * @param ioExecutor         Executor for blocking operations
+     * A request without an {@link SSLSession} provider, see the constructor that takes one.
      */
     private DefaultServletHttpRequest(ConversionService conversionService,
                                       HttpServletRequest delegate,
@@ -596,18 +600,6 @@ public final class DefaultServletHttpRequest<B> implements
         }
         // a container without asynchronous reads, e.g. the JDK server: the stream is read with blocking reads on the
         // IO executor, through the shared streaming body so that both size limits apply as on the other servers
-        return createBlockingStreamBody(bodySizeLimits);
-    }
-
-    /**
-     * A body read with blocking reads on the IO executor, through the shared streaming body so that both size limits
-     * apply as on the other servers. It needs no {@code ReadListener}, so it can be created on any thread at any time.
-     */
-    // the body stream is not closed with the body: what is left of it is dropped once the response completed (see
-    // discardUnreadBody), and the container closes it with the exchange
-    @SuppressWarnings("java:S2095")
-    private CloseableByteBody createBlockingStreamBody(BodySizeLimits bodySizeLimits) {
-        blockingStreamOpen = true;
         ReadBufferFactory readBufferFactory = byteBodyFactory.readBufferFactory();
         LazyDelegateInputStream stream = new LazyDelegateInputStream(this::openBodyStream);
         Flux<ByteBuffer> chunks = Flux.<ByteBuffer>generate(sink -> {
@@ -615,7 +607,6 @@ public final class DefaultServletHttpRequest<B> implements
                     byte[] chunk = new byte[8192];
                     int n = stream.read(chunk);
                     if (n == -1) {
-                        blockingStreamOpen = false;
                         sink.complete();
                     } else {
                         sink.next(ByteBuffer.wrap(chunk, 0, n));
@@ -637,7 +628,7 @@ public final class DefaultServletHttpRequest<B> implements
      * read inline as well: its fields are decoded from the byte body, see {@link #readUnboundedForm()}.
      */
     private static boolean readsInline(long contentLength, BodySizeLimits bodySizeLimits) {
-        return contentLength > 0 && contentLength <= bodySizeLimits.maxBufferSize();
+        return contentLength > 0 && contentLength <= Math.min(MAX_INLINE_LENGTH, bodySizeLimits.maxBufferSize());
     }
 
     private static boolean readsInline(long contentLength, BodySizeLimits bodySizeLimits, HttpServletRequest request) {
@@ -857,6 +848,28 @@ public final class DefaultServletHttpRequest<B> implements
         return contentType != null && isFormContentType(MediaType.of(contentType));
     }
 
+    private boolean isMultipartForm() {
+        String contentType = contentTypeHeader();
+        return contentType != null && MediaType.of(contentType).matches(MediaType.MULTIPART_FORM_DATA_TYPE);
+    }
+
+    /**
+     * @return Whether an argument of the route that streams the form, e.g. a {@code StreamingFileUpload}, a
+     * {@code Publisher<PartData>} or a {@code MultipartBody}, has claimed it: it registered the field
+     * completer of the route, or a discard of the body it claimed
+     */
+    private boolean isFormClaimedByStreamingArgument() {
+        if (FormFactory.getCompleterOrNull(this) != null) {
+            return true;
+        }
+        try {
+            return delegate.getAttribute(UNCONSUMED_BODY_DISCARDS) != null;
+        } catch (IllegalStateException e) {
+            // the request is no longer active
+            return false;
+        }
+    }
+
     private boolean isUrlEncodedForm() {
         String contentType = contentTypeHeader();
         return contentType != null && MediaType.of(contentType).matches(MediaType.APPLICATION_FORM_URLENCODED_TYPE);
@@ -878,34 +891,114 @@ public final class DefaultServletHttpRequest<B> implements
         if (unboundedForm != null || !mayHaveBody() || !isUrlEncodedForm()) {
             return;
         }
-        this.unboundedForm = decodeForm(readFormBytes());
+        Map<String, List<String>> fields = decodeForm(readFormBytes());
+        Map<String, List<String>> all = new LinkedHashMap<>();
+        delegate.getParameterMap().forEach((name, values) -> all.put(name, new ArrayList<>(Arrays.asList(values))));
+        fields.forEach((name, values) -> all.computeIfAbsent(name, k -> new ArrayList<>(values.size())).addAll(values));
+        this.formFields = fields;
+        this.unboundedForm = all;
+    }
+
+    @Override
+    public @Nullable List<String> getFormValues(String name) {
+        if (isUrlEncodedForm()) {
+            getParameters();
+            Map<String, List<String>> fields = formFields;
+            return fields == null ? List.of() : fields.getOrDefault(name, List.of());
+        }
+        if (!isMultipartForm()) {
+            return null;
+        }
+        // the size limit applies before the container parses the parts, as for the parameters
+        if (bodyTooLarge != null) {
+            throw bodyTooLarge;
+        }
+        // the text parts of that name themselves, each decoded with its own charset or that of the request: the
+        // parameters of the container mix them with the query, which may be in another charset
+        Charset charset = getCharacterEncoding();
+        Collection<Part> parts = bodyStreamOpened ? null : containerParts();
+        return parts != null ? textPartValues(parts, name, charset) : bufferedTextValues(name, charset);
     }
 
     /**
-     * @return The bytes of the URL-encoded form, read within the limits
+     * @return The parts the container parsed, or null for a runtime that does not parse multipart bodies
+     */
+    private @Nullable Collection<Part> containerParts() {
+        try {
+            return ServletParts.parts((HttpServletRequest) delegate(), primaryResponse.getNativeResponse());
+        } catch (UnsupportedOperationException e) {
+            // a runtime that does not parse multipart bodies, e.g. the JDK server: decoded from the byte body
+            return null;
+        } catch (IOException | ServletException e) {
+            throw new InternalServerException("Error reading the multipart form: " + e.getMessage(), e);
+        }
+    }
+
+    private static List<String> textPartValues(Collection<Part> parts, String name, Charset charset) {
+        List<String> values = new ArrayList<>();
+        for (Part part : parts) {
+            if (name.equals(part.getName()) && part.getSubmittedFileName() == null) {
+                values.add(partText(part, charset));
+            }
+        }
+        return values;
+    }
+
+    private List<String> bufferedTextValues(String name, Charset charset) {
+        // e.g. a filter read a copy of the body: the bytes went to the byte body, which the buffer limit bounds
+        MediaType mediaType = getContentType().orElse(MediaType.MULTIPART_FORM_DATA_TYPE);
+        byte[] bytes = buffer(byteBody().split(ByteBody.SplitBackpressureMode.FASTEST));
+        List<String> values = new ArrayList<>();
+        for (BufferedFormDecoder.Field field : BufferedFormDecoder.decode(mediaType, bytes, charset, maxFormFields, maxFileSize)) {
+            if (name.equals(field.metadata().name()) && field.metadata().fileName() == null) {
+                MediaType partType = field.metadata().mediaType();
+                values.add(new String(field.content(), partType == null ? charset : partType.getCharset().orElse(charset)));
+            }
+        }
+        return values;
+    }
+
+    /**
+     * @param part    A text part of a multipart form
+     * @param charset The charset of the request
+     * @return The text of the part, in the charset of its own Content-Type, if it declares one
+     */
+    private static String partText(Part part, Charset charset) {
+        String contentType = part.getContentType();
+        Charset partCharset = contentType == null ? charset : MediaType.of(contentType).getCharset().orElse(charset);
+        try (InputStream in = part.getInputStream()) {
+            return new String(in.readAllBytes(), partCharset);
+        } catch (IOException e) {
+            throw new InternalServerException("Error reading the multipart form: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * @return The bytes of the URL-encoded form, from wherever the body went, within the limits
      */
     private byte[] readFormBytes() {
+        byte[] bytes;
         if (formReadsInline) {
             // a small form with a declared length is the byte body, read on the container thread: decoded from a copy
             // of it, the fields are the same whether the route, a filter or the parameters read it first
             try (CloseableAvailableByteBody copy = ((AvailableByteBody) byteBody()).split()) {
-                return copy.toByteArray();
+                bytes = copy.toByteArray();
             }
         } else if (formCopy != null) {
             // streamed through a ReadListener: decoded from the copy of the body taken for it, within the buffer
             // limit, whether or not a filter read the body first
             CloseableByteBody copy = formCopy;
             formCopy = null;
-            return buffer(copy);
+            bytes = buffer(copy);
         } else if (bodyStreamOpened) {
             // e.g. a filter read a copy of the body: the bytes went to the byte body, the container's stream is
             // consumed, so the form is decoded from a copy of the byte body, which the buffer limit bounds
-            return buffer(byteBody().split(ByteBody.SplitBackpressureMode.FASTEST));
+            bytes = buffer(byteBody().split(ByteBody.SplitBackpressureMode.FASTEST));
         } else {
             // the whole form is held in memory, so it is bounded by the buffer limit. The container's stream is not
             // closed: a container like Undertow would read the rest of the body to its end to close it
             try {
-                return readLimited(delegate.getInputStream(), Math.min(maxBodySize, maxBufferSize));
+                bytes = readLimited(delegate.getInputStream(), Math.min(maxBodySize, maxBufferSize));
             } catch (ContentLengthExceededException e) {
                 // the rest of the body is not drained, the connection is closed instead
                 bodyBeyondDrainLimit = true;
@@ -914,15 +1007,15 @@ public final class DefaultServletHttpRequest<B> implements
                 throw new InternalServerException("Error reading request body: " + e.getMessage(), e);
             }
         }
+        return bytes;
     }
 
     /**
-     * @param bytes The URL-encoded form
-     * @return Its fields after the query parameters the container parsed, in order
+     * @param bytes The bytes of the URL-encoded form
+     * @return The fields of the form, in their order
      */
     private Map<String, List<String>> decodeForm(byte[] bytes) {
         Map<String, List<String>> fields = new LinkedHashMap<>();
-        delegate.getParameterMap().forEach((name, values) -> fields.put(name, new ArrayList<>(Arrays.asList(values))));
         Charset charset = getCharacterEncoding();
         int count = 0;
         for (String pair : new String(bytes, charset).split("&")) {
@@ -1019,10 +1112,11 @@ public final class DefaultServletHttpRequest<B> implements
      * a filter continued with, the request it is a view of
      */
     @Internal
-    @SuppressWarnings("java:S1452") // the types of the exchange of an arbitrary request are not known
-    public static @Nullable ServletExchange<?, ?> exchangeOf(HttpRequest<?> request) {
+    @SuppressWarnings("unchecked")
+    public static @Nullable ServletExchange<HttpServletRequest, HttpServletResponse> exchangeOf(HttpRequest<?> request) {
         if (request instanceof ServletExchange<?, ?> exchange) {
-            return exchange;
+            // the exchanges of this engine are those of the servlet API
+            return (ServletExchange<HttpServletRequest, HttpServletResponse>) exchange;
         }
         if (request instanceof DefaultMutableServletHttpRequest<?> view) {
             return view.servletRequest();
@@ -1074,15 +1168,7 @@ public final class DefaultServletHttpRequest<B> implements
             synchronized (this) {
                 current = byteBody.get();
                 if (current == null) {
-                    if (StreamingBodyRoutes.readsBodyAsStream(this)) {
-                        // the route takes the body as a stream: it is streamed as it arrives rather than read whole
-                        // here, so that a route that fails before it reads the stream, e.g. because another
-                        // argument does not bind, answers without first waiting for a body the client may only
-                        // send once it has the response, as on the Netty server
-                        current = createBlockingStreamBody(new BodySizeLimits(maxBodySize, maxBufferSize));
-                    } else {
-                        current = readInline(this::openBodyStream, byteBodyFactory, delegate.getContentLengthLong());
-                    }
+                    current = readInline(this::openBodyStream, byteBodyFactory, delegate.getContentLengthLong());
                     byteBody.set(current);
                 }
             }
@@ -1157,13 +1243,13 @@ public final class DefaultServletHttpRequest<B> implements
             return Flux.defer(() -> {
                 Collection<Part> parts;
                 try {
-                    parts = ServletParts.parts((HttpServletRequest) delegate());
+                    parts = ServletParts.parts((HttpServletRequest) delegate(), primaryResponse.getNativeResponse());
+                } catch (UnsupportedOperationException e) {
+                    // a runtime that does not parse multipart bodies, e.g. the JDK server: the parts are decoded
+                    // from the byte body, as for a body a filter read
+                    return getRawFormFields(byteBody().move());
                 } catch (IOException | ServletException e) {
                     return Flux.error(e);
-                } catch (UnsupportedOperationException e) {
-                    // a container that does not parse multipart bodies, e.g. the JDK server: the parts are decoded
-                    // from the bytes, as for a copy of the body
-                    return Flux.from(getRawFormFields(byteBody().split(ByteBody.SplitBackpressureMode.FASTEST)));
                 }
                 return Flux.fromIterable(parts)
                     .map(this::toRawFormFieldFromPart);
@@ -1199,7 +1285,17 @@ public final class DefaultServletHttpRequest<B> implements
             return Flux.fromIterable(BufferedFormDecoder.decode(mediaType, bytes, charset, maxFormFields, maxFileSize))
                 .map(field -> new RawFormField(field.metadata(), AvailableByteArrayBody.create(byteBodyFactory.readBufferFactory().adapt(field.content()))));
         }
-        Flux<RawFormField> fields = Mono.fromCompletionStage(() -> byteBody.buffer())
+        return Mono.defer(() -> {
+                // the body completes on the thread of the container that read its end: the fields are emitted in
+                // the propagated context of the subscriber, e.g. the route, as they are on the Netty server
+                PropagatedContext context = PropagatedContext.getOrEmpty();
+                return Mono.fromCompletionStage(byteBody.buffer())
+                    .publishOn(Schedulers.fromExecutor(command -> {
+                        try (PropagatedContext.Scope ignored = context.propagate()) {
+                            command.run();
+                        }
+                    }));
+            })
             .flatMapMany(buffered -> {
                 byte[] bytes;
                 try (buffered) {
@@ -1209,9 +1305,6 @@ public final class DefaultServletHttpRequest<B> implements
                     .map(field -> new RawFormField(field.metadata(), AvailableByteArrayBody.create(byteBodyFactory.readBufferFactory().adapt(field.content()))));
             })
             .doOnDiscard(RawFormField.class, RawFormField::close);
-        // the body is buffered by the thread of the container that reads it, which has no context: the fields are
-        // emitted with the context of the subscriber, as when the container parsed the form on the request thread
-        return Flux.defer(() -> ReactivePropagation.propagate(PropagatedContext.getOrEmpty(), fields));
     }
 
     @Override
@@ -1231,14 +1324,14 @@ public final class DefaultServletHttpRequest<B> implements
     @Override
     public void discardUnreadBody(Runnable then) {
         ServletStreamPublisher publisher = streamPublisher;
-        if (publisher == null && (!mayHaveBody() || (bodyStreamOpened && delegate.isAsyncSupported()))) {
-            // no body, or one read inline: the container drops what is left of a small body itself
+        if ((publisher == null && (!mayHaveBody() || (bodyStreamOpened && delegate.isAsyncSupported())))
+            || ServletParts.closesConnection(delegate)) {
+            // no body, one read inline, or parts the container refused: the container drops what is left itself
             then.run();
             return;
         }
         if (bodyTooLarge != null || bodyBeyondDrainLimit) {
-            // what is left is known to exceed the drain limit: the client is told the connection closes, and it is
-            // closed once the response went out, rather than read to its end
+            // what is left exceeds the drain limit: the connection is closed after the response instead of drained
             closeConnection(bodyTooLarge != null ? bodyTooLarge : new ContentLengthExceededException(maxBodySize, maxBodySize + 1));
             then.run();
             return;
@@ -1253,10 +1346,8 @@ public final class DefaultServletHttpRequest<B> implements
     }
 
     /**
-     * Drops a body with a declared length within the buffer limit that was to be read inline and that nobody read:
-     * what has arrived is dropped on this thread, and the rest, if any, once the response is sent, on the IO
-     * executor rather than on this thread, which may be the one completing the response, within the drain timeout.
-     * Its stream is never closed: a container like Undertow would read the rest of the body to its end to close it.
+     * Drops an unread inline body: what has arrived on this thread, the rest after the response on the IO executor,
+     * within the drain timeout. Its stream is never closed: Undertow would read the body to its end to close it.
      */
     private void discardInlineBody(Runnable then) {
         ServletInputStream in;
@@ -1285,21 +1376,34 @@ public final class DefaultServletHttpRequest<B> implements
         Disposable timeout = Mono.delay(Duration.ofMillis(drainTimeoutMillis)).subscribe(ignored -> {
             if (done.compareAndSet(false, true)) {
                 // closing the connection also ends the read blocked on the IO executor
-                closeConnection(new TimeoutException("The unread body of the request was not received within " + drainTimeoutMillis + "ms"));
+                closeConnection(drainTimedOut());
                 then.run();
             }
         });
         long left = remaining;
-        ioExecutor.execute(() -> {
-            boolean complete = drop(in, left);
-            if (done.compareAndSet(false, true)) {
-                timeout.dispose();
-                if (!complete) {
-                    closeConnection(new ContentLengthExceededException(maxBodySize, maxBodySize + 1));
-                }
-                then.run();
+        try {
+            ioExecutor.execute(() -> endDrain(done, timeout, drop(in, left) ? null : new ContentLengthExceededException(maxBodySize, maxBodySize + 1), then));
+        } catch (RejectedExecutionException e) {
+            // the executor is stopping: the connection is closed rather than kept for the drain timeout
+            endDrain(done, timeout, e, then);
+        }
+    }
+
+    private void endDrain(AtomicBoolean done, Disposable timeout, @Nullable Throwable closeReason, Runnable then) {
+        if (done.compareAndSet(false, true)) {
+            timeout.dispose();
+            if (closeReason != null) {
+                closeConnection(closeReason);
             }
-        });
+            then.run();
+        }
+    }
+
+    /**
+     * @return Why the connection is closed when the unread body did not arrive within the drain timeout
+     */
+    private static TimeoutException drainTimedOut() {
+        return new TimeoutException("The unread body of the request was not received within " + drainTimeoutMillis + "ms");
     }
 
     /**
@@ -1327,6 +1431,13 @@ public final class DefaultServletHttpRequest<B> implements
      * timeout: past either, the connection is closed instead.
      */
     private void discardAsync(ServletStreamPublisher publisher, Runnable then) {
+        if (ServletConnectionAborter.dropsUnreadBody(aborters, delegate, primaryResponse.getNativeResponse())) {
+            // e.g. Tomcat closed the input once the response wrote its whole length: it drops the rest itself, and
+            // nothing reads the input any more, e.g. once the byte body is cancelled
+            publisher.leaveToContainer();
+            then.run();
+            return;
+        }
         // done once the body was dropped, the drain failed or timed out; the lock keeps the response from being
         // committed below while it completes
         AtomicBoolean done = new AtomicBoolean();
@@ -1339,10 +1450,7 @@ public final class DefaultServletHttpRequest<B> implements
                         return;
                     }
                 }
-                Disposable timer = timeout.get();
-                if (timer != null) {
-                    timer.dispose();
-                }
+                dispose(timeout.get());
                 if (publisher.isDiscardIncomplete()) {
                     closeConnection(new ContentLengthExceededException(maxBodySize, maxBodySize + 1));
                 }
@@ -1370,15 +1478,18 @@ public final class DefaultServletHttpRequest<B> implements
                     return;
                 }
             }
-            closeConnection(new TimeoutException("The unread body of the request was not received within " + drainTimeoutMillis + "ms"));
+            closeConnection(drainTimedOut());
             then.run();
         }));
         if (done.get()) {
             // dropped meanwhile, before the timer was set
-            Disposable timer = timeout.get();
-            if (timer != null) {
-                timer.dispose();
-            }
+            dispose(timeout.get());
+        }
+    }
+
+    private static void dispose(@Nullable Disposable timer) {
+        if (timer != null) {
+            timer.dispose();
         }
     }
 
@@ -1390,16 +1501,29 @@ public final class DefaultServletHttpRequest<B> implements
         // the body is read on this thread, the container's, as the container itself would before reusing the
         // connection: a server like the JDK one otherwise drops the connection while the client is still sending it
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(drainTimeoutMillis);
-        try (InputStream in = delegate.getInputStream()) {
-            if (blockingStreamOpen) {
-                // a read of the streamed body on the IO executor may hold what arrived and wait for the rest, which
-                // the client may only send once it has the response: the response goes out before the first read
-                commitResponse();
+        // a read blocked on a client that sends nothing more does not see the deadline: when it passes, the
+        // connection is dropped, and the reading thread interrupted, which ends a read from an interruptible
+        // channel, as the JDK server reads, by closing it. Committing the response may read already: the JDK
+        // server drains the rest of the body when a response without a body is sent
+        AtomicBoolean drained = new AtomicBoolean();
+        Thread reader = Thread.currentThread();
+        Object lock = new Object();
+        Disposable timeout = Mono.delay(Duration.ofMillis(drainTimeoutMillis)).subscribe(ignored -> {
+            synchronized (lock) {
+                if (!drained.compareAndSet(false, true)) {
+                    return;
+                }
+                reader.interrupt();
             }
+            abortResponse(drainTimedOut());
+        });
+        // the response goes out before any read: a read waits for the client, which may wait for the response
+        // before it sends the rest of the body. The streaming body may also still have a read on the IO executor,
+        // which a container like the JDK one serializes with the reads below
+        commitResponse();
+        try (InputStream in = delegate.getInputStream()) {
             // a body read inline is already at its end: the buffer is only allocated when something is left
             if (in.read() != -1) {
-                // something is left: the response goes out first, so that draining the body does not delay it
-                commitResponse();
                 byte[] buffer = new byte[8192];
                 long dropped = 1;
                 int n;
@@ -1409,6 +1533,16 @@ public final class DefaultServletHttpRequest<B> implements
             }
         } catch (IOException | RuntimeException e) {
             LOG.debug("Failed to drop the unread body of request [{} - {}]", getMethodName(), getUri(), e);
+        } finally {
+            synchronized (lock) {
+                if (drained.compareAndSet(false, true)) {
+                    timeout.dispose();
+                } else {
+                    // the interrupt of the timeout ended the drain: the thread of the container goes on as usual
+                    boolean interrupted = Thread.interrupted();
+                    LOG.debug("The drain of request [{} - {}] timed out, interrupted: {}", getMethodName(), getUri(), interrupted);
+                }
+            }
         }
         then.run();
     }
@@ -1686,6 +1820,34 @@ public final class DefaultServletHttpRequest<B> implements
          * wrapped: the container's are read-only, so they are copied on the first change.
          */
         private @Nullable Map<String, List<String>> changed;
+        /**
+         * The parameters of the query string, for a multipart form that a streaming argument reads.
+         */
+        private @Nullable Map<String, List<String>> query;
+
+        /**
+         * The parameters of the query string alone, when the body is a multipart form that a streaming argument
+         * of the route (e.g. a {@code StreamingFileUpload}) has claimed: asking the container for its parameters
+         * would have it parse the whole form first, so that, e.g., a query value that fails to bind would only be
+         * rejected once the client sent all of the body, which it may only send once it has that answer.
+         *
+         * @return The parameters of the query string, or {@code null} to ask the container
+         */
+        private @Nullable Map<String, List<String>> queryOnly() {
+            Map<String, List<String>> q = query;
+            if (q != null) {
+                return q;
+            }
+            if (bodyStreamOpened || !isMultipartForm() || !isFormClaimedByStreamingArgument()) {
+                return null;
+            }
+            String queryString = delegate.getQueryString();
+            q = queryString == null || queryString.isEmpty()
+                ? Map.of()
+                : new QueryStringDecoder(queryString, getCharacterEncoding(), false).parameters();
+            query = q;
+            return q;
+        }
 
         @Override
         public MutableHttpParameters add(CharSequence name, List<CharSequence> values) {
@@ -1715,7 +1877,7 @@ public final class DefaultServletHttpRequest<B> implements
                 List<String> values = copy.get(name);
                 return values == null ? null : values.toArray(String[]::new);
             }
-            Map<String, List<String>> form = unboundedForm;
+            Map<String, List<String>> form = unboundedForm != null ? unboundedForm : queryOnly();
             if (form != null) {
                 List<String> values = form.get(name);
                 return values == null ? null : values.toArray(String[]::new);
@@ -1745,7 +1907,7 @@ public final class DefaultServletHttpRequest<B> implements
             if (copy != null) {
                 return copy.keySet();
             }
-            Map<String, List<String>> form = unboundedForm;
+            Map<String, List<String>> form = unboundedForm != null ? unboundedForm : queryOnly();
             if (form != null) {
                 return form.keySet();
             }

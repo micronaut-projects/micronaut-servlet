@@ -31,17 +31,23 @@ import java.util.function.Supplier;
  * most {@code maxConcurrentMessages} at the same time, in the order they were read.
  *
  * <p>At most {@code maxPendingMessages} wait for their turn, {@code 0} for no limit. Jakarta
- * WebSocket has no way to stop reading, so once that many wait, the thread of the container that
- * delivers the next message waits until there is room: the container reads nothing meanwhile,
- * the pings and the close included, like the Netty server holds them back. A client that drops
- * the connection meanwhile is noticed once there is room again, not at once like on Netty, which
- * reads on without decoding.</p>
+ * WebSocket has no way to stop reading undecoded like the Netty server, so the container keeps
+ * reading past the limit into a bounded overflow of {@value #OVERFLOW_MESSAGES} messages, which
+ * are handled in their turn, like the others. The thread of the container that delivers a
+ * message never waits for a handler: the pings and the close are read meanwhile, and a client
+ * that drops the connection is noticed at once, even while a handler stays pending. A message
+ * past the overflow is refused, and the endpoint closes the connection.</p>
  *
  * @author Denis Stepanov
- * @since 6.2.3
+ * @since 6.3.0
  */
 @Internal
 final class RouteMessageQueue {
+
+    /**
+     * How many messages are read past {@code maxPendingMessages} before a message is refused.
+     */
+    static final int OVERFLOW_MESSAGES = 16;
 
     private final int maxConcurrentMessages;
     private final int maxPendingMessages;
@@ -76,27 +82,23 @@ final class RouteMessageQueue {
     }
 
     /**
-     * A message was read: it is handled in its turn. Waits while the pending messages are full.
+     * A message was read: it is handled in its turn, unless the pending messages and their overflow are full.
      *
      * @param message Handles the message, the flow completes when it is done with
+     * @return {@code false} if the message was refused because the overflow is full: the connection is to be closed
      */
-    void offer(Supplier<ExecutionFlow<?>> message) {
+    boolean offer(Supplier<ExecutionFlow<?>> message) {
         synchronized (this) {
-            while (!closed && maxPendingMessages > 0 && pending.size() >= maxPendingMessages) {
-                try {
-                    wait();
-                } catch (InterruptedException e) {
-                    // e.g. the container stops: the message is not handled
-                    Thread.currentThread().interrupt();
-                    return;
-                }
-            }
             if (closed) {
-                return;
+                return true;
+            }
+            if (maxPendingMessages > 0 && pending.size() >= (long) maxPendingMessages + OVERFLOW_MESSAGES) {
+                return false;
             }
             pending.add(message);
         }
         drain();
+        return true;
     }
 
     /**
@@ -119,8 +121,6 @@ final class RouteMessageQueue {
             closed = true;
             List<Supplier<ExecutionFlow<?>>> waiting = new ArrayList<>(pending);
             pending.clear();
-            // a container thread that waits for room delivers nothing
-            notifyAll();
             return waiting;
         }
     }
@@ -147,8 +147,6 @@ final class RouteMessageQueue {
         Supplier<ExecutionFlow<?>> next = pending.poll();
         if (next != null) {
             handling++;
-            // a container thread that waits for room delivers its message
-            notifyAll();
         }
         return next;
     }
