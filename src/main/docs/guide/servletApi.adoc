@@ -41,3 +41,26 @@ snippet::io.micronaut.servlet.docs.servletapi.DocsController[tags="multipart", i
 <5> You can receive the raw `jakarta.servlet.http.Part`
 <6> You can receive Micronaut's `CompletedPart` interface which works with Netty too
 
+
+=== LiveReload in Development Mode
+
+When the development launcher runs the application with a LiveReload server, Micronaut's own routes get the LiveReload client script in their HTML pages. On the servlet runtimes (Jetty, Tomcat and Undertow) a servlet filter adds the same script tag to the HTML pages that plain servlets, servlet filters and the container write too, so that they reload in the browser as Micronaut's pages do. The tag goes before the page's last closing `</body>` tag; the page is sent with `Cache-Control: no-store` and a `Content-Length` that counts the tag. A page that carries the tag already, because Micronaut added it, gets it once. With `micronaut.server.jetty.native-static-resources` enabled, the HTML pages Jetty serves itself from its own static resource handler get the script as well.
+
+The filter exists only in development mode and does nothing in production. To leave every page as written, turn the injection off in the development manifest:
+
+[configuration]
+----
+micronaut.dev.livereload.inject-script: false
+----
+
+The filter holds an HTML page back until the request completes, so that it can add the tag. A response is sent as written, without the script, when:
+
+* it is not `text/html`, its status is not `200`, or it is the response to a `HEAD` request or a WebSocket upgrade
+* it declares a `Content-Encoding` other than `identity`, such as a compressed body, or a `Transfer-Encoding`
+* it declares a `Content-Security-Policy`, in a header or in a `<meta http-equiv>` element of the page, which would block the script
+* the page has no closing `</body>` tag, or is flushed or committed before it, as a streamed page is
+* it is written without blocking, through a `WriteListener`
+* the page grows past 8 MiB
+* it belongs to an asynchronous request that is dispatched, or that the container completes on a timeout or an error, rather than one completed through its `AsyncContext`
+
+The page is searched as bytes, so only pages in an ASCII-compatible charset, such as UTF-8 or ISO-8859-1, get the script. An error (`sendError`) or a redirect that clears the buffer drops the page held back, as the container would.

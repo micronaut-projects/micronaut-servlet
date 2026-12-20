@@ -32,6 +32,8 @@ Static resources configured with `micronaut.router.static-resources` are served 
 micronaut.server.jetty.native-static-resources: true
 ----
 
+In development mode the HTML pages Jetty's `ResourceHandler` serves get the LiveReload script, as the servlet's pages do; see <<servletApi, LiveReload in Development Mode>>.
+
 === Access Log Configuration
 
 To configure the https://eclipse.dev/jetty/documentation/jetty-12/programming-guide/index.html#pg-server-http-request-logging[Jetty Access Log]:

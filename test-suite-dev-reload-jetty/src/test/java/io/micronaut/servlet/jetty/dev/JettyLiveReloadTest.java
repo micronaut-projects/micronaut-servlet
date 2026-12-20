@@ -64,6 +64,9 @@ class JettyLiveReloadTest {
                 response.headers().firstValue("content-length").ifPresent(length ->
                     assertEquals(response.body().length, Integer.parseInt(length), path));
             }
+            // the length the servlet sets is served, counting the script
+            assertEquals(String.valueOf(expected.getBytes(StandardCharsets.UTF_8).length),
+                get(client, port, "/plain-stream").headers().firstValue("content-length").orElse(null));
 
             for (String path : new String[] {"/plain-json", "/site/notes.txt"}) {
                 HttpResponse<byte[]> response = get(client, port, path);
@@ -97,10 +100,18 @@ class JettyLiveReloadTest {
             ));
             harness.manifest("micronaut.dev.livereload.port", "0");
             JettyApp.liveReloadSources(harness);
+            // past the 8 MiB a page is held back for
+            String large = "<html><body>" + "a".repeat(8 * 1024 * 1024) + "</body></html>";
+            harness.resource("site/large.html", large);
             harness.start();
             int liveReloadPort = harness.runtime().liveReload().map(LiveReloadServer::port).orElseThrow();
             String expected = JettyApp.PAGE.replace("</body>", io.micronaut.dev.livereload.LiveReloadScript.tag(liveReloadPort) + "</body>");
             HttpClient client = HttpClient.newHttpClient();
+
+            // a page too large to hold back is sent as Jetty writes it, what was held first
+            HttpResponse<byte[]> largePage = get(client, port, "/site/large.html");
+            assertEquals(200, largePage.statusCode());
+            assertEquals(large, new String(largePage.body(), StandardCharsets.UTF_8));
 
             HttpResponse<byte[]> page = get(client, port, "/site/index.html");
             assertEquals(200, page.statusCode());

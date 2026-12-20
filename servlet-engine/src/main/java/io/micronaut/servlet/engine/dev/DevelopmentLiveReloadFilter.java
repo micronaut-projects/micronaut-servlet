@@ -19,6 +19,7 @@ import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.env.DevelopmentActive;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.dev.DevRuntime;
+import jakarta.inject.Inject;
 import jakarta.servlet.AsyncContext;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
@@ -43,10 +44,20 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.Writer;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
 import java.nio.charset.Charset;
+import java.nio.charset.CharsetEncoder;
+import java.nio.charset.CoderResult;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 /**
  * Adds the LiveReload client script to the HTML pages of the servlet container in development mode, as
@@ -87,13 +98,21 @@ public final class DevelopmentLiveReloadFilter implements Filter {
     private static final String APPLIED = DevelopmentLiveReloadFilter.class.getName() + ".applied";
     private static final String CONTENT_LENGTH = "Content-Length";
 
-    private final DevRuntime runtime;
+    private final Supplier<byte @Nullable []> tags;
 
     /**
      * @param runtime The development runtime
      */
+    @Inject
     DevelopmentLiveReloadFilter(DevRuntime runtime) {
-        this.runtime = runtime;
+        this(() -> LiveReloadScript.tag(runtime));
+    }
+
+    /**
+     * @param tags The tag the pages get, or null when none does, asked for on each request
+     */
+    DevelopmentLiveReloadFilter(Supplier<byte @Nullable []> tags) {
+        this.tags = tags;
     }
 
     private static boolean isWebSocketUpgrade(HttpServletRequest request) {
@@ -105,7 +124,7 @@ public final class DevelopmentLiveReloadFilter implements Filter {
 
     @Override
     public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain) throws IOException, ServletException {
-        byte[] tag = LiveReloadScript.tag(runtime);
+        byte[] tag = tags.get();
         if (tag == null
             || !(req instanceof HttpServletRequest request)
             || !(res instanceof HttpServletResponse response)
@@ -275,36 +294,100 @@ public final class DevelopmentLiveReloadFilter implements Filter {
 
     /**
      * Encodes what is written to it into the stream at once, so that no character waits in an encoder's buffer for a
-     * flush that a container completing the response would not make; a high surrogate waits for its low one.
+     * flush that a container completing the response would not make; a high surrogate waits for its low one. One
+     * encoder serves every write, so that a charset that starts with a byte-order mark, as UTF-16 does, writes it once.
      */
     private static final class EncodingWriter extends Writer {
+        private static final int CHUNK = 8192;
         private final ServletOutputStream stream;
         private final Charset charset;
+        private final CharsetEncoder encoder;
         private char pendingHighSurrogate;
+        private boolean ended;
 
         EncodingWriter(ServletOutputStream stream, Charset charset) {
             this.stream = stream;
             this.charset = charset;
+            // as String.getBytes does, a character the charset cannot encode becomes its replacement
+            this.encoder = charset.newEncoder()
+                .onMalformedInput(CodingErrorAction.REPLACE)
+                .onUnmappableCharacter(CodingErrorAction.REPLACE);
+        }
+
+        /**
+         * @return The charset the writer encodes with
+         */
+        Charset charset() {
+            return charset;
         }
 
         @Override
         public void write(char[] cbuf, int off, int len) throws IOException {
-            if (len == 0) {
+            if (len == 0 || ended) {
                 return;
             }
-            StringBuilder chars = new StringBuilder(len + 1);
+            CharBuffer chars;
             if (pendingHighSurrogate != 0) {
-                chars.append(pendingHighSurrogate);
+                chars = CharBuffer.allocate(len + 1);
+                chars.put(pendingHighSurrogate).put(cbuf, off, len).flip();
                 pendingHighSurrogate = 0;
+            } else {
+                chars = CharBuffer.wrap(cbuf, off, len);
             }
-            chars.append(cbuf, off, len);
-            char last = chars.charAt(chars.length() - 1);
-            if (Character.isHighSurrogate(last)) {
-                pendingHighSurrogate = last;
-                chars.setLength(chars.length() - 1);
+            encode(chars, false);
+            // the encoder leaves a high surrogate at the end of the input for the low one the next write brings
+            if (chars.hasRemaining()) {
+                pendingHighSurrogate = chars.get();
             }
-            if (!chars.isEmpty()) {
-                stream.write(chars.toString().getBytes(charset));
+        }
+
+        /**
+         * Hands the stream the encoder's last bytes, without flushing it: the response completes as the container
+         * completes it.
+         *
+         * @throws IOException If the stream cannot take them
+         */
+        void end() throws IOException {
+            if (ended) {
+                return;
+            }
+            ended = true;
+            CharBuffer chars = pendingHighSurrogate != 0 ? CharBuffer.wrap(new char[] {pendingHighSurrogate}) : CharBuffer.allocate(0);
+            pendingHighSurrogate = 0;
+            encode(chars, true);
+        }
+
+        /**
+         * Drops what the encoder still waits on, and anything written after: the body it belongs to was dropped.
+         */
+        void abandon() {
+            ended = true;
+            pendingHighSurrogate = 0;
+        }
+
+        private void encode(CharBuffer chars, boolean endOfInput) throws IOException {
+            int estimate = (int) Math.min(CHUNK, (long) Math.ceil(chars.remaining() * (double) encoder.maxBytesPerChar()) + 8);
+            ByteBuffer bytes = ByteBuffer.allocate(estimate);
+            CoderResult result = encoder.encode(chars, bytes, endOfInput);
+            while (result.isOverflow()) {
+                drain(bytes);
+                result = encoder.encode(chars, bytes, endOfInput);
+            }
+            if (result.isError()) {
+                result.throwException();
+            }
+            if (endOfInput) {
+                while (encoder.flush(bytes).isOverflow()) {
+                    drain(bytes);
+                }
+            }
+            drain(bytes);
+        }
+
+        private void drain(ByteBuffer bytes) throws IOException {
+            if (bytes.position() > 0) {
+                stream.write(bytes.array(), 0, bytes.position());
+                bytes.clear();
             }
         }
 
@@ -315,6 +398,7 @@ public final class DevelopmentLiveReloadFilter implements Filter {
 
         @Override
         public void close() throws IOException {
+            end();
             stream.close();
         }
     }
@@ -329,14 +413,55 @@ public final class DevelopmentLiveReloadFilter implements Filter {
         /**
          * The length set while the body is held back or not decided upon, or -1.
          */
-        private long contentLength = -1;
+        private long contentLength;
         private @Nullable HoldingStream stream;
         private @Nullable PrintWriter writer;
+        private @Nullable EncodingWriter encoding;
         private boolean finishing;
+        /**
+         * Whether the application writes the response without blocking, which a reset does not undo.
+         */
+        private boolean nonBlocking;
 
         InjectingResponse(HttpServletResponse response, byte[] tag) {
             super(response);
             this.tag = tag;
+            // a length set before the response was wrapped is held back as one set after
+            this.contentLength = parseLength(response.getHeader(CONTENT_LENGTH));
+        }
+
+        @Override
+        public void setCharacterEncoding(String charset) {
+            // as the container's writer does, the writer keeps the charset it was handed until the response is reset
+            if (encoding == null) {
+                super.setCharacterEncoding(charset);
+            }
+        }
+
+        @Override
+        public void setCharacterEncoding(Charset charset) {
+            if (encoding == null) {
+                super.setCharacterEncoding(charset);
+            }
+        }
+
+        @Override
+        public void setContentType(String type) {
+            super.setContentType(type);
+            EncodingWriter e = encoding;
+            if (e != null) {
+                // the type may change, the charset not
+                super.setCharacterEncoding(e.charset().name());
+            }
+        }
+
+        @Override
+        public void setLocale(Locale loc) {
+            super.setLocale(loc);
+            EncodingWriter e = encoding;
+            if (e != null) {
+                super.setCharacterEncoding(e.charset().name());
+            }
         }
 
         @Override
@@ -408,6 +533,32 @@ public final class DevelopmentLiveReloadFilter implements Filter {
         }
 
         @Override
+        public Collection<String> getHeaders(String name) {
+            if (CONTENT_LENGTH.equalsIgnoreCase(name) && mode != Mode.PASSTHROUGH) {
+                return contentLength >= 0 ? List.of(String.valueOf(contentLength)) : List.of();
+            }
+            return super.getHeaders(name);
+        }
+
+        @Override
+        public Collection<String> getHeaderNames() {
+            Collection<String> names = super.getHeaderNames();
+            if (mode == Mode.PASSTHROUGH) {
+                return names;
+            }
+            Set<String> held = new LinkedHashSet<>();
+            for (String name : names) {
+                if (!CONTENT_LENGTH.equalsIgnoreCase(name)) {
+                    held.add(name);
+                }
+            }
+            if (contentLength >= 0) {
+                held.add(CONTENT_LENGTH);
+            }
+            return held;
+        }
+
+        @Override
         public ServletOutputStream getOutputStream() throws IOException {
             if (writer != null) {
                 throw new IllegalStateException("getWriter() has already been called for this response");
@@ -436,12 +587,14 @@ public final class DevelopmentLiveReloadFilter implements Filter {
                 return super.getWriter();
             }
             // as the container's writer would, the content type declares the charset the writer encodes with
-            String encoding = getCharacterEncoding();
-            String charset = encoding != null ? encoding : StandardCharsets.ISO_8859_1.name();
+            String declared = getCharacterEncoding();
+            String charset = declared != null ? declared : StandardCharsets.ISO_8859_1.name();
             super.setCharacterEncoding(charset);
             HoldingStream holding = new HoldingStream();
+            EncodingWriter e = new EncodingWriter(holding, Charset.forName(charset));
             stream = holding;
-            writer = new PrintWriter(new EncodingWriter(holding, Charset.forName(charset)));
+            encoding = e;
+            writer = new PrintWriter(e);
             return writer;
         }
 
@@ -462,10 +615,15 @@ public final class DevelopmentLiveReloadFilter implements Filter {
 
         @Override
         public void reset() {
+            // throws if the response is committed, leaving it as it is
             super.reset();
             buffer.reset();
             contentLength = -1;
-            if (mode == Mode.BUFFERING) {
+            // the application may pick the writer or the stream, and the charset, again
+            stream = null;
+            writer = null;
+            encoding = null;
+            if (!nonBlocking) {
                 mode = Mode.UNDECIDED;
             }
         }
@@ -494,20 +652,39 @@ public final class DevelopmentLiveReloadFilter implements Filter {
             super.sendRedirect(location);
         }
 
+        @Override
+        public void sendRedirect(String location, int sc) throws IOException {
+            discard();
+            super.sendRedirect(location, sc);
+        }
+
+        @Override
+        public void sendRedirect(String location, boolean clearBuffer) throws IOException {
+            beforeRedirect(clearBuffer);
+            super.sendRedirect(location, clearBuffer);
+        }
+
+        @Override
+        public void sendRedirect(String location, int sc, boolean clearBuffer) throws IOException {
+            beforeRedirect(clearBuffer);
+            super.sendRedirect(location, sc, clearBuffer);
+        }
+
         /**
          * Sends what is held back, with the tag if it can go in, once the request completes.
          *
          * @throws IOException If the page cannot be sent
          */
         void finish() throws IOException {
-                if (finishing) {
+            if (finishing) {
                 return;
             }
             finishing = true;
-            PrintWriter w = writer;
-            if (w != null) {
-                // the writer's encoder hands its last bytes to the stream, which holds them while finishing
-                w.flush();
+            EncodingWriter e = encoding;
+            if (e != null) {
+                // the writer's encoder hands its last bytes to the stream without flushing it: a response the
+                // application did not flush is left for the container, or an enclosing filter, to complete
+                e.end();
             }
             if (mode == Mode.BUFFERING) {
                 send(true);
@@ -517,16 +694,50 @@ public final class DevelopmentLiveReloadFilter implements Filter {
         }
 
         private void discard() {
+            EncodingWriter e = encoding;
+            if (e != null) {
+                // a character the encoder still waits on goes with the page
+                e.abandon();
+            }
             buffer.reset();
             contentLength = -1;
             mode = Mode.PASSTHROUGH;
         }
 
+        /**
+         * Drops what is held back for a redirect that replaces the body, or sends it for one that keeps it.
+         */
+        private void beforeRedirect(boolean clearBuffer) throws IOException {
+            if (clearBuffer) {
+                discard();
+            } else {
+                EncodingWriter e = encoding;
+                if (e != null) {
+                    // the body kept is complete: the encoder hands over its last bytes before the redirect commits
+                    e.end();
+                }
+                passthrough();
+            }
+        }
+
         private void headerSet(String name) {
-            if (mode == Mode.BUFFERING && ("Content-Encoding".equalsIgnoreCase(name) || "Transfer-Encoding".equalsIgnoreCase(name))) {
+            if (mode == Mode.BUFFERING
+                && ("Transfer-Encoding".equalsIgnoreCase(name) || ("Content-Encoding".equalsIgnoreCase(name) && !isIdentity()))) {
                 // encoded or streamed after all; a policy set late is checked as the page is sent
                 release();
             }
+        }
+
+        /**
+         * Whether every content coding the response declares leaves the page as it is.
+         */
+        private boolean isIdentity() {
+            for (String coding : super.getHeaders("Content-Encoding")) {
+                if (!LiveReloadScript.isIdentity(coding)) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private boolean knownNotHtml() {
@@ -552,7 +763,7 @@ public final class DevelopmentLiveReloadFilter implements Filter {
         private boolean eligible() {
             return getStatus() == HttpServletResponse.SC_OK
                 && LiveReloadScript.isHtml(getContentType())
-                && LiveReloadScript.isIdentity(super.getHeader("Content-Encoding"))
+                && isIdentity()
                 && !super.containsHeader("Content-Security-Policy")
                 && !super.containsHeader("Transfer-Encoding");
         }
@@ -576,13 +787,24 @@ public final class DevelopmentLiveReloadFilter implements Filter {
                 return;
             }
             mode = Mode.PASSTHROUGH;
-            if (contentLength >= 0 && !isCommitted()) {
-                super.setContentLengthLong(contentLength);
+            if (!isCommitted()) {
+                applyLength(contentLength);
             }
             if (buffer.size() > 0) {
-                byte[] held = buffer.toByteArray();
+                buffer.writeTo(super.getOutputStream());
                 buffer.reset();
-                super.getOutputStream().write(held);
+            }
+        }
+
+        /**
+         * Sets the length held back on the response, or removes one set before it was wrapped that the application
+         * removed meanwhile.
+         */
+        private void applyLength(long length) {
+            if (length >= 0) {
+                super.setContentLengthLong(length);
+            } else if (super.containsHeader(CONTENT_LENGTH)) {
+                super.setContentLengthLong(-1);
             }
         }
 
@@ -602,8 +824,8 @@ public final class DevelopmentLiveReloadFilter implements Filter {
             if (!isCommitted()) {
                 if (contentLength >= 0) {
                     super.setContentLengthLong(contentLength + tag.length);
-                } else if (complete) {
-                    super.setContentLengthLong(injected.length);
+                } else {
+                    applyLength(complete ? injected.length : -1);
                 }
                 super.setHeader("Cache-Control", "no-store");
             }
@@ -652,11 +874,12 @@ public final class DevelopmentLiveReloadFilter implements Filter {
                     decide();
                 }
                 if (mode == Mode.BUFFERING) {
-                    buffer.write(b, off, len);
-                    if (buffer.size() > LiveReloadScript.MAX_BUFFERED) {
-                        passthrough();
+                    if (buffer.size() + (long) len <= LiveReloadScript.MAX_BUFFERED) {
+                        buffer.write(b, off, len);
+                        return;
                     }
-                    return;
+                    // too large to hold back: what is held goes first, then the bytes written, without a copy
+                    passthrough();
                 }
                 InjectingResponse.super.getOutputStream().write(b, off, len);
             }
@@ -701,6 +924,7 @@ public final class DevelopmentLiveReloadFilter implements Filter {
             public void setWriteListener(WriteListener writeListener) {
                 try {
                     // a response written asynchronously is streamed
+                    nonBlocking = true;
                     passthrough();
                     InjectingResponse.super.getOutputStream().setWriteListener(writeListener);
                 } catch (IOException e) {

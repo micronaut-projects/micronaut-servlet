@@ -103,7 +103,7 @@ final class DevelopmentJettyLiveReload implements BeanCreatedEventListener<Serve
      */
     private static final class InjectingResponse extends Response.Wrapper {
         private final byte[] tag;
-        private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        private final HeldBytes buffer = new HeldBytes();
         private @Nullable Boolean holding;
 
         InjectingResponse(Request request, Response response, byte[] tag) {
@@ -120,17 +120,24 @@ final class DevelopmentJettyLiveReload implements BeanCreatedEventListener<Serve
                 super.write(last, content, callback);
                 return;
             }
-            if (content != null && content.hasRemaining()) {
-                byte[] bytes = new byte[content.remaining()];
-                content.get(bytes);
-                buffer.write(bytes, 0, bytes.length);
-            }
-            if (buffer.size() > LiveReloadScript.MAX_BUFFERED) {
+            int incoming = content != null ? content.remaining() : 0;
+            if (buffer.size() + (long) incoming > LiveReloadScript.MAX_BUFFERED) {
+                // too large to hold back: what is held goes first, then the content written, neither copied
                 holding = false;
-                byte[] held = buffer.toByteArray();
-                buffer.reset();
-                super.write(last, ByteBuffer.wrap(held), callback);
-            } else if (last) {
+                if (buffer.size() == 0) {
+                    super.write(last, content, callback);
+                } else {
+                    super.write(false, buffer.view(), Callback.from(() -> {
+                        buffer.reset();
+                        super.write(last, content, callback);
+                    }, callback::failed));
+                }
+                return;
+            }
+            if (content != null && content.hasRemaining()) {
+                buffer.write(content);
+            }
+            if (last) {
                 send(callback);
             } else {
                 callback.succeeded();
@@ -170,6 +177,27 @@ final class DevelopmentJettyLiveReload implements BeanCreatedEventListener<Serve
                 && LiveReloadScript.isHtml(getHeaders().get(HttpHeader.CONTENT_TYPE))
                 && LiveReloadScript.isIdentity(getHeaders().get(HttpHeader.CONTENT_ENCODING))
                 && !getHeaders().contains("Content-Security-Policy");
+        }
+
+        /**
+         * The bytes held back, which can be written from where they are.
+         */
+        private static final class HeldBytes extends ByteArrayOutputStream {
+
+            void write(ByteBuffer content) {
+                if (content.hasArray()) {
+                    write(content.array(), content.arrayOffset() + content.position(), content.remaining());
+                    content.position(content.limit());
+                } else {
+                    byte[] bytes = new byte[content.remaining()];
+                    content.get(bytes);
+                    write(bytes, 0, bytes.length);
+                }
+            }
+
+            ByteBuffer view() {
+                return ByteBuffer.wrap(buf, 0, count);
+            }
         }
     }
 }

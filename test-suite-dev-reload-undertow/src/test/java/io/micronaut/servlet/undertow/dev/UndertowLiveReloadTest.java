@@ -63,6 +63,9 @@ class UndertowLiveReloadTest {
                 response.headers().firstValue("content-length").ifPresent(length ->
                     assertEquals(response.body().length, Integer.parseInt(length), path));
             }
+            // the length the servlet sets is served, counting the script
+            assertEquals(String.valueOf(expected.getBytes(StandardCharsets.UTF_8).length),
+                get(client, port, "/plain-stream").headers().firstValue("content-length").orElse(null));
 
             for (String path : new String[] {"/plain-json", "/site/notes.txt"}) {
                 HttpResponse<byte[]> response = get(client, port, path);
