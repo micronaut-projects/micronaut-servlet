@@ -263,6 +263,64 @@ class DevelopmentRequestGateSpec extends Specification {
         running.retire().isDone()
     }
 
+    void "a request held for a batch of changes that is admitted past the hold timeout, ahead of a late timeout, is answered with a 503"() {
+        given:
+        Launcher launcher = new Launcher(Duration.ofMillis(50))
+        DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
+        gate.admission(launcher)
+        def running = gate.start("running")
+        Recorded late = new Recorded()
+
+        when: "the hold timeout passes, and the timeout of the caller has yet to run as the batch is admitted"
+        gate.admit { late }
+        Thread.sleep(100)
+        launcher.batch.complete(null)
+
+        then: "the running generation does not serve it, and counts it no more"
+        late.rejected.startsWith("The application is restarting")
+        !late.resumed
+        running.retire().isDone()
+    }
+
+    void "a request held for the next generation that starts past the hold timeout, ahead of a late timeout, is answered with a 503"() {
+        given:
+        Launcher launcher = new Launcher(Duration.ofMillis(50))
+        DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
+        gate.admission(launcher)
+        launcher.batch.complete(null)
+        gate.open()
+        Recorded late = new Recorded()
+
+        when: "the hold timeout passes, and the timeout of the caller has yet to run as the next generation starts"
+        gate.admit { late }
+        Thread.sleep(100)
+        def next = gate.start("next")
+
+        then: "the next generation does not serve it, and counts it no more"
+        late.rejected.startsWith("The application is restarting")
+        !late.resumed
+        next.retire().isDone()
+    }
+
+    void "a request held for a batch of changes that is admitted past the hold timeout while no generation runs is answered with a 503 rather than held again"() {
+        given:
+        Launcher launcher = new Launcher(Duration.ofMillis(50))
+        DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
+        gate.admission(launcher)
+        gate.open()
+        Recorded late = new Recorded()
+
+        when: "the hold timeout passes, and the timeout of the caller has yet to run as the batch is admitted"
+        gate.admit { late }
+        Thread.sleep(100)
+        launcher.batch.complete(null)
+
+        then:
+        late.rejected.startsWith("The application is restarting")
+        !late.resumed
+        gate.@held.isEmpty()
+    }
+
     void "a generation with a request in flight is drained for the drain timeout at most"() {
         given:
         DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
