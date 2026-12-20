@@ -417,7 +417,7 @@ final class RetainedJettyServer {
             return null;
         }
         Duration timeout = holdTimeout();
-        waiting.timeout.set(kept.getScheduler().schedule(() -> {
+        waiting.arm(kept.getScheduler().schedule(() -> {
             synchronized (lock) {
                 held.remove(waiting);
             }
@@ -448,7 +448,7 @@ final class RetainedJettyServer {
         // the batch keeps its admission callbacks until it is admitted, which a long compilation delays: whichever of
         // the timeout and the admission comes first takes the request, so that the other keeps no exchange reachable
         AtomicReference<@Nullable HeldRequest> pending = new AtomicReference<>(waiting);
-        waiting.timeout.set(kept.getScheduler().schedule(() -> {
+        waiting.arm(kept.getScheduler().schedule(() -> {
             HeldRequest timedOut = pending.getAndSet(null);
             if (timedOut != null) {
                 timedOut.unavailable("The application is reloading and did not finish within " + timeout.toMillis() + " ms; retry shortly.");
@@ -477,6 +477,12 @@ final class RetainedJettyServer {
         Generation entered = running != null && running.enter() ? running : null;
         try {
             kept.getThreadPool().execute(() -> {
+                if (entered == null && waiting.expired()) {
+                    // the claim cancelled the timeout: a request that waits for the next generation is answered with a
+                    // 503 at the deadline it was held with, even if the pool ran this past it and a generation started
+                    waiting.reject("The application is reloading and did not finish within " + holdTimeout().toMillis() + " ms; retry shortly.");
+                    return;
+                }
                 try {
                     boolean handled = entered != null
                         ? gate.handleEntered(entered, waiting.request, waiting.response, waiting.callback)
@@ -705,7 +711,7 @@ final class RetainedJettyServer {
      * A request waiting for the next generation: dispatched to it once it runs, or answered with a 503, whichever comes
      * first.
      */
-    private static final class HeldRequest {
+    static final class HeldRequest {
         private final Request request;
         private final Response response;
         private final Callback callback;
@@ -721,6 +727,28 @@ final class RetainedJettyServer {
             this.response = response;
             this.callback = callback;
             this.deadline = deadline;
+        }
+
+        /**
+         * Sets the task that answers the request with a 503 at its deadline. The request may have been claimed while the
+         * task was scheduled, as when a generation started meanwhile: the task is then cancelled at once, so that the
+         * scheduler keeps no exchange already served reachable until the deadline.
+         *
+         * @param task The task
+         */
+        void arm(Scheduler.Task task) {
+            timeout.set(task);
+            // claim() sets the flag before it reads the task: one of the two sees the other
+            if (claimed.get()) {
+                task.cancel();
+            }
+        }
+
+        /**
+         * @return Whether the deadline the request is held with has passed
+         */
+        boolean expired() {
+            return System.nanoTime() - deadline >= 0;
         }
 
         boolean claim() {
