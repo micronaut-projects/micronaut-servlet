@@ -386,7 +386,7 @@ final class RetainedJettyServer {
                 return;
             }
             long timeout = gate.holdTimeout().toMillis();
-            waiting.timeout.set(kept.getScheduler().schedule(() -> gate.expire(waiting), timeout, TimeUnit.MILLISECONDS));
+            waiting.arm(kept.getScheduler().schedule(() -> gate.expire(waiting), timeout, TimeUnit.MILLISECONDS));
         }
     }
 
@@ -478,6 +478,10 @@ final class RetainedJettyServer {
         private final Response response;
         private final Callback callback;
         private final AtomicReference<Scheduler.@Nullable Task> timeout = new AtomicReference<>();
+        /**
+         * Whether the request was claimed, set before the task is read.
+         */
+        private volatile boolean done;
 
         HeldRequest(Request request, Response response, Callback callback) {
             this.request = request;
@@ -485,8 +489,24 @@ final class RetainedJettyServer {
             this.callback = callback;
         }
 
+        /**
+         * Sets the task that expires the request at the hold timeout. The request may have been claimed while the task
+         * was scheduled, as when the next generation started meanwhile: the task is then cancelled at once, so that the
+         * scheduler keeps no exchange already served reachable until the timeout.
+         *
+         * @param task The task
+         */
+        void arm(Scheduler.Task task) {
+            timeout.set(task);
+            // claimed() sets the flag before it reads the task: one of the two sees the other
+            if (done) {
+                task.cancel();
+            }
+        }
+
         @Override
         protected void claimed() {
+            done = true;
             Scheduler.Task task = timeout.get();
             if (task != null) {
                 task.cancel();

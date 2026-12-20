@@ -17,6 +17,8 @@ package io.micronaut.servlet.jetty.dev;
 
 import io.micronaut.dev.livereload.LiveReloadServer;
 import io.micronaut.dev.tck.ReloadHarness;
+import io.micronaut.servlet.jetty.JettyServer;
+import org.eclipse.jetty.server.Server;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -31,6 +33,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -122,6 +125,16 @@ class JettyLiveReloadTest {
 
             HttpResponse<byte[]> text = get(client, port, "/site/notes.txt");
             assertEquals(JettyApp.NOT_HTML, new String(text.body(), StandardCharsets.UTF_8));
+
+            // the LiveReload listens on the Jetty server, as an application customizer would, but changes only what the
+            // kept server takes from a generation: the server is kept across a restart, and its pages still get the script
+            Server server = harness.context().getBean(JettyServer.class).getServer();
+            harness.source("example.HelloController", JettyApp.CONTROLLER.formatted("second"));
+            harness.reload();
+            assertSame(server, harness.context().getBean(JettyServer.class).getServer(), "the server is kept");
+            int nextLiveReloadPort = harness.runtime().liveReload().map(LiveReloadServer::port).orElseThrow();
+            String next = JettyApp.PAGE.replace("</body>", io.micronaut.dev.livereload.LiveReloadScript.tag(nextLiveReloadPort) + "</body>");
+            assertEquals(next, new String(get(client, port, "/site/index.html").body(), StandardCharsets.UTF_8));
         }
     }
 
