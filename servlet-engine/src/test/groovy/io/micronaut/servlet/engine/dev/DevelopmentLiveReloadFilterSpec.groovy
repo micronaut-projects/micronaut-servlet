@@ -192,6 +192,61 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
         'is sent with the page before a redirect keeps it' | { HttpServletResponse r -> r.sendRedirect('/to', false) } | PAGE + '?'
     }
 
+    void "a redirect that keeps a page larger than the container's buffer is sent before the page"() {
+        given:
+        def fake = new FakeResponse(bufferSize: 8192)
+        String page = '<html><body>' + ('x' * 20_000) + '</body></html>'
+
+        when:
+        run(fake) { HttpServletResponse res ->
+            res.setContentType('text/html')
+            res.outputStream.write(page.getBytes(StandardCharsets.US_ASCII))
+            res.sendRedirect('/to', 307, false)
+        }
+
+        then: 'nothing was sent before the redirect set its status and location, and the page goes with it'
+        fake.redirects == [['/to', 307, false]]
+        fake.statusAtCommit == null
+        new String(fake.bodyAtRedirect, StandardCharsets.US_ASCII) == page
+    }
+
+    void "a character the writer waits on is dropped with the buffer it was written to"() {
+        given:
+        def fake = new FakeResponse()
+        String face = new String(Character.toChars(0x1F600))
+
+        when:
+        run(fake) { HttpServletResponse res ->
+            res.setContentType('text/html;charset=UTF-8')
+            PrintWriter writer = res.writer
+            writer.write('<html><body>discarded')
+            // a high surrogate whose low one never comes
+            writer.write(face.substring(0, 1))
+            res.resetBuffer()
+            writer.write(PAGE)
+        }
+
+        then:
+        new String(fake.body.toByteArray(), StandardCharsets.UTF_8) == WITH_SCRIPT
+    }
+
+    void "a page written through a UTF-16 writer after the buffer is reset starts with its byte-order mark"() {
+        given:
+        def fake = new FakeResponse()
+
+        when:
+        run(fake) { HttpServletResponse res ->
+            res.setContentType('text/html;charset=UTF-16')
+            PrintWriter writer = res.writer
+            writer.write('<html><body>discarded')
+            res.resetBuffer()
+            writer.write(PAGE)
+        }
+
+        then:
+        fake.body.toByteArray() == PAGE.getBytes(StandardCharsets.UTF_16)
+    }
+
     void "the length held back is reported alike by every header accessor"() {
         given:
         def fake = new FakeResponse()
@@ -327,6 +382,13 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
             getHeaderNames() >> { new ArrayList<>(fake.headers.keySet()) }
             containsHeader(_) >> { String name -> fake.headers.containsKey(name) }
             isCommitted() >> { fake.committed }
+            getBufferSize() >> { fake.bufferSize }
+            setBufferSize(_ as Integer) >> { int size ->
+                if (fake.committed || fake.body.size() > 0) {
+                    throw new IllegalStateException("content written")
+                }
+                fake.bufferSize = size
+            }
             flushBuffer() >> { fake.commit() }
             reset() >> {
                 if (fake.committed) {
@@ -349,6 +411,9 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
                 fake.committed = true
             }
             sendRedirect(*_) >> { List<Object> args ->
+                if (fake.committed) {
+                    throw new IllegalStateException("committed")
+                }
                 fake.redirects << args
                 fake.bodyAtRedirect = fake.body.toByteArray()
                 fake.committed = true
@@ -369,6 +434,9 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
         String charset
         boolean committed
         int flushes
+        // as a container does, what overflows the buffer is sent, with the status set then
+        int bufferSize = Integer.MAX_VALUE
+        Integer statusAtCommit
         final ServletOutputStream stream = new ServletOutputStream() {
             @Override
             boolean isReady() {
@@ -382,11 +450,13 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
             @Override
             void write(int b) {
                 body.write(b)
+                overflow()
             }
 
             @Override
             void write(byte[] b, int off, int len) {
                 body.write(b, off, len)
+                overflow()
             }
 
             @Override
@@ -396,8 +466,18 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
         }
 
         void commit() {
+            if (!committed) {
+                statusAtCommit = status
+            }
             committed = true
             flushes++
+        }
+
+        void overflow() {
+            if (!committed && body.size() > bufferSize) {
+                statusAtCommit = status
+                committed = true
+            }
         }
 
         void setLength(long length) {

@@ -365,6 +365,15 @@ public final class DevelopmentLiveReloadFilter implements Filter {
             pendingHighSurrogate = 0;
         }
 
+        /**
+         * Starts a new body: the bytes written so far were dropped, so the encoder goes back to its initial state, which
+         * writes the byte-order mark of a charset that has one again, and a character still waiting is dropped.
+         */
+        void restart() {
+            pendingHighSurrogate = 0;
+            encoder.reset();
+        }
+
         private void encode(CharBuffer chars, boolean endOfInput) throws IOException {
             int estimate = (int) Math.min(CHUNK, (long) Math.ceil(chars.remaining() * (double) encoder.maxBytesPerChar()) + 8);
             ByteBuffer bytes = ByteBuffer.allocate(estimate);
@@ -630,8 +639,15 @@ public final class DevelopmentLiveReloadFilter implements Filter {
 
         @Override
         public void resetBuffer() {
+            // throws if the response is committed, leaving it as it is
             super.resetBuffer();
             buffer.reset();
+            EncodingWriter e = encoding;
+            if (e != null) {
+                // the writer stays, but what its encoder held belongs to the body dropped: a character waiting for the
+                // rest of its pair, and the byte-order mark it wrote, which the next body starts with again
+                e.restart();
+            }
         }
 
         @Override
@@ -715,6 +731,16 @@ public final class DevelopmentLiveReloadFilter implements Filter {
                 if (e != null) {
                     // the body kept is complete: the encoder hands over its last bytes before the redirect commits
                     e.end();
+                }
+                if (mode == Mode.BUFFERING && buffer.size() > getBufferSize()) {
+                    // the container commits what overflows its buffer, with the status it has then, a 200: the page
+                    // held back, which nothing of reached the container yet, goes into its buffer whole, so that the
+                    // redirect sets its status and location before anything is sent
+                    try {
+                        super.setBufferSize(buffer.size());
+                    } catch (IllegalStateException ex) {
+                        LOG.debug("Cannot grow the buffer of the response to hold the page a redirect keeps", ex);
+                    }
                 }
                 passthrough();
             }

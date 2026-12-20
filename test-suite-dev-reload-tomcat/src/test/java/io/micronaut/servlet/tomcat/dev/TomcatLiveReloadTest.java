@@ -167,6 +167,10 @@ class TomcatLiveReloadTest {
                         res.sendRedirect("/plain-writer");
                     } else if ("redirect-keep".equals(kind)) {
                         res.sendRedirect("/plain-writer", false);
+                    } else if ("redirect-keep-large".equals(kind)) {
+                        // past the container's buffer, within the 8 MiB a page is held back for
+                        res.getWriter().write("<!--" + "x".repeat(65536) + "-->");
+                        res.sendRedirect("/plain-writer", false);
                     } else {
                         res.sendError(410);
                     }
@@ -440,6 +444,11 @@ class TomcatLiveReloadTest {
             assertEquals(302, kept.statusCode());
             assertTrue(kept.headers().firstValue("Location").orElse("").endsWith("/plain-writer"));
             assertEquals(TomcatApp.PAGE, text(kept));
+            // also when the page is larger than the container's buffer: nothing is sent before the redirect's status
+            HttpResponse<byte[]> keptLarge = get(client, port, "/more-error?kind=redirect-keep-large");
+            assertEquals(302, keptLarge.statusCode());
+            assertTrue(keptLarge.headers().firstValue("Location").orElse("").endsWith("/plain-writer"));
+            assertEquals(TomcatApp.PAGE + "<!--" + "x".repeat(65536) + "-->", text(keptLarge));
 
             // what was written before a reset is dropped, and the page written after it gets the script, also through
             // the stream after the writer
