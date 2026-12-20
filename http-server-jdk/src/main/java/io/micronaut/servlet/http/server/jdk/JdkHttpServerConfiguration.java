@@ -80,7 +80,7 @@ public class JdkHttpServerConfiguration extends HttpServerConfiguration implemen
      * that supports it but is not known to, and {@code disabled} never does.
      *
      * @return Whether a WebSocket handshake is upgraded
-     * @since 6.2.0
+     * @since 6.3.0
      */
     public WebSocketUpgrade getWebsocket() {
         return websocket;
@@ -90,7 +90,7 @@ public class JdkHttpServerConfiguration extends HttpServerConfiguration implemen
      * Sets whether a WebSocket handshake is upgraded. Default value ({@code auto}).
      *
      * @param websocket Whether a WebSocket handshake is upgraded
-     * @since 6.2.0
+     * @since 6.3.0
      */
     public void setWebsocket(WebSocketUpgrade websocket) {
         if (websocket != null) {
@@ -177,7 +177,7 @@ public class JdkHttpServerConfiguration extends HttpServerConfiguration implemen
     /**
      * Whether a WebSocket handshake is upgraded, see {@link #getWebsocket()}.
      *
-     * @since 6.2.0
+     * @since 6.3.0
      */
     public enum WebSocketUpgrade {
         /**

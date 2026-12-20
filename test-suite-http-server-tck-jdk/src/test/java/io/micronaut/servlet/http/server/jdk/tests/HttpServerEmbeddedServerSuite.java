@@ -16,7 +16,7 @@ import org.junit.platform.suite.api.SuiteDisplayName;
 // others are what only the Netty server does: upstream cancellation and streaming back-pressure of a raw proxy,
 // and a non-blocking route on other threads than the blocking executor (here both are virtual threads); the raw
 // connection after a protocol upgrade and HTTP trailers, which a servlet container does not expose
-// websocket: the HttpServer provider of the JDK cannot upgrade a connection; test-suite-http-server-jdk-websocket
+// websocket: the HttpServer provider of the JDK cannot upgrade a connection; test-suite-http-server-tck-jdk-websocket
 // runs those tests on the provider of io.github.robaho:httpserver
 @ExcludeTags({"multipart", "upstream-cancellation", "streaming-relay", "non-blocking-threads", "streaming-multipart", "protocol-upgrade", "trailers", WebSocketTckTags.WEBSOCKET})
 @ExcludeClassNamePatterns({

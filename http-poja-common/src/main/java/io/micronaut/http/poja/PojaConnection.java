@@ -31,7 +31,7 @@ import java.nio.channels.SocketChannel;
  *
  * @param localAddress  The address the server accepted the connection on, or {@code null} if unknown
  * @param remoteAddress The address of the client, or {@code null} if unknown
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 public record PojaConnection(@Nullable InetSocketAddress localAddress, @Nullable InetSocketAddress remoteAddress) {

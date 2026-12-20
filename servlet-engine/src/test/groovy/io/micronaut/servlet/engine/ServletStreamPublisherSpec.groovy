@@ -39,6 +39,37 @@ class ServletStreamPublisherSpec extends Specification {
         10000      | -1             | [8192, 8192, 8192]
     }
 
+    void "a body left to the container is not read any more, and no read listener is registered"() {
+        given:
+        RecordingInputStream stream = new RecordingInputStream(new byte[100])
+        ServletStreamPublisher publisher = new ServletStreamPublisher({ stream }, Long.MAX_VALUE, 100)
+        boolean done = false
+
+        when: "e.g. the byte body is cancelled once the response completed"
+        publisher.leaveToContainer()
+        publisher.discard(Long.MAX_VALUE, { done = true })
+
+        then:
+        done
+        stream.listener == null
+        stream.bufferSizes.empty
+    }
+
+    void "dropping the body of an open input reads it through a read listener"() {
+        given:
+        RecordingInputStream stream = new RecordingInputStream(new byte[100])
+        ServletStreamPublisher publisher = new ServletStreamPublisher({ stream }, Long.MAX_VALUE, 100)
+        boolean done = false
+
+        when:
+        publisher.discard(Long.MAX_VALUE, { done = true })
+        stream.listener.onDataAvailable()
+
+        then:
+        done
+        stream.isFinished()
+    }
+
     static class RecordingInputStream extends ServletInputStream {
         final ByteArrayInputStream input
         final List<Integer> bufferSizes = []

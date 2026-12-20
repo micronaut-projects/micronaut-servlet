@@ -250,6 +250,12 @@ sizes for that endpoint.
   `@OnOpen`. This matches the Netty server. An endpoint that needs ordering should either
   keep its handlers non-blocking, so they run on the container thread that delivered the
   message, or synchronize on the session itself.
+* A WebSocket route of the route builder cannot stop reading once its `maxPendingMessages` are
+  waiting, as the Netty server does: Jakarta WebSocket keeps reading. The container goes on
+  reading into an overflow of 16 more messages, which are handled in their turn, while pings,
+  the close and a dropped connection are still noticed. A message that arrives once the
+  pending messages and the overflow are both full closes the connection with close code
+  `1008` (policy violation). A `maxPendingMessages` of `0` sets no limit, and never closes.
 
 [[websocket-jdk]]
 === The built-in JDK HTTP server
@@ -261,7 +267,7 @@ cannot: it ends the exchange right after the headers of a `101 Switching Protoco
 https://github.com/robaho/httpserver[io.github.robaho:httpserver] can, and is picked up from the
 classpath:
 
-dependency:io.github.robaho:httpserver[scope="runtimeOnly"]
+dependency:io.github.robaho:httpserver[version="1.0.29",scope="runtimeOnly"]
 
 Add the WebSocket module and the Jakarta WebSocket API, which the runtime implements itself:
 

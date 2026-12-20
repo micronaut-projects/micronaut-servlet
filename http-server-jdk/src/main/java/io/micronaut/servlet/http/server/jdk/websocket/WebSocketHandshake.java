@@ -29,7 +29,7 @@ import java.util.List;
  * The opening handshake of RFC 6455, 4.2.
  *
  * @author Denis Stepanov
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 public final class WebSocketHandshake {

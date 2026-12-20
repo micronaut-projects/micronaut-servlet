@@ -548,8 +548,7 @@ public class JettyFactory extends ServletServerFactory {
         gzipHandler.setMinGzipSize(compression.getThreshold());
         compression.getContentTypes().forEach(gzipHandler::addIncludedMimeTypes);
         gzipHandler.setHandler(handler);
-        // the tag of a response compressed on the fly is the weak tag of the resource, as on the other servers
-        return new WeakCompressedEtagHandler(gzipHandler);
+        return gzipHandler;
     }
 
     private void addCorsHandler(ContextHandler contextHandler) {
