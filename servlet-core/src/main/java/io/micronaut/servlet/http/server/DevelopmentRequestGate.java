@@ -23,7 +23,9 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -43,8 +45,10 @@ import java.util.function.Supplier;
  *
  * <p>A request held while a batch is in progress is admitted once the batch is done, or as a restart is about to stop
  * the running generation: it is counted on the generation that runs then, on the thread that admits it, so that a
- * restart drains it there, as {@link RequestAdmission} has it. A request that arrives while no generation runs waits
- * for the next one.</p>
+ * restart drains it there, as {@link RequestAdmission} has it. A request that arrives while no generation runs, or that
+ * is admitted while none runs, waits for the next one. A request is held once, by the container, for
+ * {@link #holdTimeout()} in all: it stays the same held request across both waits, and is resumed only on the
+ * generation that counted it.</p>
  *
  * <p>The gate holds what a generation serves, its handlers, context or deployment, only while that generation runs,
  * and the launcher's admission, which holds no generation. Only development code of the containers creates a gate: it
@@ -71,12 +75,20 @@ public final class DevelopmentRequestGate<G> {
     static final Duration DEFAULT_DRAIN_TIMEOUT = Duration.ofSeconds(10);
 
     private static final Logger LOG = LoggerFactory.getLogger(DevelopmentRequestGate.class);
+    private static final String NOT_RUNNING = "The application is not running";
 
     private final Object lock = new Object();
     /**
      * The requests waiting for the next generation.
      */
     private final List<HeldRequest<G>> held = new ArrayList<>();
+    /**
+     * The requests waiting for the batch of changes in progress to be admitted, each with the link by which the batch's
+     * admission callback reaches it: the batch keeps its callbacks until it is admitted, which a long compilation delays,
+     * so whichever of the admission, the hold timeout and the closing of the gate comes first clears the link, and the
+     * batch keeps no request reachable past it.
+     */
+    private final Map<HeldRequest<G>, AtomicReference<@Nullable HeldRequest<G>>> admitting = new HashMap<>();
     private final AtomicReference<@Nullable Generation<G>> current = new AtomicReference<>();
     /**
      * Whether a request may wait for the next generation: the server is kept, and not closed.
@@ -128,9 +140,10 @@ public final class DevelopmentRequestGate<G> {
 
     /**
      * Admits a request to the running generation, which counts it until {@link Generation#exit()}. Otherwise the request
-     * the supplier creates is held: until the batch in progress is admitted, or until the next generation runs, and
-     * then {@link HeldRequest#resume(Generation)}d; or it is answered with a 503 at once when the gate is closed. The
-     * caller of a held request calls {@link #expire(HeldRequest)} after {@link #holdTimeout()}.
+     * the supplier creates is held: until the batch in progress is admitted, and then until a generation runs, and is
+     * {@link HeldRequest#resume(Generation)}d on the generation that counted it; or it is answered with a 503 at once
+     * when the gate is closed. The caller of a held request calls {@link #expire(HeldRequest)} once it waited for
+     * {@link #holdTimeout()}, from the time it was held: the request is held once, whatever it waits for.
      *
      * @param waiting Creates the request to hold
      * @return The running generation, entered, or null when the request is held or answered
@@ -139,33 +152,14 @@ public final class DevelopmentRequestGate<G> {
         RequestAdmission launcher = admission.get();
         if (launcher != null && !launcher.isAdmitted()) {
             // a batch of changes compiles or applies: the running generation may be about to be replaced
-            HeldRequest<G> request = waiting.get();
-            launcher.whenAdmitted().thenRun(() -> admitted(request));
+            holdForAdmission(launcher, waiting.get());
             return null;
         }
-        while (true) {
-            Generation<G> running = current.get();
-            if (running != null && running.enter()) {
-                return running;
-            }
-            HeldRequest<G> request = waiting.get();
-            boolean holding;
-            synchronized (lock) {
-                Generation<G> now = current.get();
-                if (now != null && now != running) {
-                    // the next generation started meanwhile
-                    continue;
-                }
-                holding = open;
-                if (holding) {
-                    held.add(request);
-                }
-            }
-            if (!holding) {
-                request.unavailable("The application is not running");
-            }
-            return null;
+        Generation<G> running = current.get();
+        if (running != null && running.enter()) {
+            return running;
         }
+        return enterOrHold(waiting.get());
     }
 
     /**
@@ -176,6 +170,7 @@ public final class DevelopmentRequestGate<G> {
     public void expire(HeldRequest<G> request) {
         synchronized (lock) {
             held.remove(request);
+            release(request);
         }
         request.unavailable("The application is restarting and did not finish within " + holdTimeout().toMillis() + " ms; retry shortly.");
     }
@@ -196,9 +191,7 @@ public final class DevelopmentRequestGate<G> {
             held.clear();
         }
         for (HeldRequest<G> request : waiting) {
-            if (request.claim()) {
-                request.resume(null);
-            }
+            dispatch(request);
         }
         return generation;
     }
@@ -239,8 +232,8 @@ public final class DevelopmentRequestGate<G> {
     }
 
     /**
-     * Closes the gate: the server is released, the held requests are answered with a 503, and so are those that arrive
-     * until it opens again.
+     * Closes the gate: the server is released, the held requests, those waiting for a batch of changes included, are
+     * answered with a 503, and so are those that arrive until it opens again.
      *
      * @param message Why the requests are not served
      * @return The generation that ran, retired, to stop, if any
@@ -254,6 +247,11 @@ public final class DevelopmentRequestGate<G> {
             current.set(null);
             waiting = new ArrayList<>(held);
             held.clear();
+            for (Map.Entry<HeldRequest<G>, AtomicReference<@Nullable HeldRequest<G>>> pending : admitting.entrySet()) {
+                pending.getValue().set(null);
+                waiting.add(pending.getKey());
+            }
+            admitting.clear();
         }
         for (HeldRequest<G> request : waiting) {
             request.unavailable(message);
@@ -264,14 +262,91 @@ public final class DevelopmentRequestGate<G> {
         return running;
     }
 
-    private void admitted(HeldRequest<G> request) {
-        if (!request.claim()) {
-            // answered with a 503 meanwhile
+    /**
+     * Holds a request until the batch of changes in progress is admitted, or answers it with a 503 at once when the gate
+     * is closed.
+     */
+    private void holdForAdmission(RequestAdmission launcher, HeldRequest<G> request) {
+        AtomicReference<@Nullable HeldRequest<G>> link = new AtomicReference<>(request);
+        boolean holding;
+        synchronized (lock) {
+            holding = open;
+            if (holding) {
+                admitting.put(request, link);
+            }
+        }
+        if (!holding) {
+            request.unavailable(NOT_RUNNING);
             return;
         }
-        // counted on the generation that runs as the request is admitted, before a restart drains it
-        Generation<G> running = current.get();
-        request.resume(running != null && running.enter() ? running : null);
+        launcher.whenAdmitted().thenRun(() -> {
+            HeldRequest<G> admitted = link.getAndSet(null);
+            if (admitted != null) {
+                synchronized (lock) {
+                    admitting.remove(admitted);
+                }
+                // counted on the generation that runs as the request is admitted, before a restart drains it
+                dispatch(admitted);
+            }
+        });
+    }
+
+    /**
+     * Stops a request waiting for a batch of changes from being admitted; called with the lock held.
+     */
+    private void release(HeldRequest<G> request) {
+        AtomicReference<@Nullable HeldRequest<G>> link = admitting.remove(request);
+        if (link != null) {
+            link.set(null);
+        }
+    }
+
+    /**
+     * Resumes a held request on the running generation, which counts it, or keeps holding it, within the hold timeout
+     * it waits for already, until the next one runs.
+     */
+    private void dispatch(HeldRequest<G> request) {
+        Generation<G> entered = enterOrHold(request);
+        if (entered == null) {
+            return;
+        }
+        if (request.claim()) {
+            request.resume(entered);
+        } else {
+            // answered with a 503 meanwhile
+            entered.exit();
+        }
+    }
+
+    /**
+     * Counts a request on the running generation, or holds it until the next one runs, or answers it with a 503 when
+     * the gate is closed.
+     *
+     * @return The running generation, entered, or null when the request is held or answered
+     */
+    private @Nullable Generation<G> enterOrHold(HeldRequest<G> request) {
+        while (true) {
+            Generation<G> running = current.get();
+            if (running != null && running.enter()) {
+                return running;
+            }
+            boolean holding;
+            synchronized (lock) {
+                Generation<G> now = current.get();
+                if (now != null && now != running) {
+                    // the next generation started meanwhile
+                    continue;
+                }
+                holding = open;
+                if (holding) {
+                    held.add(request);
+                }
+            }
+            if (!holding) {
+                request.unavailable(NOT_RUNNING);
+            }
+            return null;
+        }
     }
 
     /**
@@ -349,15 +424,16 @@ public final class DevelopmentRequestGate<G> {
          * The request was claimed: a scheduled timeout can be cancelled.
          */
         protected void claimed() {
+            // nothing to cancel by default
         }
 
         /**
-         * Resumes the claimed request: on the given generation, which counted it already, or, when none is given,
-         * through the gate again.
+         * Resumes the claimed request on the given generation, which counted it already: the request ends it with
+         * {@link Generation#exit()}.
          *
-         * @param entered The generation that counted the request, if any
+         * @param entered The generation that counted the request
          */
-        protected abstract void resume(@Nullable Generation<G> entered);
+        protected abstract void resume(Generation<G> entered);
 
         /**
          * Answers the claimed request with a 503 and a {@code Retry-After} of {@value DevelopmentRequestGate#RETRY_AFTER_SECONDS}.

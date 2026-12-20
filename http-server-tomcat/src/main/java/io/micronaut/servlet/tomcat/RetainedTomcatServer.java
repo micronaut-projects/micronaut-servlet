@@ -29,22 +29,27 @@ import jakarta.inject.Singleton;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.SessionTrackingMode;
+import jakarta.servlet.http.HttpServletResponse;
 import org.apache.catalina.Container;
 import org.apache.catalina.Context;
 import org.apache.catalina.Host;
 import org.apache.catalina.LifecycleException;
+import org.apache.catalina.Wrapper;
 import org.apache.catalina.connector.Connector;
 import org.apache.catalina.connector.Request;
 import org.apache.catalina.connector.Response;
 import org.apache.catalina.mapper.MappingData;
 import org.apache.catalina.startup.Tomcat;
 import org.apache.catalina.util.SessionConfig;
+import org.apache.catalina.util.URLEncoder;
 import org.apache.catalina.valves.ValveBase;
 import org.apache.coyote.AbstractProtocol;
 import org.apache.coyote.UpgradeProtocol;
 import org.apache.tomcat.util.buf.MessageBytes;
 import org.apache.tomcat.util.http.ServerCookie;
 import org.apache.tomcat.util.http.ServerCookies;
+import org.apache.tomcat.util.net.SSLSupport;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,7 +57,10 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
+import java.util.StringJoiner;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -108,6 +116,7 @@ final class RetainedTomcatServer {
      * Created once, as the first generation starts, and kept from then on.
      */
     RetainedTomcatServer() {
+        // the first generation that uses it hands it its server
     }
 
     /**
@@ -173,7 +182,7 @@ final class RetainedTomcatServer {
      * requests and those held for it from then on.
      *
      * @return The generation
-     * @throws LifecycleException If the server or a context cannot start
+     * @throws LifecycleException If the server, one of its connectors or a context cannot start
      */
     Generation<List<Context>> start() throws LifecycleException {
         Tomcat kept;
@@ -188,13 +197,46 @@ final class RetainedTomcatServer {
         }
         List<Context> deployed = DevelopmentRequestGate.withLoaderOf(RetainedTomcatServer.class, () -> {
             if (contexts == null) {
-                kept.start();
-                return contexts(kept.getHost());
+                return startServer(kept);
             }
             deploy(kept.getHost(), contexts);
             return contexts;
         });
         return gate.start(deployed);
+    }
+
+    /**
+     * Starts a server the generation built, with its connectors and its contexts, as the production server starts: a
+     * connector that cannot start, as one whose port is in use, fails it. So does a context that does not start, as one
+     * whose listener fails, which leaves the server, and its host, started without it. A server that fails is stopped,
+     * with what started of it: the generation, or the next one, which then builds a server of its own, may start again.
+     *
+     * @param built The server
+     * @return Its contexts, started
+     * @throws LifecycleException If the server, one of its connectors or a context cannot start
+     */
+    private static List<Context> startServer(Tomcat built) throws LifecycleException {
+        try {
+            TomcatServer.startFailingOnConnectors(built);
+            List<Context> started = contexts(built.getHost());
+            for (Context context : started) {
+                requireStarted(context);
+            }
+            return started;
+        } catch (LifecycleException | RuntimeException e) {
+            try {
+                built.stop();
+            } catch (LifecycleException | RuntimeException stopFailure) {
+                e.addSuppressed(stopFailure);
+            }
+            throw e;
+        }
+    }
+
+    private static void requireStarted(Context context) throws LifecycleException {
+        if (!context.getState().isAvailable()) {
+            throw new LifecycleException("The context at the path '" + context.getPath() + "' of the generation did not start");
+        }
     }
 
     /**
@@ -209,9 +251,7 @@ final class RetainedTomcatServer {
             for (Context context : contexts) {
                 // starts it, and maps it once started
                 host.addChild(context);
-                if (!context.getState().isAvailable()) {
-                    throw new LifecycleException("The context " + context.getName() + " of the generation did not start");
-                }
+                requireStarted(context);
             }
         } catch (LifecycleException | RuntimeException e) {
             // a context that failed to start stays in the host, where the next generation's would clash with it
@@ -333,12 +373,17 @@ final class RetainedTomcatServer {
 
     /**
      * Maps a request again, to the contexts of the generation that serves it: it was mapped as it arrived, maybe to the
-     * context of a generation that stopped meanwhile, or to none while none was deployed.
+     * context of a generation that stopped meanwhile, or to none while none was deployed. What Tomcat does once it
+     * mapped an arriving request to a context, and does not for one mapped to none, is done for the context it is
+     * mapped to now: the session it asks for is read as that context tracks sessions, a request for the root of the
+     * context without its trailing slash is redirected, and a TRACE request is refused unless the connector allows it.
+     *
+     * @return Whether the request is served, rather than answered already
      */
-    private static void remap(Request request, List<Context> contexts) throws IOException {
+    private static boolean remap(Request request, Response response, List<Context> contexts) throws IOException, ServletException {
         Context mapped = request.getContext();
         if (mapped != null && contexts.contains(mapped)) {
-            return;
+            return true;
         }
         MappingData mapping = request.getMappingData();
         mapping.recycle();
@@ -347,29 +392,95 @@ final class RetainedTomcatServer {
         MessageBytes host = connector.getUseIPVHosts() ? coyote.localName() : coyote.serverName();
         connector.getService().getMapper().map(host, coyote.decodedURI(), null, mapping);
         Context context = request.getContext();
-        if (context == null || request.getRequestedSessionId() != null) {
-            return;
+        if (context == null) {
+            // answered with a 404 by the engine or the host
+            return true;
         }
-        // the session the request asks for, which is parsed as it arrives only when a context was mapped
-        String fromUri = request.getPathParameter(SessionConfig.getSessionUriParamName(context));
-        if (fromUri != null) {
-            request.setRequestedSessionId(fromUri);
-            request.setRequestedSessionURL(true);
-            return;
+        requestedSession(request, context);
+        if (!mapping.redirectPath.isNull()) {
+            redirect(request, response, context, mapping.redirectPath);
+            return false;
         }
-        if (context.getCookies()) {
-            String name = SessionConfig.getSessionCookieName(context);
-            ServerCookies cookies = request.getServerCookies();
-            for (int i = 0; i < cookies.getCookieCount(); i++) {
-                ServerCookie cookie = cookies.getCookie(i);
-                if (cookie.getName().equals(name)) {
-                    request.setRequestedSessionId(cookie.getValue().toString());
-                    request.setRequestedSessionCookie(true);
-                    request.setRequestedSessionURL(false);
-                    return;
+        if (!connector.getAllowTrace() && "TRACE".equals(coyote.getMethod())) {
+            // the host answers it with the error, without handing it to the context
+            refuseTrace(request, response);
+        }
+        return true;
+    }
+
+    /**
+     * Reads the session a request asks for, as the context it is mapped to tracks sessions: from the URL, then from a
+     * cookie, which overrides it, or from the SSL session only.
+     */
+    private static void requestedSession(Request request, Context context) {
+        // read as the request arrived for the context it was mapped to then, if any
+        request.recycleSessionInfo();
+        Set<SessionTrackingMode> modes = context.getServletContext().getEffectiveSessionTrackingModes();
+        if (modes.contains(SessionTrackingMode.URL)) {
+            String fromUri = request.getPathParameter(SessionConfig.getSessionUriParamName(context));
+            if (fromUri != null) {
+                request.setRequestedSessionId(fromUri);
+                request.setRequestedSessionURL(true);
+            }
+        }
+        if (modes.contains(SessionTrackingMode.COOKIE)) {
+            sessionFromCookies(request, context);
+        }
+        if (request.getRequestedSessionId() == null && modes.equals(EnumSet.of(SessionTrackingMode.SSL))
+            && request.getConnector().getSecure()
+            && request.getAttribute(SSLSupport.SESSION_ID_KEY) instanceof String fromSsl) {
+            request.setRequestedSessionId(fromSsl);
+            request.setRequestedSessionSSL(true);
+        }
+    }
+
+    private static void sessionFromCookies(Request request, Context context) {
+        String name = SessionConfig.getSessionCookieName(context);
+        ServerCookies cookies = request.getServerCookies();
+        for (int i = 0; i < cookies.getCookieCount(); i++) {
+            ServerCookie cookie = cookies.getCookie(i);
+            if (!cookie.getName().equals(name)) {
+                continue;
+            }
+            if (!request.isRequestedSessionIdFromCookie()) {
+                // the first overrides the one in the URL
+                request.setRequestedSessionId(cookie.getValue().toString());
+                request.setRequestedSessionCookie(true);
+                request.setRequestedSessionURL(false);
+            } else if (!request.isRequestedSessionIdValid()) {
+                // the next replaces it, until one is valid
+                request.setRequestedSessionId(cookie.getValue().toString());
+            }
+        }
+    }
+
+    private static void redirect(Request request, Response response, Context context, MessageBytes redirectPath) throws IOException {
+        StringBuilder location = new StringBuilder(URLEncoder.DEFAULT.encode(redirectPath.toString(), StandardCharsets.UTF_8));
+        if (request.isRequestedSessionIdFromURL()) {
+            location.append(';').append(SessionConfig.getSessionUriParamName(context)).append('=').append(request.getRequestedSessionId());
+        }
+        String query = request.getQueryString();
+        if (query != null) {
+            location.append('?').append(query);
+        }
+        response.sendRedirect(location.toString());
+    }
+
+    private static void refuseTrace(Request request, Response response) throws IOException, ServletException {
+        StringJoiner allowed = new StringJoiner(", ");
+        Wrapper wrapper = request.getWrapper();
+        String[] methods = wrapper != null ? wrapper.getServletMethods() : null;
+        if (methods != null) {
+            for (String method : methods) {
+                if (!"TRACE".equals(method)) {
+                    allowed.add(method);
                 }
             }
         }
+        if (allowed.length() > 0) {
+            response.addHeader("Allow", allowed.toString());
+        }
+        response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED, "TRACE method is not allowed");
     }
 
     /**
@@ -390,18 +501,15 @@ final class RetainedTomcatServer {
                 getNext().invoke(request, response);
                 return;
             }
-            Generation<List<Context>> running = null;
-            while (running == null) {
-                BlockedRequest[] waiting = new BlockedRequest[1];
-                running = gate.admit(() -> waiting[0] = new BlockedRequest());
+            BlockedRequest[] waiting = new BlockedRequest[1];
+            Generation<List<Context>> running = gate.admit(() -> waiting[0] = new BlockedRequest());
+            if (running == null) {
+                // held, for a batch of changes or for the next generation, within the hold timeout in all
+                Outcome outcome = waiting[0].await();
+                running = outcome.entered();
                 if (running == null) {
-                    Outcome outcome = waiting[0].await();
-                    if (outcome.message() != null) {
-                        unavailable(response, outcome.message());
-                        return;
-                    }
-                    // entered as admitted, or to go through the gate again
-                    running = outcome.entered();
+                    unavailable(response, outcome.message());
+                    return;
                 }
             }
             serve(running, request, response);
@@ -410,8 +518,9 @@ final class RetainedTomcatServer {
         private void serve(Generation<List<Context>> running, Request request, Response response) throws IOException, ServletException {
             request.setNote(ADMITTED_NOTE, Boolean.TRUE);
             try {
-                remap(request, running.served());
-                getNext().invoke(request, response);
+                if (remap(request, response, running.served())) {
+                    getNext().invoke(request, response);
+                }
             } finally {
                 boolean counted = false;
                 if (request.isAsync()) {
@@ -439,12 +548,12 @@ final class RetainedTomcatServer {
     }
 
     /**
-     * What a held request is resumed with: the generation that counted it, if any, or a 503.
+     * What a held request is resumed with: the generation that counted it, or a 503.
      *
      * @param entered The generation, if any
-     * @param message The body of the 503, if any
+     * @param message The body of the 503, when no generation counted it
      */
-    private record Outcome(@Nullable Generation<List<Context>> entered, @Nullable String message) {
+    private record Outcome(@Nullable Generation<List<Context>> entered, String message) {
     }
 
     /**
@@ -469,8 +578,8 @@ final class RetainedTomcatServer {
         }
 
         @Override
-        protected void resume(@Nullable Generation<List<Context>> entered) {
-            outcome.complete(new Outcome(entered, null));
+        protected void resume(Generation<List<Context>> entered) {
+            outcome.complete(new Outcome(entered, ""));
         }
 
         @Override

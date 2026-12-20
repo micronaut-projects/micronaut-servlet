@@ -24,6 +24,10 @@ import org.apache.catalina.startup.Tomcat;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.lang.reflect.Field;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -40,8 +44,10 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -85,6 +91,43 @@ class TomcatReloadTest {
         }
         """;
 
+    /**
+     * The system property naming the file a {@link #GATED_CONTROLLER} waits on while it exists.
+     */
+    private static final String REQUEST_GATE = "tomcat.reload.request-gate";
+
+    /**
+     * A controller that marks its entry with a file beside the gate, then answers once the gate file is deleted.
+     */
+    private static final String GATED_CONTROLLER = """
+        package example;
+
+        import io.micronaut.http.annotation.Controller;
+        import io.micronaut.http.annotation.Get;
+        import io.micronaut.http.annotation.Produces;
+        import io.micronaut.http.MediaType;
+        import io.micronaut.scheduling.TaskExecutors;
+        import io.micronaut.scheduling.annotation.ExecuteOn;
+        import java.nio.file.Files;
+        import java.nio.file.Path;
+
+        @Controller("/slow")
+        public class SlowController {
+            @Get
+            @Produces(MediaType.TEXT_PLAIN)
+            @ExecuteOn(TaskExecutors.BLOCKING)
+            public String slow() throws Exception {
+                Path gate = Path.of(System.getProperty("tomcat.reload.request-gate"));
+                Files.writeString(Path.of(gate + ".entered"), "");
+                long deadline = System.nanoTime() + 60_000_000_000L;
+                while (Files.exists(gate) && System.nanoTime() < deadline) {
+                    Thread.sleep(10);
+                }
+                return "%s";
+            }
+        }
+        """;
+
     private static final String OTHER_PORT_CONTROLLER = """
         package example;
 
@@ -119,6 +162,10 @@ class TomcatReloadTest {
             ApplicationContext first = harness.context();
             assertOneServer(first);
             Tomcat server = first.getBean(TomcatServer.class).getServer();
+            assertSame(server, first.getBean(Tomcat.class), "the Tomcat server bean is the running server");
+            // starting the running generation again changes nothing
+            first.getBean(TomcatServer.class).start();
+            assertEquals("first", TomcatApp.get(port, "/hello"));
             Object kept = bean(first, KEPT_SERVER);
             first = null;
 
@@ -132,6 +179,8 @@ class TomcatReloadTest {
             assertOneServer(second);
             TomcatServer secondServer = second.getBean(TomcatServer.class);
             assertSame(server, secondServer.getServer(), "the Tomcat server is the first generation's");
+            assertSame(server, second.getBean(Tomcat.class), "the Tomcat server bean is the running, kept server");
+            secondServer.start();
             assertEquals(port, secondServer.getPort());
             assertTrue(secondServer.isRunning());
             assertTrue(running(server));
@@ -175,17 +224,115 @@ class TomcatReloadTest {
 
     @Test
     void aRequestInFlightFinishesOnTheStoppingGeneration() throws Exception {
+        Path gate = project.resolve("request-gate");
+        Path entered = project.resolve("request-gate.entered");
+        System.setProperty(REQUEST_GATE, gate.toString());
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
             int port = TomcatApp.properties(harness, Map.of());
-            harness.source("example.SlowController", TomcatApp.SLOW_CONTROLLER.formatted(1500, "slow first"));
+            harness.source("example.SlowController", GATED_CONTROLLER.formatted("slow first"));
             harness.start();
+            Object kept = bean(harness.context(), KEPT_SERVER);
+            Object firstGeneration = currentGeneration(kept);
+            assertNotNull(firstGeneration);
+            Files.writeString(gate, "");
             CompletableFuture<String> inFlight = CompletableFuture.supplyAsync(() -> TomcatApp.get(port, "/slow"));
-            Thread.sleep(300);
+            awaitFile(entered, "the request did not reach the controller");
+            // starting the running generation again keeps it, and the request it counts
+            harness.context().getBean(EmbeddedServer.class).start();
+            assertSame(firstGeneration, currentGeneration(kept));
 
             harness.source("example.SlowController", TomcatApp.SLOW_CONTROLLER.formatted(0, "slow second"));
-            harness.reload();
+            CompletableFuture<Void> reload = CompletableFuture.runAsync(harness::reload);
+            // the first generation retires while its request is still in the controller: the restart drains it
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+            while (currentGeneration(kept) == firstGeneration) {
+                assertTrue(System.nanoTime() < deadline, "the first generation did not retire");
+                Thread.sleep(10);
+            }
+            Thread.sleep(200);
+            assertFalse(inFlight.isDone(), "answered before the first generation drained: " + (inFlight.isDone() ? inFlight.join() : ""));
+            Files.delete(gate);
+
             assertEquals("slow first", inFlight.get(30, TimeUnit.SECONDS), "drained on the generation it arrived on");
+            reload.get(60, TimeUnit.SECONDS);
             assertEquals("slow second", TomcatApp.get(port, "/slow"));
+            kept = null;
+            firstGeneration = null;
+        } finally {
+            System.clearProperty(REQUEST_GATE);
+        }
+    }
+
+    @Test
+    void aTraceRequestHeldWhileNoContextIsDeployedIsRefusedAsTomcatRefusesIt() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            int port = TomcatApp.properties(harness, Map.of());
+            harness.source("example.PlainServlet", TomcatApp.PLAIN_SERVLET.formatted("first"));
+            harness.start();
+            Tomcat[] server = {harness.context().getBean(Tomcat.class)};
+            HttpClient client = HttpClient.newHttpClient();
+            HttpRequest trace = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/plain/x"))
+                .timeout(Duration.ofSeconds(30)).method("TRACE", HttpRequest.BodyPublishers.noBody()).build();
+            assertEquals(405, client.send(trace, HttpResponse.BodyHandlers.ofString()).statusCode());
+
+            harness.source("example.PlainServlet", TomcatApp.PLAIN_SERVLET.formatted("second"));
+            harness.source("example.SlowStart", SLOW_START.formatted(1500));
+            CompletableFuture<Void> reload = CompletableFuture.runAsync(harness::reload);
+            // the first generation's context is removed, and the next one's not deployed yet: Tomcat maps the request
+            // to no context, and the gate maps it once the next generation runs
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+            while (server[0].getHost().findChildren().length > 0) {
+                assertTrue(System.nanoTime() < deadline, "the first generation's context was not removed");
+                Thread.sleep(5);
+            }
+            HttpResponse<String> held = client.send(trace, HttpResponse.BodyHandlers.ofString());
+            reload.get(60, TimeUnit.SECONDS);
+            assertEquals(405, held.statusCode(), held.body());
+            assertEquals("plain second", TomcatApp.get(port, "/plain/x"));
+            server[0] = null;
+        }
+    }
+
+    @Test
+    void aServerWhosePortIsInUseFailsToStartAndTheNextGenerationStartsOnceItIsFree() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            harness.timeout(Duration.ofSeconds(15));
+            int port;
+            try (ServerSocket occupied = new ServerSocket()) {
+                // the address the connector binds
+                occupied.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+                port = occupied.getLocalPort();
+                TomcatApp.configuration(port, Map.of()).forEach(harness::property);
+                harness.source("example.HelloController", TomcatApp.CONTROLLER.formatted("first"));
+                harness.start();
+                // the connector cannot bind the port: the generation does not start, rather than run without it
+                assertTrue(harness.runtime().isStartFailed(), "the generation started without its connector");
+            }
+
+            harness.source("example.HelloController", TomcatApp.CONTROLLER.formatted("second"));
+            harness.reload();
+            assertEquals("second", TomcatApp.get(port, "/hello"));
+            assertTrue(harness.context().getBean(TomcatServer.class).isRunning());
+        }
+    }
+
+    @Test
+    void aFreshlyBuiltServerWhoseContextFailsToStartDoesNotRunAndTheNextGenerationStarts() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            harness.timeout(Duration.ofSeconds(15));
+            int port = TomcatApp.properties(harness, Map.of());
+            harness.source("example.FailingListener", FAILING_LISTENER.formatted("throw new IllegalStateException(\"broken\");"));
+            harness.source("example.HelloController", TomcatApp.CONTROLLER.formatted("first"));
+            harness.start();
+            // the context of the server the generation built fails to start: the generation does not start either
+            assertTrue(harness.runtime().isStartFailed(), "the generation started without its context");
+            String unavailable = TomcatApp.get(port, "/hello");
+            assertTrue(unavailable.startsWith("ConnectException") || unavailable.startsWith("503"), unavailable);
+
+            harness.source("example.FailingListener", FAILING_LISTENER.formatted(""));
+            harness.source("example.HelloController", TomcatApp.CONTROLLER.formatted("second"));
+            harness.reload();
+            assertEquals("second", TomcatApp.get(port, "/hello"));
         }
     }
 
@@ -259,11 +406,9 @@ class TomcatReloadTest {
             // the next generation's context fails to start: its listener throws
             harness.source("example.FailingListener", FAILING_LISTENER.formatted("throw new IllegalStateException(\"broken\");"));
             harness.source("example.HelloController", TomcatApp.CONTROLLER.formatted("second"));
-            try {
-                harness.reload();
-            } catch (Throwable expected) {
-                System.out.println("Tomcat reload with a failing context: " + expected);
-            }
+            // the generation does not start, as its context does not
+            IllegalStateException failed = assertThrows(IllegalStateException.class, harness::reload);
+            assertTrue(causes(failed).contains("of the generation did not start"), causes(failed));
 
             // corrected, the following generation deploys its context in the kept host
             harness.source("example.FailingListener", FAILING_LISTENER.formatted(""));
@@ -396,6 +541,32 @@ class TomcatReloadTest {
             again = null;
 
             ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    /**
+     * The generation the kept server serves, read from its gate: it changes once the running generation retires.
+     */
+    private static Object currentGeneration(Object kept) throws ReflectiveOperationException {
+        Field gate = kept.getClass().getDeclaredField("gate");
+        gate.setAccessible(true);
+        Object value = gate.get(kept);
+        return value.getClass().getMethod("current").invoke(value);
+    }
+
+    private static String causes(Throwable failure) {
+        StringBuilder messages = new StringBuilder();
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            messages.append(cause.getMessage()).append('\n');
+        }
+        return messages.toString();
+    }
+
+    private static void awaitFile(Path file, String message) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        while (!Files.exists(file)) {
+            assertTrue(System.nanoTime() < deadline, message);
+            Thread.sleep(10);
         }
     }
 
