@@ -82,6 +82,10 @@ import java.util.concurrent.atomic.AtomicReference;
 @Requires(property = DevelopmentSessionStore.PERSIST_PROPERTY, notEquals = StringUtils.FALSE)
 final class DevelopmentUndertowSessions implements BeanCreatedEventListener<DeploymentInfo> {
 
+    /**
+     * Logs a session that cannot be saved or restored by the type of the failure only, since the message of an
+     * exception of the container may name the session id, which grants its holder the session.
+     */
     private static final Logger LOG = LoggerFactory.getLogger(DevelopmentUndertowSessions.class);
     /**
      * The id of the session a handler restores on this thread, which the deployment's generator hands the session.
@@ -149,7 +153,7 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
                 try {
                     persist(name, id, persistent);
                 } catch (RuntimeException | LinkageError e) {
-                    LOG.debug("A session of {} cannot be saved", name, e);
+                    LOG.debug("A session of {} cannot be saved: {}", name, e.getClass().getName());
                 }
             });
         }
@@ -309,7 +313,7 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
                     }
                 });
             } catch (RuntimeException | LinkageError e) {
-                LOG.debug("A session of {} cannot be restored", deploymentName, e);
+                LOG.debug("A session of {} cannot be restored: {}", deploymentName, e.getClass().getName());
             }
         }
     }

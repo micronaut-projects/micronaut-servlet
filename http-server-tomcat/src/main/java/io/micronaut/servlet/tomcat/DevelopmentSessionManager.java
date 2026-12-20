@@ -52,6 +52,10 @@ import java.util.Map;
 @Internal
 final class DevelopmentSessionManager extends StandardManager {
 
+    /**
+     * Logs a session that cannot be saved or restored by the type of the failure only, since the message of an
+     * exception of the container may name the session id, which grants its holder the session.
+     */
     private static final Logger LOG = LoggerFactory.getLogger(DevelopmentSessionManager.class);
 
     private final DevelopmentSessionStore store;
@@ -96,7 +100,7 @@ final class DevelopmentSessionManager extends StandardManager {
                 RestoredSession session = new RestoredSession(this);
                 session.restore(saved, DevelopmentSessionStore.deserialize(saved, classLoader));
             } catch (Exception | LinkageError e) {
-                LOG.debug("A session of {} cannot be restored", deployment, e);
+                LOG.debug("A session of {} cannot be restored: {}", deployment, e.getClass().getName());
             }
         }
     }
@@ -116,7 +120,7 @@ final class DevelopmentSessionManager extends StandardManager {
                 try {
                     standard.expire(false);
                 } catch (RuntimeException e) {
-                    LOG.debug("A session of {} cannot be expired", deployment, e);
+                    LOG.debug("A session of {} cannot be expired: {}", deployment, e.getClass().getName());
                 }
             }
         }
@@ -141,7 +145,7 @@ final class DevelopmentSessionManager extends StandardManager {
                 DevelopmentSessionStore.serialize(attributes)
             ));
         } catch (RuntimeException | LinkageError e) {
-            LOG.debug("A session of {} cannot be saved", deployment, e);
+            LOG.debug("A session of {} cannot be saved: {}", deployment, e.getClass().getName());
         }
     }
 
