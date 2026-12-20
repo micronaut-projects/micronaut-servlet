@@ -40,7 +40,7 @@ The server is not kept, and the next generation builds its own, when:
 
 * a change touches the configuration under `micronaut.server` (which includes the Undertow, listener, option and access log settings), `micronaut.servlet` or `micronaut.ssl`;
 * the routes expose a port other than the server's, with `@Controller(port = ...)`;
-* a `BeanCreatedEventListener<Undertow.Builder>`, such as the one above, customizes the builder: each generation then runs a server of its own, built from its builder, and stopped and started again with it.
+* a `BeanCreatedEventListener<Undertow.Builder>`, such as the one above, customizes the builder: each generation then runs a server of its own, built from its builder, and stopped and started again with it, as in production, so requests made while it restarts are refused rather than held.
 
 === Access Log Configuration
 

@@ -69,6 +69,7 @@ final class DevelopmentUndertowFactory {
      * @param builder The generation's builder
      * @param router The router, whose exposed ports the server listens on
      * @param retained The server kept across restarts
+     * @param webSockets The worker of the JSR-356 container of the deployment, if any
      * @return The server, not started for the first generation
      */
     @Singleton
@@ -78,7 +79,8 @@ final class DevelopmentUndertowFactory {
                                        UndertowFactory factory,
                                        Undertow.Builder builder,
                                        @Nullable Router router,
-                                       RetainedUndertowServer retained) {
+                                       RetainedUndertowServer retained,
+                                       @Nullable DevelopmentUndertowWebSockets webSockets) {
         HttpHandler handler = factory.getRootHandler();
         if (handler == null) {
             throw new IllegalStateException("The Undertow factory built no handler");
@@ -87,7 +89,12 @@ final class DevelopmentUndertowFactory {
             LOG.debug("A listener customises the Undertow builder: the generation runs a server of its own");
             // the ports of a kept server are released for the generation's own
             retained.release();
-            return builder.build();
+            Undertow own = builder.build();
+            if (webSockets != null) {
+                // the JSR-356 container of the deployment uses the worker of the generation's server
+                webSockets.own(own);
+            }
+            return own;
         }
         // the listeners are configured under the prefixes that release the kept server, but for the exposed ports
         String signature = "exposed " + (router == null ? "[]" : new TreeSet<>(router.getExposedPorts()).toString());

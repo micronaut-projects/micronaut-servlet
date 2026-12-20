@@ -29,6 +29,7 @@ import io.undertow.websockets.jsr.ServerWebSocketContainer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -132,7 +133,6 @@ class UndertowReloadTest {
         import io.micronaut.context.event.BeanCreatedEvent;
         import io.micronaut.context.event.BeanCreatedEventListener;
         import io.undertow.Undertow;
-        import jakarta.annotation.PreDestroy;
         import jakarta.inject.Singleton;
         import org.xnio.OptionMap;
         import org.xnio.Options;
@@ -147,19 +147,19 @@ class UndertowReloadTest {
             public Undertow.Builder onCreated(BeanCreatedEvent<Undertow.Builder> event) {
                 try {
                     worker = Xnio.getInstance(Undertow.class.getClassLoader())
-                        .createWorker(OptionMap.builder().set(Options.WORKER_IO_THREADS, 1).set(Options.WORKER_TASK_MAX_THREADS, 4).getMap());
+                        .createWorker(OptionMap.builder()
+                            .set(Options.WORKER_IO_THREADS, 1)
+                            .set(Options.WORKER_TASK_MAX_THREADS, 4)
+                            // not shut down: the server may stop after this listener is destroyed, and closing its
+                            // listener needs the IO threads, which a shut down worker no longer runs
+                            .set(Options.THREAD_DAEMON, true)
+                            .getMap());
                 } catch (java.io.IOException e) {
                     throw new java.io.UncheckedIOException(e);
                 }
                 return event.getBean().setWorker(worker);
             }
 
-            @PreDestroy
-            void close() {
-                if (worker != null) {
-                    worker.shutdownNow();
-                }
-            }
         }
         """;
 
@@ -376,7 +376,8 @@ class UndertowReloadTest {
 
     /**
      * A listener of the builder may replace its root handler and add listeners with handlers of their own: each
-     * generation then runs a server of its own, which serves what the generation's listener configured.
+     * generation then runs a server of its own, which serves what the generation's listener configured, and whose worker
+     * its WebSocket container uses.
      */
     @Test
     void aGenerationWhoseBuilderAListenerCustomisesRunsAServerOfItsOwn() throws Exception {
@@ -386,13 +387,16 @@ class UndertowReloadTest {
             harness.source("example.HelloController", UndertowApp.CONTROLLER.formatted("first"));
             harness.source("example.BuilderCustomizer", BUILDER_CUSTOMIZER.formatted("first"));
             harness.start();
-            assertEquals("custom first", UndertowApp.get(port, "/hello"));
+            // a generation's own server starts after the generation, and nothing holds the requests meanwhile
+            assertEquals("custom first", awaitGet(port, "/hello", "custom first"));
             assertEquals("extra first", UndertowApp.get(extra, "/"));
+            assertWebSocketsUseTheWorkerOfTheServer(harness.context());
 
             harness.source("example.BuilderCustomizer", BUILDER_CUSTOMIZER.formatted("second"));
             harness.reload();
-            assertEquals("custom second", UndertowApp.get(port, "/hello"));
+            assertEquals("custom second", awaitGet(port, "/hello", "custom second"));
             assertEquals("extra second", UndertowApp.get(extra, "/"));
+            assertWebSocketsUseTheWorkerOfTheServer(harness.context());
             assertOneServer(harness.context());
 
             // without it, the next generation keeps a server again (the class changes rather than goes: a deleted
@@ -400,7 +404,8 @@ class UndertowReloadTest {
             harness.source("example.BuilderCustomizer", "package example; public class BuilderCustomizer { }");
             harness.source("example.HelloController", UndertowApp.CONTROLLER.formatted("third"));
             harness.reload();
-            assertEquals("third", UndertowApp.get(port, "/hello"));
+            // the kept server starts after the generation too, its listeners once it starts
+            assertEquals("third", awaitGet(port, "/hello", "third"));
             assertFalse(UndertowApp.get(extra, "/").startsWith("extra"), "the listener of the customised generation is closed");
             Object kept = bean(harness.context(), KEPT_SERVER);
             harness.source("example.HelloController", UndertowApp.CONTROLLER.formatted("fourth"));
@@ -420,11 +425,12 @@ class UndertowReloadTest {
             harness.source("example.HelloController", UndertowApp.CONTROLLER.formatted("first"));
             harness.source("example.WorkerCustomizer", WORKER_CUSTOMIZER);
             harness.start();
-            assertEquals("first", UndertowApp.get(port, "/hello"));
+            // the generation runs a server of its own, which starts after it
+            assertEquals("first", awaitGet(port, "/hello", "first"));
 
             harness.source("example.HelloController", UndertowApp.CONTROLLER.formatted("second"));
             harness.reload();
-            assertEquals("second", UndertowApp.get(port, "/hello"));
+            assertEquals("second", awaitGet(port, "/hello", "second"));
         }
     }
 
@@ -706,6 +712,32 @@ class UndertowReloadTest {
         assertNotNull(((ServerWebSocketContainer) container).getXnioWorker());
         assertSame(context.getBean(UndertowServer.class).getServer().getWorker(), ((ServerWebSocketContainer) container).getXnioWorker(),
             "the WebSocket container uses the worker of the running server");
+    }
+
+    /**
+     * Requests the path on a new connection each time until the expected body is answered: a generation that runs a
+     * server of its own starts it after the generation started, and a connection kept alive to the server of the
+     * previous generation, whose worker the application gave it and which therefore stays, would be answered by it.
+     *
+     * @return The last answer
+     */
+    private static String awaitGet(int port, String path, String expected) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        String answer;
+        do {
+            try (HttpClient client = HttpClient.newHttpClient()) {
+                HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                    .timeout(Duration.ofSeconds(10)).GET().build(), HttpResponse.BodyHandlers.ofString());
+                answer = response.statusCode() == 200 ? response.body() : response.statusCode() + " " + response.body();
+            } catch (IOException e) {
+                answer = e.getClass().getSimpleName() + ": " + e.getMessage();
+            }
+            if (expected.equals(answer)) {
+                return answer;
+            }
+            Thread.sleep(50);
+        } while (System.nanoTime() < deadline);
+        return answer;
     }
 
     private static DevelopmentRequestGate<?> requestGate(ApplicationContext context) throws ReflectiveOperationException {
