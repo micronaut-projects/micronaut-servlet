@@ -421,13 +421,22 @@ final class RetainedJettyServer {
             synchronized (lock) {
                 held.remove(waiting);
             }
-            waiting.unavailable("The application is restarting and did not finish within " + timeout.toMillis() + " ms; retry shortly.");
+            waiting.unavailable(notFinished("restarting", timeout));
         }, remainingNanos(deadline), TimeUnit.NANOSECONDS));
         return null;
     }
 
     private static long remainingNanos(long deadline) {
         return Math.max(0, deadline - System.nanoTime());
+    }
+
+    /**
+     * @param doing What the application is doing, such as restarting
+     * @param timeout The hold timeout
+     * @return The body of the 503 a request held past the hold timeout is answered with
+     */
+    private static String notFinished(String doing, Duration timeout) {
+        return "The application is " + doing + " and did not finish within " + timeout.toMillis() + " ms; retry shortly.";
     }
 
     /**
@@ -451,7 +460,7 @@ final class RetainedJettyServer {
         waiting.arm(kept.getScheduler().schedule(() -> {
             HeldRequest timedOut = pending.getAndSet(null);
             if (timedOut != null) {
-                timedOut.unavailable("The application is reloading and did not finish within " + timeout.toMillis() + " ms; retry shortly.");
+                timedOut.unavailable(notFinished("reloading", timeout));
             }
         }, remainingNanos(waiting.deadline), TimeUnit.NANOSECONDS));
         batch.whenAdmitted().thenRun(() -> {
@@ -480,7 +489,7 @@ final class RetainedJettyServer {
                 if (entered == null && waiting.expired()) {
                     // the claim cancelled the timeout: a request that waits for the next generation is answered with a
                     // 503 at the deadline it was held with, even if the pool ran this past it and a generation started
-                    waiting.reject("The application is reloading and did not finish within " + holdTimeout().toMillis() + " ms; retry shortly.");
+                    waiting.reject(notFinished("reloading", holdTimeout()));
                     return;
                 }
                 try {
