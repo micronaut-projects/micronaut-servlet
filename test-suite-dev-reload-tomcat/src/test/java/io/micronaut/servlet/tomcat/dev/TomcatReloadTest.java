@@ -128,6 +128,33 @@ class TomcatReloadTest {
         }
         """;
 
+    /**
+     * The system property a {@link #SERVER_LISTENER} sets to whether the Tomcat server it saw was started.
+     */
+    private static final String LISTENER_SAW_STARTED = "tomcat.reload.listener-saw-started";
+
+    /**
+     * A listener of the Tomcat server bean, as an application customizes the server with.
+     */
+    private static final String SERVER_LISTENER = """
+        package example;
+
+        import io.micronaut.context.event.BeanCreatedEvent;
+        import io.micronaut.context.event.BeanCreatedEventListener;
+        import jakarta.inject.Singleton;
+        import org.apache.catalina.startup.Tomcat;
+
+        @Singleton
+        public class ServerListener implements BeanCreatedEventListener<Tomcat> {
+            @Override
+            public Tomcat onCreated(BeanCreatedEvent<Tomcat> event) {
+                System.setProperty("tomcat.reload.listener-saw-started",
+                    String.valueOf(event.getBean().getServer().getState().isAvailable()));
+                return event.getBean();
+            }
+        }
+        """;
+
     private static final String OTHER_PORT_CONTROLLER = """
         package example;
 
@@ -193,6 +220,28 @@ class TomcatReloadTest {
             kept = null;
 
             ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aListenerOfTheServerBeanSeesTheServerTheGenerationBuilt() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            int port = TomcatApp.properties(harness, Map.of());
+            harness.source("example.HelloController", TomcatApp.CONTROLLER.formatted("first"));
+            harness.source("example.ServerListener", SERVER_LISTENER);
+            harness.start();
+            assertEquals("false", System.getProperty(LISTENER_SAW_STARTED));
+            Tomcat server = harness.context().getBean(TomcatServer.class).getServer();
+
+            System.clearProperty(LISTENER_SAW_STARTED);
+            harness.source("example.HelloController", TomcatApp.CONTROLLER.formatted("second"));
+            harness.reload();
+            // the server this generation built, not the kept one, which runs already
+            assertEquals("false", System.getProperty(LISTENER_SAW_STARTED));
+            assertSame(server, harness.context().getBean(Tomcat.class), "the Tomcat server bean is the running, kept server");
+            assertEquals("second", TomcatApp.get(port, "/hello"));
+        } finally {
+            System.clearProperty(LISTENER_SAW_STARTED);
         }
     }
 

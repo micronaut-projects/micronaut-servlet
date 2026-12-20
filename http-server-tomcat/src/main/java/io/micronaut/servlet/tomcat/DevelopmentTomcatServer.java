@@ -41,7 +41,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * while the kept server, its ports and its executors stay for the next one. It hands the kept server the development
  * launcher's {@link RequestAdmission}, which holds requests while a batch of changes is in progress and sets the hold
  * and drain timeouts. The server it runs is the {@link Tomcat} bean of the generation, which
- * {@link DevelopmentTomcatFactory} produces: the kept one, when it can be kept.
+ * {@link DevelopmentTomcatServerRetention} makes the kept one, when it can be kept.
  *
  * @author graemerocher
  * @since 6.3.0
