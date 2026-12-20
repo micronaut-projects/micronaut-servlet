@@ -71,4 +71,34 @@ class RetainedUndertowServerSpec extends Specification {
         retained.close()
         busy.close()
     }
+
+    void "a server with a worker of its own that fails to start closes the listeners it bound"() {
+        given: 'a worker of the builder, which a failed start does not shut down'
+        XnioWorker worker = Xnio.getInstance(Undertow.classLoader).createWorker(OptionMap.EMPTY)
+        ServerSocket busy = new ServerSocket(0, 50, InetAddress.getByName("localhost"))
+        int bound = SocketUtils.findAvailableTcpPort()
+        RetainedUndertowServer retained = new RetainedUndertowServer()
+
+        when: 'the first listener binds and the second finds its port in use'
+        retained.serve(Undertow.builder().setWorker(worker)
+            .addHttpListener(bound, "localhost")
+            .addHttpListener(busy.localPort, "localhost"),
+            new RetainedUndertowServer.Served(SERVED, null), "exposed []")
+        retained.start()
+
+        then:
+        thrown(RuntimeException)
+
+        when: 'the port of the first listener is bound again'
+        ServerSocket again = new ServerSocket(bound, 50, InetAddress.getByName("localhost"))
+
+        then:
+        again.bound
+
+        cleanup:
+        again?.close()
+        retained.close()
+        busy.close()
+        worker.shutdownNow()
+    }
 }

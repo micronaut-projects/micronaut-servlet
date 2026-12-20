@@ -252,6 +252,8 @@ final class RetainedUndertowServer {
             throw new IllegalStateException("No generation staged its deployment in the retained Undertow server");
         }
         if (!running) {
+            // a worker the builder was given, rather than one the server creates as it starts
+            boolean externalWorker = kept.getWorker() != null;
             try {
                 DevelopmentRequestGate.withLoaderOf(RetainedUndertowServer.class, () -> {
                     kept.start();
@@ -259,8 +261,12 @@ final class RetainedUndertowServer {
                 });
             } catch (RuntimeException e) {
                 // the generation fails to start: its deployment leaves the static container now, as nothing else will,
-                // and the server is not kept, so that the next generation builds and starts one of its own. It is not
-                // stopped: a start that failed shut its worker down, and stopping it would wait for its IO threads
+                // and the server is not kept, so that the next generation builds and starts one of its own. A start that
+                // failed shut down a worker the server created, with the listeners it bound, and stopping it would wait
+                // for its IO threads; with a worker of the builder, those listeners stay open until it is stopped
+                if (externalWorker) {
+                    stopFailed(kept);
+                }
                 undeploy(served);
                 synchronized (lock) {
                     if (server == kept) {
@@ -278,6 +284,17 @@ final class RetainedUndertowServer {
             }
         }
         return gate.start(served);
+    }
+
+    /**
+     * Closes the listeners a server bound before its start failed, whose worker it was given and does not stop.
+     */
+    private static void stopFailed(Undertow failed) {
+        try {
+            failed.stop();
+        } catch (RuntimeException e) {
+            LOG.debug("The Undertow server that failed to start did not stop: {}", e.toString());
+        }
     }
 
     /**
