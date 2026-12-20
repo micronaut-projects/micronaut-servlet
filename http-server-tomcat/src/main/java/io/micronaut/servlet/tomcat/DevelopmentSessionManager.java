@@ -40,8 +40,11 @@ import java.util.Map;
  * <p>Like the {@link StandardManager} that persists its sessions across a restart of Tomcat, it passivates each session
  * it saves, which tells the attributes that are {@link jakarta.servlet.http.HttpSessionActivationListener}s, and expires
  * it without telling the listeners, since the session goes on in the next generation; the restored session is activated
- * without telling the attribute listeners that its attributes were bound. A session it cannot restore is dropped, an
- * attribute that cannot be serialized or deserialized is dropped on its own.</p>
+ * without telling the attribute listeners that its attributes were bound. A session it cannot save or restore is
+ * dropped, an attribute that cannot be serialized or deserialized is dropped on its own.</p>
+ *
+ * <p>A session keeps the time its idle time counts from, as Tomcat counts it: from the start of its last request when
+ * {@link #getSessionLastAccessAtStart()} is set, from its end otherwise.</p>
  *
  * @author graemerocher
  * @since 6.3.0
@@ -49,6 +52,10 @@ import java.util.Map;
 @Internal
 final class DevelopmentSessionManager extends StandardManager {
 
+    /**
+     * Logs a session that cannot be saved or restored by the type of the failure only, since the message of an
+     * exception of the container may name the session id, which grants its holder the session.
+     */
     private static final Logger LOG = LoggerFactory.getLogger(DevelopmentSessionManager.class);
 
     private final DevelopmentSessionStore store;
@@ -93,7 +100,7 @@ final class DevelopmentSessionManager extends StandardManager {
                 RestoredSession session = new RestoredSession(this);
                 session.restore(saved, DevelopmentSessionStore.deserialize(saved, classLoader));
             } catch (Exception | LinkageError e) {
-                LOG.debug("The session {} of {} cannot be restored", saved.id(), deployment, e);
+                LOG.debug("A session of {} cannot be restored: {}", deployment, e.getClass().getName());
             }
         }
     }
@@ -105,33 +112,48 @@ final class DevelopmentSessionManager extends StandardManager {
             if (!(session instanceof StandardSession standard)) {
                 continue;
             }
-            try {
-                if (!standard.isValid()) {
-                    // expired meanwhile
-                    continue;
+            // a session expires holding its lock: one invalidated meanwhile is not saved, and one saved is expired
+            // before a request can invalidate it
+            synchronized (standard) {
+                save(deployment, standard);
+                // it goes on in the next generation: the listeners are not told it expired
+                try {
+                    standard.expire(false);
+                } catch (RuntimeException e) {
+                    LOG.debug("A session of {} cannot be expired: {}", deployment, e.getClass().getName());
                 }
-                standard.passivate();
-                Map<String, Object> attributes = new LinkedHashMap<>();
-                for (String name : Collections.list(standard.getAttributeNames())) {
-                    attributes.put(name, standard.getAttribute(name));
-                }
-                store.save(deployment, SavedSession.of(
-                    standard.getIdInternal(),
-                    standard.getCreationTimeInternal(),
-                    standard.getThisAccessedTimeInternal(),
-                    standard.getMaxInactiveInterval(),
-                    DevelopmentSessionStore.serialize(standard.getIdInternal(), attributes)
-                ));
-            } catch (RuntimeException e) {
-                LOG.debug("The session {} of {} cannot be saved", session.getIdInternal(), deployment, e);
-            }
-            // it goes on in the next generation: the listeners are not told it expired
-            try {
-                standard.expire(false);
-            } catch (RuntimeException e) {
-                LOG.debug("Cannot expire the session {} of {}", session.getIdInternal(), deployment, e);
             }
         }
+    }
+
+    private void save(String deployment, StandardSession session) {
+        try {
+            if (!session.isValid()) {
+                // expired or invalidated meanwhile
+                return;
+            }
+            session.passivate();
+            Map<String, Object> attributes = new LinkedHashMap<>();
+            for (String name : Collections.list(session.getAttributeNames())) {
+                attributes.put(name, session.getAttribute(name));
+            }
+            store.save(deployment, SavedSession.of(
+                session.getIdInternal(),
+                session.getCreationTimeInternal(),
+                lastAccessedTime(session),
+                session.getMaxInactiveInterval(),
+                DevelopmentSessionStore.serialize(attributes)
+            ));
+        } catch (RuntimeException | LinkageError e) {
+            LOG.debug("A session of {} cannot be saved: {}", deployment, e.getClass().getName());
+        }
+    }
+
+    /**
+     * The time the idle time of a session counts from, as {@link StandardSession#getIdleTimeInternal()} counts it.
+     */
+    private long lastAccessedTime(StandardSession session) {
+        return getSessionLastAccessAtStart() ? session.getLastAccessedTimeInternal() : session.getThisAccessedTimeInternal();
     }
 
     private String deployment() {
