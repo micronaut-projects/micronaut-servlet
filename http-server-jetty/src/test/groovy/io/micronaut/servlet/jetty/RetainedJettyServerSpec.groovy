@@ -67,7 +67,7 @@ class RetainedJettyServerSpec extends Specification {
         retained.serve(first, true)
         def generation = retained.start()
         int port = ((ServerConnector) first.connectors[0]).localPort
-        def admission = new TestAdmission(Duration.ofMillis(300))
+        def admission = new TestAdmission(Duration.ofMillis(1000))
         retained.admission(admission)
 
         when: 'a request arrives while a batch compiles, and waits for its admission'
@@ -88,6 +88,7 @@ class RetainedJettyServerSpec extends Specification {
         then: 'the request is not served past its deadline'
         answer.statusCode() == 503
         answer.headers().firstValue('Retry-After').orElse(null) == '1'
+        answer.body().contains('restarting')
 
         cleanup:
         scheduler.release()
