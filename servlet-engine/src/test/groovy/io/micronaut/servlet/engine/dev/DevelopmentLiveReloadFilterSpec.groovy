@@ -227,7 +227,7 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
         new String(fake.bodyAtRedirect, StandardCharsets.US_ASCII) == PAGE
     }
 
-    void "a redirect that keeps a page the container's buffer cannot grow to hold is sent without it"() {
+    void "a redirect that keeps a page the container's buffer cannot grow to hold is sent with it, its status and location first"() {
         given:
         def fake = new FakeResponse(bufferSize: 16, refuseResize: true)
 
@@ -235,14 +235,49 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
         run(fake) { HttpServletResponse res ->
             res.setContentType('text/html')
             res.outputStream.write(PAGE.getBytes(StandardCharsets.US_ASCII))
+            res.sendRedirect('to', 307, false)
+        }
+
+        then: 'the redirect is sent by the filter, its status and location ahead of the page it keeps'
+        fake.redirects.isEmpty()
+        fake.statusAtCommit == 307
+        fake.headers['Location'] == ['/pages/to']
+        new String(fake.body.toByteArray(), StandardCharsets.US_ASCII) == PAGE
+        fake.committed
+    }
+
+    void "a redirect that keeps a page is refused as the container refuses it once the response is committed"() {
+        given:
+        def fake = new FakeResponse(bufferSize: 16)
+
+        when:
+        run(fake) { HttpServletResponse res ->
+            res.setContentType('text/html')
+            res.outputStream.write(PAGE.getBytes(StandardCharsets.US_ASCII))
+            fake.commit()
             res.sendRedirect('/to', 307, false)
         }
 
-        then: 'the redirect sets its status and location, rather than following a 200'
-        fake.redirects == [['/to', 307, false]]
-        fake.statusAtCommit == null
-        fake.bodyAtRedirect.length == 0
-        fake.body.size() == 0
+        then:
+        thrown(IllegalStateException)
+        fake.redirects.isEmpty()
+        fake.headers['Location'] == null
+    }
+
+    void "the location of a redirect the filter sends is resolved as the container resolves it"() {
+        expect:
+        DevelopmentLiveReloadFilter.resolve(location, '/pages/page') == resolved
+
+        where:
+        location             | resolved
+        'to'                 | '/pages/to'
+        '../to?a=b'          | '/to?a=b'
+        '?page=2'            | '/pages/page?page=2'
+        '#top'               | '/pages/page#top'
+        '/to'                | '/to'
+        '//other.host/to'    | '//other.host/to'
+        'https://host/to'    | 'https://host/to'
+        'not a uri'          | 'not a uri'
     }
 
     void "a character the writer waits on is dropped with the buffer it was written to"() {
@@ -386,6 +421,7 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
         Map<String, Object> attributes = [:]
         Stub(HttpServletRequest) {
             getMethod() >> method
+            getRequestURI() >> '/pages/page'
             getAttribute(_ as String) >> { String name -> attributes[name] }
             setAttribute(_ as String, _) >> { String name, Object value -> attributes[name] = value }
         }

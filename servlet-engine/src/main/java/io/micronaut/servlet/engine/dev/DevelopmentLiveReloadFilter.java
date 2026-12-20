@@ -44,6 +44,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.Writer;
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.Charset;
@@ -115,6 +116,32 @@ public final class DevelopmentLiveReloadFilter implements Filter {
         this.tags = tags;
     }
 
+    /**
+     * Resolves the location of a redirect as {@link HttpServletResponse#sendRedirect(String)} does: a location relative
+     * to the request goes from the path of the request, while one with a scheme, an authority or an absolute path is
+     * kept as it is.
+     *
+     * @param location The location the redirect was sent to
+     * @param requestUri The path of the request
+     * @return The location to send
+     */
+    static String resolve(String location, String requestUri) {
+        if (location.startsWith("/")) {
+            return location;
+        }
+        if (location.startsWith("?") || location.startsWith("#")) {
+            // the path of the request, which URI#resolve would drop the last segment of
+            return requestUri + location;
+        }
+        try {
+            URI uri = URI.create(location);
+            return uri.isAbsolute() ? location : URI.create(requestUri).resolve(uri).toString();
+        } catch (IllegalArgumentException e) {
+            // not a URI the request can be resolved against: sent as it is, as a client resolves it
+            return location;
+        }
+    }
+
     private static boolean isWebSocketUpgrade(HttpServletRequest request) {
         // an h2c upgrade, which clients such as the JDK's offer on any request, is the connector's and leaves the
         // response as it is
@@ -135,7 +162,7 @@ public final class DevelopmentLiveReloadFilter implements Filter {
             return;
         }
         request.setAttribute(APPLIED, Boolean.TRUE);
-        InjectingResponse injecting = new InjectingResponse(response, tag);
+        InjectingResponse injecting = new InjectingResponse(response, tag, request.getRequestURI());
         InjectingRequest wrapped = new InjectingRequest(request, injecting);
         chain.doFilter(wrapped, injecting);
         if (!wrapped.async) {
@@ -417,6 +444,7 @@ public final class DevelopmentLiveReloadFilter implements Filter {
      */
     private static final class InjectingResponse extends HttpServletResponseWrapper {
         private final byte[] tag;
+        private final String requestUri;
         private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         private Mode mode = Mode.UNDECIDED;
         /**
@@ -432,9 +460,10 @@ public final class DevelopmentLiveReloadFilter implements Filter {
          */
         private boolean nonBlocking;
 
-        InjectingResponse(HttpServletResponse response, byte[] tag) {
+        InjectingResponse(HttpServletResponse response, byte[] tag, String requestUri) {
             super(response);
             this.tag = tag;
+            this.requestUri = requestUri;
             // a length set before the response was wrapped is held back as one set after
             this.contentLength = parseLength(response.getHeader(CONTENT_LENGTH));
         }
@@ -676,14 +705,16 @@ public final class DevelopmentLiveReloadFilter implements Filter {
 
         @Override
         public void sendRedirect(String location, boolean clearBuffer) throws IOException {
-            beforeRedirect(clearBuffer);
-            super.sendRedirect(location, clearBuffer);
+            if (beforeRedirect(location, HttpServletResponse.SC_FOUND, clearBuffer)) {
+                super.sendRedirect(location, clearBuffer);
+            }
         }
 
         @Override
         public void sendRedirect(String location, int sc, boolean clearBuffer) throws IOException {
-            beforeRedirect(clearBuffer);
-            super.sendRedirect(location, sc, clearBuffer);
+            if (beforeRedirect(location, sc, clearBuffer)) {
+                super.sendRedirect(location, sc, clearBuffer);
+            }
         }
 
         /**
@@ -722,8 +753,10 @@ public final class DevelopmentLiveReloadFilter implements Filter {
 
         /**
          * Drops what is held back for a redirect that replaces the body, or sends it for one that keeps it.
+         *
+         * @return Whether the container sends the redirect: not when it was sent here, with the page it keeps
          */
-        private void beforeRedirect(boolean clearBuffer) throws IOException {
+        private boolean beforeRedirect(String location, int sc, boolean clearBuffer) throws IOException {
             if (clearBuffer) {
                 discard();
             } else {
@@ -739,14 +772,23 @@ public final class DevelopmentLiveReloadFilter implements Filter {
                     try {
                         super.setBufferSize(buffer.size() + 1);
                     } catch (IllegalStateException ex) {
-                        // the page cannot go out with the redirect: the redirect goes without it, rather than after a 200
-                        LOG.debug("Cannot grow the buffer of the response to hold the page a redirect keeps: the page is dropped", ex);
-                        discard();
-                        return;
+                        if (isCommitted()) {
+                            // too late for a redirect, which fails as it would without the page held back
+                            throw ex;
+                        }
+                        // the container would send the page with a 200 before the redirect: the redirect is sent here, its
+                        // status and location ahead of the page it keeps, which commits the response as a redirect does
+                        LOG.debug("Cannot grow the buffer of the response to hold the page a redirect keeps: the redirect is sent with it", ex);
+                        super.setStatus(sc);
+                        super.setHeader("Location", resolve(location, requestUri));
+                        passthrough();
+                        super.flushBuffer();
+                        return false;
                     }
                 }
                 passthrough();
             }
+            return true;
         }
 
         private void headerSet(String name) {
