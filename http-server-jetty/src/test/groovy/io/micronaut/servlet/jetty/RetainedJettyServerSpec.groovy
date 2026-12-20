@@ -8,6 +8,7 @@ import org.eclipse.jetty.server.Server
 import org.eclipse.jetty.server.ServerConnector
 import org.eclipse.jetty.util.Callback
 import org.eclipse.jetty.util.thread.QueuedThreadPool
+import org.eclipse.jetty.util.thread.ScheduledExecutorScheduler
 import org.eclipse.jetty.util.thread.Scheduler
 import spock.lang.Specification
 
@@ -58,6 +59,71 @@ class RetainedJettyServerSpec extends Specification {
         retained.close()
     }
 
+    void "a request the worker claims past its deadline, ahead of a late timeout, is answered with a 503"() {
+        given: 'a kept server whose scheduler runs timeouts late, running a first generation'
+        def scheduler = new LateScheduler()
+        def retained = new RetainedJettyServer()
+        def first = server(new QueuedThreadPool(), 'first', scheduler)
+        retained.serve(first, true)
+        def generation = retained.start()
+        int port = ((ServerConnector) first.connectors[0]).localPort
+        def admission = new TestAdmission(Duration.ofMillis(300))
+        retained.admission(admission)
+
+        when: 'a request arrives while a batch compiles, and waits for its admission'
+        CompletableFuture<HttpResponse<String>> response = HttpClient.newHttpClient().sendAsync(
+            HttpRequest.newBuilder(URI.create("http://localhost:$port/")).build(), HttpResponse.BodyHandlers.ofString())
+        admission.awaitWaiting()
+
+        and: 'the running generation retires and the batch is admitted, then the deadline passes while the timeout is late'
+        retained.retire(generation).get(10, TimeUnit.SECONDS)
+        admission.admit()
+        assert scheduler.awaitDue()
+
+        and: 'the next generation starts, and the worker that takes the request claims it before the timeout runs'
+        retained.serve(server(new QueuedThreadPool(), 'second'), true)
+        retained.start()
+        def answer = response.get(10, TimeUnit.SECONDS)
+
+        then: 'the request is not served past its deadline'
+        answer.statusCode() == 503
+        answer.headers().firstValue('Retry-After').orElse(null) == '1'
+
+        cleanup:
+        scheduler.release()
+        retained.close()
+    }
+
+    void "a request admitted past its deadline on the running generation, ahead of a late timeout, is answered with a 503"() {
+        given: 'a kept server whose scheduler runs timeouts late, running a generation'
+        def scheduler = new LateScheduler()
+        def retained = new RetainedJettyServer()
+        def first = server(new QueuedThreadPool(), 'first', scheduler)
+        retained.serve(first, true)
+        retained.start()
+        int port = ((ServerConnector) first.connectors[0]).localPort
+        def admission = new TestAdmission(Duration.ofMillis(300))
+        retained.admission(admission)
+
+        when: 'a request arrives while a batch compiles, and waits for its admission'
+        CompletableFuture<HttpResponse<String>> response = HttpClient.newHttpClient().sendAsync(
+            HttpRequest.newBuilder(URI.create("http://localhost:$port/")).build(), HttpResponse.BodyHandlers.ofString())
+        admission.awaitWaiting()
+
+        and: 'the deadline passes while the timeout is late, then the batch is admitted'
+        assert scheduler.awaitDue()
+        admission.admit()
+        def answer = response.get(10, TimeUnit.SECONDS)
+
+        then: 'the running generation does not serve the request past its deadline'
+        answer.statusCode() == 503
+        answer.headers().firstValue('Retry-After').orElse(null) == '1'
+
+        cleanup:
+        scheduler.release()
+        retained.close()
+    }
+
     void "a timeout armed after the request was claimed is cancelled at once"() {
         given:
         def held = new RetainedJettyServer.HeldRequest(null, null, null, System.nanoTime() + TimeUnit.SECONDS.toNanos(30))
@@ -90,7 +156,11 @@ class RetainedJettyServerSpec extends Specification {
     }
 
     private static Server server(QueuedThreadPool pool, String body) {
-        def server = new Server(pool)
+        return server(pool, body, null)
+    }
+
+    private static Server server(QueuedThreadPool pool, String body, Scheduler scheduler) {
+        def server = new Server(pool, scheduler, null)
         server.addConnector(new ServerConnector(server))
         server.handler = new Handler.Abstract() {
             @Override
@@ -100,6 +170,31 @@ class RetainedJettyServerSpec extends Specification {
             }
         }
         return server
+    }
+
+    /**
+     * Runs the tasks scheduled on it once released, after they are due, as a scheduler that falls behind would.
+     */
+    static class LateScheduler extends ScheduledExecutorScheduler {
+        private final CountDownLatch due = new CountDownLatch(1)
+        private final CountDownLatch released = new CountDownLatch(1)
+
+        boolean awaitDue() {
+            due.await(10, TimeUnit.SECONDS)
+        }
+
+        void release() {
+            released.countDown()
+        }
+
+        @Override
+        Scheduler.Task schedule(Runnable task, long delay, TimeUnit unit) {
+            super.schedule({
+                due.countDown()
+                released.await(30, TimeUnit.SECONDS)
+                task.run()
+            } as Runnable, delay, unit)
+        }
     }
 
     /**

@@ -517,6 +517,13 @@ final class RetainedJettyServer {
             running.exit();
             return;
         }
+        if (waiting.expired()) {
+            // the scheduler is late: the request is answered with a 503 at the deadline it was held with, as the
+            // timeout the claim cancelled would have
+            running.exit();
+            waiting.reject(notFinished("reloading", holdTimeout()));
+            return;
+        }
         try {
             kept.getThreadPool().execute(() -> {
                 try {
@@ -537,6 +544,12 @@ final class RetainedJettyServer {
         try {
             kept.getThreadPool().execute(() -> {
                 if (request.claim()) {
+                    if (request.expired()) {
+                        // the scheduler is late: the request is answered with a 503 at the deadline it was held with, as
+                        // the timeout the claim cancelled would have
+                        request.reject(notFinished("restarting", holdTimeout()));
+                        return;
+                    }
                     try {
                         if (!gate.handleOn(current.get(), request.request, request.response, request.callback, request.deadline)) {
                             Response.writeError(request.request, request.response, request.callback, HttpStatus.NOT_FOUND_404);
@@ -780,6 +793,13 @@ final class RetainedJettyServer {
          */
         boolean isClaimed() {
             return claimed.get();
+        }
+
+        /**
+         * @return Whether the deadline the request is held with has passed
+         */
+        boolean expired() {
+            return System.nanoTime() - deadline >= 0;
         }
 
         boolean claim() {
