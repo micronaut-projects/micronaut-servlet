@@ -108,6 +108,32 @@ class JettyReloadTest {
         }
         """;
 
+    /**
+     * The system property a {@link #SERVER_LISTENER} sets to whether the Jetty server it saw was started.
+     */
+    private static final String LISTENER_SAW_STARTED = "jetty.reload.listener-saw-started";
+
+    /**
+     * A listener of the Jetty server bean, as an application customizes the server with.
+     */
+    private static final String SERVER_LISTENER = """
+        package example;
+
+        import io.micronaut.context.event.BeanCreatedEvent;
+        import io.micronaut.context.event.BeanCreatedEventListener;
+        import jakarta.inject.Singleton;
+        import org.eclipse.jetty.server.Server;
+
+        @Singleton
+        public class ServerListener implements BeanCreatedEventListener<Server> {
+            @Override
+            public Server onCreated(BeanCreatedEvent<Server> event) {
+                System.setProperty("jetty.reload.listener-saw-started", String.valueOf(event.getBean().isStarted()));
+                return event.getBean();
+            }
+        }
+        """;
+
     private static final String OTHER_PORT_CONTROLLER = """
         package example;
 
@@ -173,6 +199,45 @@ class JettyReloadTest {
             kept = null;
 
             ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aListenerOfTheServerBeanSeesTheServerTheGenerationBuilt() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            int port = JettyApp.properties(harness, Map.of());
+            harness.source("example.HelloController", JettyApp.CONTROLLER.formatted("first"));
+            harness.source("example.ServerListener", SERVER_LISTENER);
+            harness.start();
+            assertEquals("false", System.getProperty(LISTENER_SAW_STARTED));
+            Server server = harness.context().getBean(JettyServer.class).getServer();
+
+            System.clearProperty(LISTENER_SAW_STARTED);
+            harness.source("example.HelloController", JettyApp.CONTROLLER.formatted("second"));
+            harness.reload();
+            // the server this generation built, not the kept one, which runs already
+            assertEquals("false", System.getProperty(LISTENER_SAW_STARTED));
+            assertSame(server, harness.context().getBean(Server.class), "the Jetty server bean is the running, kept server");
+            assertEquals("second", JettyApp.get(port, "/hello"));
+        } finally {
+            System.clearProperty(LISTENER_SAW_STARTED);
+        }
+    }
+
+    @Test
+    void aConnectorConfigurationDoesNotMakeTheServerDependOnItself() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            int extra = io.micronaut.core.io.socket.SocketUtils.findAvailableTcpPort();
+            JettyApp.properties(harness, Map.of(
+                "micronaut.server.jetty.connectors.extra.port", String.valueOf(extra),
+                "micronaut.server.jetty.connectors.extra.ssl-enabled", "false"
+            ));
+            harness.source("example.HelloController", JettyApp.CONTROLLER.formatted("first"));
+            harness.start();
+            // a connector configuration is created with the server: handing the server over does not create it
+            ApplicationContext context = harness.context();
+            assertSame(context.getBean(JettyServer.class).getServer(), context.getBean(Server.class));
+            assertEquals(1, context.getBeansOfType(io.micronaut.servlet.jetty.JettyConfiguration.ConnectorConfiguration.class).size());
         }
     }
 

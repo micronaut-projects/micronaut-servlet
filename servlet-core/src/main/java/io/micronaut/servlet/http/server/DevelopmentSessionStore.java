@@ -47,8 +47,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>An attribute that is not {@link Serializable}, or fails to serialize, is not saved, and one that fails to
  * deserialize, because its class changed incompatibly or is gone, is not restored: each is dropped on its own, with a
- * debug log, and the rest of the session is kept. A session that expired, from its last access and its maximum
- * inactive interval, is not restored.</p>
+ * debug log that names the attribute and its class, never the session id or the value, and the rest of the session is
+ * kept. A session that expired, from its last access and its maximum inactive interval, is not restored.</p>
  *
  * <p>On by default in development mode; {@value #PERSIST_PROPERTY} set to {@code false} turns it off, and each
  * generation then starts with no sessions, as in production; a change of it discards the sessions saved so far. Only
@@ -112,6 +112,29 @@ public final class DevelopmentSessionStore {
     }
 
     /**
+     * Whether a session is saved for a deployment under an id, expired or not.
+     *
+     * @param deployment The deployment
+     * @param id The session id
+     * @return Whether it is saved
+     */
+    public boolean contains(String deployment, String id) {
+        Map<String, SavedSession> saved = deployments.get(deployment);
+        return saved != null && saved.containsKey(id);
+    }
+
+    /**
+     * Whether no session, expired or not, is saved for a deployment, without removing those that expired.
+     *
+     * @param deployment The deployment
+     * @return Whether none is saved
+     */
+    public boolean isEmpty(String deployment) {
+        Map<String, SavedSession> saved = deployments.get(deployment);
+        return saved == null || saved.isEmpty();
+    }
+
+    /**
      * Removes a saved session: it was restored, or is not to be.
      *
      * @param deployment The deployment
@@ -126,25 +149,24 @@ public final class DevelopmentSessionStore {
     /**
      * The serialized form of the attributes of a session, without those that cannot be serialized.
      *
-     * @param id The session id, for the log
      * @param attributes The attributes
      * @return The serialized attributes
      */
-    public static Map<String, byte[]> serialize(String id, Map<String, ?> attributes) {
+    public static Map<String, byte[]> serialize(Map<String, ?> attributes) {
         Map<String, byte[]> serialized = new LinkedHashMap<>();
         attributes.forEach((name, value) -> {
             if (value == null) {
                 return;
             }
             if (!(value instanceof Serializable)) {
-                LOG.debug("The attribute {} of the session {} is a {}, which is not serializable: it is not kept across the restart", name, id, value.getClass().getName());
+                LOG.debug("The session attribute {} is a {}, which is not serializable: it is not kept across the restart", name, value.getClass().getName());
                 return;
             }
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
                 out.writeObject(value);
-            } catch (IOException | RuntimeException e) {
-                LOG.debug("The attribute {} of the session {} cannot be serialized: it is not kept across the restart", name, id, e);
+            } catch (IOException | RuntimeException | LinkageError e) {
+                LOG.debug("The session attribute {}, a {}, cannot be serialized: it is not kept across the restart", name, value.getClass().getName(), e);
                 return;
             }
             serialized.put(name, bytes.toByteArray());
@@ -165,7 +187,7 @@ public final class DevelopmentSessionStore {
             try (ObjectInputStream in = new GenerationObjectInputStream(new ByteArrayInputStream(bytes), classLoader)) {
                 attributes.put(name, in.readObject());
             } catch (IOException | ClassNotFoundException | RuntimeException | LinkageError e) {
-                LOG.debug("The attribute {} of the session {} cannot be deserialized, its class may have changed: it is not restored", name, session.id(), e);
+                LOG.debug("The session attribute {} cannot be deserialized, its class may have changed: it is not restored", name, e);
             }
         });
         return attributes;
@@ -175,11 +197,10 @@ public final class DevelopmentSessionStore {
      * A session saved as a generation stopped.
      *
      * @param id The session id
-     * @param creationTime When it was created, in milliseconds since the epoch, or -1 when the container does not say
-     * @param lastAccessedTime When it was last accessed, in milliseconds since the epoch, or -1 when the container does
-     *                         not say
-     * @param maxInactiveInterval Its maximum inactive interval, in seconds, not positive when it never expires, or
-     *                            {@link #UNKNOWN_INTERVAL} when the container does not say
+     * @param creationTime When it was created, in milliseconds since the epoch
+     * @param lastAccessedTime When it was last accessed, the time its idle time counts from, in milliseconds since the
+     *                         epoch
+     * @param maxInactiveInterval Its maximum inactive interval, in seconds, not positive when it never expires
      * @param expiresAt When it expires, in milliseconds since the epoch, or {@link Long#MAX_VALUE} for never
      * @param attributes Its serialized attributes
      */
@@ -189,11 +210,6 @@ public final class DevelopmentSessionStore {
                                int maxInactiveInterval,
                                long expiresAt,
                                Map<String, byte[]> attributes) {
-
-        /**
-         * The maximum inactive interval of a session whose container does not say what it is.
-         */
-        public static final int UNKNOWN_INTERVAL = Integer.MIN_VALUE;
 
         /**
          * A session that expires after its maximum inactive interval past its last access.
@@ -216,6 +232,14 @@ public final class DevelopmentSessionStore {
          */
         public boolean isExpiredAt(long now) {
             return expiresAt <= now;
+        }
+
+        /**
+         * @return The session without its id, which grants its holder the session, nor its attributes
+         */
+        @Override
+        public String toString() {
+            return "SavedSession[expiresAt=" + expiresAt + ", attributes=" + attributes.keySet() + "]";
         }
     }
 

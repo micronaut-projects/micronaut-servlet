@@ -6,6 +6,8 @@ import spock.lang.Specification
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 class DevelopmentRequestGateSpec extends Specification {
 
@@ -140,6 +142,127 @@ class DevelopmentRequestGateSpec extends Specification {
         waiting.entered.is(generation)
     }
 
+    void "a request held for a batch of changes that is admitted while no generation runs waits for the next one as the same request"() {
+        given:
+        Launcher launcher = new Launcher()
+        DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
+        gate.admission(launcher)
+        gate.open()
+        int created = 0
+        Recorded waiting = new Recorded()
+
+        when:
+        def admitted = gate.admit { created++; waiting }
+        launcher.batch.complete(null)
+
+        then: "not resumed to go through the gate again, where it would be held anew"
+        admitted == null
+        created == 1
+        !waiting.resumed
+        waiting.rejected == null
+
+        when:
+        def next = gate.start("next")
+
+        then: "resumed on the generation that counted it"
+        waiting.resumed
+        waiting.entered.is(next)
+        !next.retire().isDone()
+    }
+
+    void "a request held for a batch of changes and then for the next generation waits for the hold timeout in all"() {
+        given:
+        Launcher launcher = new Launcher(Duration.ofMillis(500))
+        DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
+        gate.admission(launcher)
+        gate.open()
+        Timed waiting = new Timed(gate)
+
+        when: "the batch is admitted after most of the hold timeout, while no generation runs"
+        long start = System.nanoTime()
+        gate.admit { waiting }
+        Thread.start { waiting.await() }
+        Thread.sleep(400)
+        launcher.batch.complete(null)
+        String answer = waiting.outcome.get(5, TimeUnit.SECONDS)
+        Duration waited = Duration.ofNanos(System.nanoTime() - start)
+
+        then: "answered with a 503 at the hold timeout, counted from the time it was held, rather than after another one"
+        answer.startsWith("503 The application is restarting")
+        waited >= Duration.ofMillis(500)
+        waited < Duration.ofMillis(850)
+
+        when: "the next generation starts"
+        def next = gate.start("next")
+
+        then:
+        next.retire().isDone()
+    }
+
+    void "a request held for a batch of changes is answered with a 503 as the gate closes, and the batch keeps it no more"() {
+        given:
+        Launcher launcher = new Launcher()
+        DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
+        gate.admission(launcher)
+        def running = gate.start("running")
+        Recorded waiting = new Recorded()
+
+        when:
+        gate.admit { waiting }
+        gate.close("The application stopped")
+
+        then:
+        waiting.rejected == "The application stopped"
+        !waiting.resumed
+        gate.@admitting.isEmpty()
+
+        when: "the batch is admitted afterwards"
+        launcher.batch.complete(null)
+
+        then:
+        !waiting.resumed
+        running.retire().isDone()
+    }
+
+    void "a request that arrives while a batch of changes is in progress and the gate is closed is answered with a 503 at once"() {
+        given:
+        Launcher launcher = new Launcher()
+        DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
+        gate.admission(launcher)
+        gate.open()
+        gate.start("running")
+        gate.close("The application stopped")
+        Recorded late = new Recorded()
+
+        when:
+        def admitted = gate.admit { late }
+
+        then:
+        admitted == null
+        late.rejected == "The application is not running"
+        !late.resumed
+    }
+
+    void "a request held for a batch of changes past the hold timeout is not resumed once the batch is admitted"() {
+        given:
+        Launcher launcher = new Launcher()
+        DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
+        gate.admission(launcher)
+        def running = gate.start("running")
+        Recorded expired = new Recorded()
+
+        when:
+        gate.admit { expired }
+        gate.expire(expired)
+        launcher.batch.complete(null)
+
+        then:
+        expired.rejected.startsWith("The application is restarting")
+        !expired.resumed
+        gate.@admitting.isEmpty()
+        running.retire().isDone()
+    }
+
     void "a generation with a request in flight is drained for the drain timeout at most"() {
         given:
         DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
@@ -192,8 +315,45 @@ class DevelopmentRequestGateSpec extends Specification {
         }
     }
 
+    /**
+     * A request held as a container holds one on its thread: it waits for the hold timeout once, from the time it was
+     * held, and is answered with a 503 past it.
+     */
+    static class Timed extends DevelopmentRequestGate.HeldRequest<String> {
+        final DevelopmentRequestGate<String> gate
+        final CompletableFuture<String> outcome = new CompletableFuture<>()
+
+        Timed(DevelopmentRequestGate<String> gate) {
+            this.gate = gate
+        }
+
+        void await() {
+            try {
+                outcome.get(gate.holdTimeout().toMillis(), TimeUnit.MILLISECONDS)
+            } catch (TimeoutException ignored) {
+                gate.expire(this)
+            }
+        }
+
+        @Override
+        protected void resume(DevelopmentRequestGate.Generation<String> entered) {
+            entered.exit()
+            outcome.complete("200 " + entered.served())
+        }
+
+        @Override
+        protected void reject(String message) {
+            outcome.complete("503 " + message)
+        }
+    }
+
     static class Launcher implements RequestAdmission {
         final CompletableFuture<Void> batch = new CompletableFuture<>()
+        final Duration hold
+
+        Launcher(Duration hold = Duration.ofMillis(200)) {
+            this.hold = hold
+        }
 
         @Override
         boolean isAdmitted() {
@@ -207,7 +367,7 @@ class DevelopmentRequestGateSpec extends Specification {
 
         @Override
         Duration holdTimeout() {
-            Duration.ofMillis(200)
+            hold
         }
 
         @Override

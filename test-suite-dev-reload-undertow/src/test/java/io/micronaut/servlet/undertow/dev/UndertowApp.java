@@ -127,6 +127,9 @@ final class UndertowApp {
                     session.setAttribute("opaque", new Object());
                     session.setAttribute("counter", new Counter());
                 }
+                if (req.getParameter("slow") != null) {
+                    session.setAttribute("slow", new Slow());
+                }
                 String ttl = req.getParameter("ttl");
                 if (ttl != null) {
                     session.setMaxInactiveInterval(Integer.parseInt(ttl));
@@ -171,6 +174,28 @@ final class UndertowApp {
             @Override
             public String toString() {
                 return String.valueOf(serialVersionUID);
+            }
+        }
+        """;
+
+    /**
+     * An attribute that takes a second to deserialize, so that a request arrives while another restores its session.
+     */
+    static final String SESSION_SLOW = """
+        package example;
+
+        import java.io.IOException;
+        import java.io.ObjectInputStream;
+        import java.io.Serializable;
+
+        public class Slow implements Serializable {
+            private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+                in.defaultReadObject();
+                try {
+                    Thread.sleep(1_000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
         }
         """;
