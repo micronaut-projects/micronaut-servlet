@@ -37,7 +37,7 @@ micronaut.server.tomcat.access-log.directory: /var/logs
 
 === Development Mode Restarts
 
-When the application runs in development mode and restarts after a change, Tomcat keeps its server across the restart: the service, its connectors, so that the ports stay bound, and its executors are reused, while each restart deploys a new context in the kept host, with its own servlets, filters, listeners, mappings, access log and session manager, in place of the previous one. The `Tomcat` bean of each generation is the running, kept server.
+When the application runs in development mode and restarts after a change, Tomcat keeps its server across the restart: the service, its connectors, so that the ports stay bound, and its executors are reused, while each restart deploys a new context in the kept host, with its own servlets, filters, listeners, mappings, access log and session manager, in place of the previous one. The `Tomcat` bean of each generation is the server it runs, the kept one when it is kept.
 
 Requests to any mapping, Micronaut's or a servlet mounted beside it, behave as follows during a reload:
 
@@ -51,6 +51,9 @@ Each generation's context has its own session manager, so container sessions (`H
 The server is not kept, and the next generation builds its own, when:
 
 * a change touches the configuration under `micronaut.server` (which includes the Tomcat, connector and access log settings), `micronaut.servlet` or `micronaut.ssl`;
-* the next generation's connectors differ from the kept server's, as when its routes expose another port with `@Controller(port = ...)`: the server it builds is kept from then on, in place of the previous one.
+* the next generation's connectors differ from the kept server's, as when its routes expose another port with `@Controller(port = ...)`: the server it builds is kept from then on, in place of the previous one;
+* the application customizes the server with a `BeanCreatedEventListener<Tomcat>`, as shown above, since the kept server takes only the contexts of the one each generation builds: no server is kept while the listener is there.
+
+When the application customizes the server, the previous server stops before the next one starts: the port closes for the duration of the restart, and requests to any mapping, a servlet mounted beside Micronaut's included, fail to connect rather than wait.
 
 If the server a generation builds fails to start, because a port is in use or a context listener fails, that generation does not start and its server is stopped; the next generation builds its own.
