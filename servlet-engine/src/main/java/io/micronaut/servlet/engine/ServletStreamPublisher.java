@@ -38,7 +38,6 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 final class ServletStreamPublisher implements Publisher<ByteBuffer>, Subscription, ReadListener {
     private static final int READ_BUFFER_SIZE = 8192;
-
     private final Queue<Runnable> tasks = new ConcurrentLinkedQueue<>();
     private final AtomicReference<WorkState> state = new AtomicReference<>(WorkState.IDLE);
 
@@ -232,6 +231,19 @@ final class ServletStreamPublisher implements Publisher<ByteBuffer>, Subscriptio
                 }
             }
             drain();
+        });
+    }
+
+    /**
+     * The container drops what is left of the body itself, e.g. Tomcat once it closed the input: nothing reads it
+     * any more, and no read listener is registered, which would make the reads of the container non-blocking.
+     */
+    void leaveToContainer() {
+        submit(() -> {
+            upstreamListenerRegistered = true;
+            upstreamDone = true;
+            downstreamDone = true;
+            discarded = null;
         });
     }
 

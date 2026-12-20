@@ -500,7 +500,7 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
     private void onTextMessage(String message) {
         RouteMessageQueue messages = routeMessages;
         if (messages != null) {
-            messages.offer(() -> handleMessage(textMethod, textBodyArgument, message, null));
+            offer(messages, () -> handleMessage(textMethod, textBodyArgument, message, null));
             return;
         }
         dispatch(() -> handleMessage(textMethod, textBodyArgument, message, null));
@@ -512,10 +512,20 @@ public abstract class AbstractMicronautEndpoint extends Endpoint {
         message.get(bytes);
         RouteMessageQueue messages = routeMessages;
         if (messages != null) {
-            messages.offer(() -> handleMessage(binaryMethod, binaryBodyArgument, null, bytes));
+            offer(messages, () -> handleMessage(binaryMethod, binaryBodyArgument, null, bytes));
             return;
         }
         dispatch(() -> handleMessage(binaryMethod, binaryBodyArgument, null, bytes));
+    }
+
+    /**
+     * Queues a message of a WebSocket route: the thread of the container never waits for a handler, so a message
+     * past the overflow of the pending messages closes the connection instead.
+     */
+    private void offer(RouteMessageQueue messages, Supplier<ExecutionFlow<?>> message) {
+        if (!messages.offer(message)) {
+            closeSession(CloseReason.POLICY_VIOLATION);
+        }
     }
 
     private void onPongMessage(PongMessage message) {

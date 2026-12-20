@@ -29,7 +29,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * The servers that listen on the ports of the routes and the controllers with a port: an {@link HttpServer} listens
  * on a single address. They are started and stopped with the main server.
  *
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 @Experimental

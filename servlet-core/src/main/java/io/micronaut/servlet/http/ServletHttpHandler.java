@@ -245,11 +245,15 @@ public abstract class ServletHttpHandler<REQ, RES> implements AutoCloseable, Lif
             servletResponse.status(byteBodyResponse.code(), byteBodyResponse.reason());
             copyHeaders(byteBodyResponse.getHeaders(), servletResponse.getHeaders(), exchange);
         }
-        writeBody(byteBodyResponse.byteBody(), exchange, async, onContainerThread, onComplete);
+        writeBody(byteBodyResponse.byteBody(), exchange, servletResponse, async, onContainerThread, onComplete);
     }
 
-    private static void writeBody(ByteBody body, ServletExchange<?, ?> exchange, boolean async, boolean onContainerThread, Runnable onComplete) {
-        ServletHttpResponse<?, ?> servletResponse = exchange.getResponse();
+    private static void writeBody(ByteBody body,
+                                  ServletExchange<?, ?> exchange,
+                                  ServletHttpResponse<?, ?> servletResponse,
+                                  boolean async,
+                                  boolean onContainerThread,
+                                  Runnable onComplete) {
         if (body instanceof AvailableByteBody available && available.length() == 0) {
             // special case, don't call getOutputStream. the controller may have written manually.
             if (body instanceof CloseableByteBody closeable) {
@@ -270,27 +274,22 @@ public abstract class ServletHttpHandler<REQ, RES> implements AutoCloseable, Lif
             // a body that is still being produced is written as it arrives, through a WriteListener; a body that
             // is already complete is written below on this thread instead, because the listener costs a dispatch
             // through the container on every response and buys nothing when there is nothing to wait for
-            stream(body, exchange, onComplete);
+            servletResponse.stream(body.move()).whenComplete((ignored, t) -> {
+                if (t != null) {
+                    logWriteFailure(t);
+                    // the body was being streamed: some of it may be in the container's buffer only, which does
+                    // not report the response committed, but the response cannot be answered with an error any more
+                    abort(exchange, t);
+                }
+                onComplete.run();
+            });
         } else {
-            writeInline(body, exchange);
+            writeOnThisThread(body, exchange, servletResponse);
             onComplete.run();
         }
     }
 
-    private static void stream(ByteBody body, ServletExchange<?, ?> exchange, Runnable onComplete) {
-        exchange.getResponse().stream(body.move()).whenComplete((ignored, t) -> {
-            if (t != null) {
-                logWriteFailure(t);
-                // the body was being streamed: some of it may be in the container's buffer only, which does
-                // not report the response committed, but the response cannot be answered with an error any more
-                abort(exchange, t);
-            }
-            onComplete.run();
-        });
-    }
-
-    private static void writeInline(ByteBody body, ServletExchange<?, ?> exchange) {
-        ServletHttpResponse<?, ?> servletResponse = exchange.getResponse();
+    private static void writeOnThisThread(ByteBody body, ServletExchange<?, ?> exchange, ServletHttpResponse<?, ?> servletResponse) {
         try {
             writeBlocking(body, servletResponse);
         } catch (RuntimeException t) {
@@ -583,7 +582,9 @@ public abstract class ServletHttpHandler<REQ, RES> implements AutoCloseable, Lif
             return;
         }
         try {
-            transfer(executionResult, exchange, false, true, requestTerminated);
+            // the request is terminated once its unread body is dropped, not as soon as the response is written:
+            // terminating closes the exchange the drain still reads from
+            transfer(executionResult, exchange, false, true, () -> { });
         } finally {
             // the body the route did not read is read and dropped, as on the asynchronous path: a server like the
             // JDK one otherwise drops the connection while the client is still sending it.

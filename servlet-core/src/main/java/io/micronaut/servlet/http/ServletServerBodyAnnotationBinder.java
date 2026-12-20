@@ -46,7 +46,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * @param <T> The body type
  * @author Denis Stepanov
- * @since 6.2.3
+ * @since 6.3.0
  */
 @Internal
 @Singleton
@@ -101,7 +101,8 @@ public class ServletServerBodyAnnotationBinder<T> extends ServerBodyAnnotationBi
     /**
      * Every value of a field of a form for a collection, e.g. an argument {@code List<String> tag} of a URL-encoded
      * form, which the shared binder binds from the first field of that name only. The values are those of the
-     * parameters of the servlet request, which include the fields of its form.
+     * fields of the form of the servlet request: the body is the form only, neither the query nor what a filter
+     * added to the parameters.
      *
      * @param context       The conversion context
      * @param source        The request
@@ -116,8 +117,12 @@ public class ServletServerBodyAnnotationBinder<T> extends ServerBodyAnnotationBi
         if (server != null) {
             FormCapableHttpRequest<?> form = formRequest(server);
             if (form instanceof ServletHttpRequest<?, ?> servlet && form.hasFormBody()) {
-                List<String> values = servlet.getParameters().getAll(bodyComponent);
-                if (!values.isEmpty()) {
+                List<String> values = servlet.getFormValues(bodyComponent);
+                if (values != null) {
+                    if (values.isEmpty()) {
+                        // the form has no such field: a parameter of that name, e.g. of the query, is not the body
+                        return BindingResult.unsatisfied();
+                    }
                     Optional<T> converted = conversionService.convert(values, context);
                     return () -> converted;
                 }

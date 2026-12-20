@@ -16,6 +16,7 @@
 package io.micronaut.servlet.tomcat;
 
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.annotation.TypeHint;
 import io.micronaut.servlet.engine.ServletConnectionAborter;
 import jakarta.inject.Singleton;
 import jakarta.servlet.ServletResponse;
@@ -38,27 +39,56 @@ import java.lang.reflect.Field;
  */
 @Internal
 @Singleton
+// the field of the facade is read reflectively, which a native image has to know of
+@TypeHint(value = ResponseFacade.class, accessType = TypeHint.AccessType.ALL_DECLARED_FIELDS)
 final class TomcatConnectionAborter implements ServletConnectionAborter {
 
     private static final @Nullable Field RESPONSE = responseField();
 
     @Override
     public boolean abort(HttpServletRequest request, HttpServletResponse response, Throwable failure) {
+        Response connectorResponse = connectorResponse(response);
+        if (connectorResponse == null) {
+            return false;
+        }
+        org.apache.coyote.Response coyoteResponse = connectorResponse.getCoyoteResponse();
+        if (coyoteResponse == null) {
+            return false;
+        }
+        coyoteResponse.action(ActionCode.CLOSE_NOW, failure);
+        return true;
+    }
+
+    /**
+     * Tomcat closes the response once it wrote its whole declared length, and the input of the request with it:
+     * it then drops the rest of the body itself, up to its {@code maxSwallowSize}.
+     */
+    @Override
+    public boolean dropsUnreadBody(HttpServletRequest request, HttpServletResponse response) {
+        Response connectorResponse = connectorResponse(response);
+        return connectorResponse != null && connectorResponse.isClosed();
+    }
+
+    /**
+     * @param response The response, which a servlet filter may have wrapped
+     * @return The response of the connector, or {@code null} if it is not one of Tomcat
+     */
+    static @Nullable Response connectorResponse(HttpServletResponse response) {
         Field field = RESPONSE;
-        // a servlet filter may have wrapped the response of the container
         ServletResponse unwrapped = response;
         while (unwrapped instanceof ServletResponseWrapper wrapper) {
             unwrapped = wrapper.getResponse();
         }
+        if (unwrapped instanceof Response connectorResponse) {
+            return connectorResponse;
+        }
         if (field == null || !(unwrapped instanceof ResponseFacade facade)) {
-            return false;
+            return null;
         }
         try {
-            Response connectorResponse = (Response) field.get(facade);
-            connectorResponse.getCoyoteResponse().action(ActionCode.CLOSE_NOW, failure);
-            return true;
+            return (Response) field.get(facade);
         } catch (IllegalAccessException e) {
-            return false;
+            return null;
         }
     }
 

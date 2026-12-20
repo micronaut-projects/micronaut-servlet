@@ -47,6 +47,11 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
 
     private final ApplicationContext applicationContext;
     private final ApplicationConfiguration applicationConfiguration;
+    /**
+     * The connection the run hooks of the current thread serve: the hook without the connection, which a runtime
+     * written before it was passed overrides, is called by the one with it, and runs the requests of it.
+     */
+    private final ThreadLocal<PojaConnection> currentConnection = new ThreadLocal<>();
 
     /**
      * Default constructor.
@@ -93,7 +98,7 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
      * @param output The output stream
      * @param connection The addresses of the connection
      * @return The application
-     * @since 6.2.0
+     * @since 6.3.0
      */
     public @NonNull PojaHttpServerlessApplication<REQ, RES> start(InputStream input, OutputStream output, PojaConnection connection) {
         if (!serve(input, output, connection)) {
@@ -124,6 +129,8 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
                 }
             };
         try {
+            // by default the hook with the connection calls the one without it, which a runtime written before the
+            // connection was passed overrides
             runIndefinitely(servletHttpHandler, input, output, connection);
             return true;
         } catch (IOException e) {
@@ -173,7 +180,9 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
     }
 
     /**
-     * A method to start the application in a loop.
+     * A method to start the application in a loop, on the connection the hook with the connection was called for.
+     * The default serves the connection, see {@link #serveConnection}; a runtime written before the connection was
+     * passed overrides it, and the default hook with the connection calls it.
      *
      * @param servletHttpHandler The handler
      * @param in The input stream
@@ -185,21 +194,23 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
             InputStream in,
             OutputStream out
     ) throws IOException {
-        runIndefinitely(servletHttpHandler, in, out, PojaConnection.UNKNOWN);
+        PojaConnection current = currentConnection.get();
+        serveConnection(servletHttpHandler, in, out, current == null ? PojaConnection.UNKNOWN : current);
     }
 
     /**
-     * A method to start the application in a loop.
+     * Serves the requests of a connection until it ends. A runtime overrides this rather than the run hooks, which
+     * stay the ones a runtime written before the connection was passed overrides.
      *
      * @param servletHttpHandler The handler
      * @param in The input stream
      * @param out The output stream
      * @param connection The addresses of the connection
      * @throws IOException IO exception
-     * @since 6.2.0
+     * @since 6.3.0
      */
     @SuppressWarnings({"java:S2189"})
-    protected void runIndefinitely(
+    protected void serveConnection(
             ServletHttpHandler<REQ, RES> servletHttpHandler,
             InputStream in,
             OutputStream out,
@@ -208,6 +219,37 @@ public abstract class PojaHttpServerlessApplication<REQ, RES> implements Embedde
         while (true) {
             if (!handleSingleRequest(servletHttpHandler, in, out, connection)) {
                 break;
+            }
+        }
+    }
+
+    /**
+     * A method to start the application in a loop. The default calls
+     * {@link #runIndefinitely(ServletHttpHandler, InputStream, OutputStream)} for the connection, so that a runtime
+     * that overrides that one, written before the connection was passed, still runs every connection.
+     *
+     * @param servletHttpHandler The handler
+     * @param in The input stream
+     * @param out The output stream
+     * @param connection The addresses of the connection
+     * @throws IOException IO exception
+     * @since 6.3.0
+     */
+    protected void runIndefinitely(
+            ServletHttpHandler<REQ, RES> servletHttpHandler,
+            InputStream in,
+            OutputStream out,
+            PojaConnection connection
+    ) throws IOException {
+        PojaConnection previous = currentConnection.get();
+        currentConnection.set(connection);
+        try {
+            runIndefinitely(servletHttpHandler, in, out);
+        } finally {
+            if (previous == null) {
+                currentConnection.remove();
+            } else {
+                currentConnection.set(previous);
             }
         }
     }

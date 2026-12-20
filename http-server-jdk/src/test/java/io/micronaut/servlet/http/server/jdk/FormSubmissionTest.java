@@ -35,6 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @Property(name = "spec.name", value = "FormSubmissionTest")
 @MicronautTest
 class FormSubmissionTest {
+    @jakarta.inject.Inject
+    io.micronaut.runtime.server.EmbeddedServer embeddedServer;
+
     @Test
     void formSubmissionOptionalInputTypeNumber(@Client("/") HttpClient httpClient)  {
         BlockingHttpClient client = httpClient.toBlocking();
@@ -74,9 +77,45 @@ class FormSubmissionTest {
         assertEquals("a b&c [one, two] query", httpClient.toBlocking().retrieve(request));
     }
 
+    @Test
+    void aCollectionOfTheBodyIsBoundFromTheFormOnly(@Client("/") HttpClient httpClient) {
+        HttpRequest<?> request = HttpRequest.POST("/book/tags?tags=fromQuery", "tags=one&tags=two")
+            .contentType(MediaType.APPLICATION_FORM_URLENCODED_TYPE);
+        assertEquals("[one, two]", httpClient.toBlocking().retrieve(request));
+    }
+
+    @Test
+    void aCollectionOfTheBodyLeavesOutAParameterAFilterAdded(@Client("/") HttpClient httpClient) {
+        HttpRequest<?> request = HttpRequest.POST("/book/tags", "tags=one&tags=two")
+            .header("X-Add-Tag", "fromFilter")
+            .contentType(MediaType.APPLICATION_FORM_URLENCODED_TYPE);
+        assertEquals("[one, two]", httpClient.toBlocking().retrieve(request));
+    }
+
+    @Test
+    void aCollectionOfTheBodyIsMissingWhenOnlyTheQueryHasThatName() throws Exception {
+        java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+        for (boolean chunked : new boolean[] {false, true}) {
+            java.net.http.HttpRequest.BodyPublisher body = java.net.http.HttpRequest.BodyPublishers.ofString("other=x");
+            java.net.http.HttpResponse<String> response = client.send(java.net.http.HttpRequest.newBuilder(embeddedServer.getURI().resolve("/book/tags?tags=fromQuery"))
+                .header("Content-Type", MediaType.APPLICATION_FORM_URLENCODED)
+                .POST(chunked ? java.net.http.HttpRequest.BodyPublishers.fromPublisher(body) : body)
+                .build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            assertEquals(400, response.statusCode(), "chunked " + chunked + ": " + response.body());
+        }
+    }
+
     @Requires(property = "spec.name", value = "FormSubmissionTest")
     @ServerFilter("/book/**")
     static class CopyFilter {
+        @RequestFilter
+        void addTag(HttpRequest<?> request) {
+            String tag = request.getHeaders().get("X-Add-Tag");
+            if (tag != null && request.getParameters() instanceof io.micronaut.http.MutableHttpParameters parameters) {
+                parameters.add("tags", tag);
+            }
+        }
+
         @RequestFilter
         CompletableFuture<@Nullable HttpResponse<?>> readCopy(HttpRequest<?> request) {
             if (!request.getHeaders().contains("X-Read-Copy") || !(request instanceof ServerHttpRequest<?> server)) {
@@ -114,6 +153,13 @@ class FormSubmissionTest {
         @Post("/fields")
         String fields(String title, java.util.List<String> tag, @io.micronaut.http.annotation.QueryValue String source) {
             return title + " " + tag + " " + source;
+        }
+
+        @Secured(SecurityRule.IS_ANONYMOUS)
+        @Consumes({"application/x-www-form-urlencoded"})
+        @Post("/tags")
+        String tags(@Body("tags") java.util.List<String> tags) {
+            return tags.toString();
         }
 
         static final AtomicReference<@Nullable String> THREAD = new AtomicReference<>();
