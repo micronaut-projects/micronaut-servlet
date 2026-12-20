@@ -42,6 +42,7 @@ import io.micronaut.servlet.engine.ServletParts;
 import io.micronaut.servlet.http.ServletExchange;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.NonNull;
 
 import java.io.BufferedReader;
@@ -65,7 +66,7 @@ import java.util.Optional;
  * @deprecated The parts are bound by the shared binders of the server, see
  * {@code io.micronaut.http.server.binding.DefaultServerRequestBinderRegistry}.
  */
-@Deprecated(since = "6.2.3", forRemoval = true)
+@Deprecated(since = "6.3.0", forRemoval = true)
 public class ServletPartBinder<T> implements AnnotatedRequestArgumentBinder<Part, T> {
 
     private final ConversionService conversionService;
@@ -116,7 +117,8 @@ public class ServletPartBinder<T> implements AnnotatedRequestArgumentBinder<Part
         final Argument<T> argument = context.getArgument();
         final jakarta.servlet.http.Part part;
         try {
-            part = ServletParts.part(nativeRequest, partName);
+            HttpServletResponse nativeResponse = exchange.getResponse().getNativeResponse() instanceof HttpServletResponse r ? r : null;
+            part = ServletParts.part(nativeRequest, nativeResponse, partName);
         } catch (IOException | ServletException e) {
             throw new InternalServerException("Error reading part [" + partName + "]: " + e.getMessage(), e);
         }

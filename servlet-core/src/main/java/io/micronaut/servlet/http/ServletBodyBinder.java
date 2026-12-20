@@ -16,6 +16,7 @@
 package io.micronaut.servlet.http;
 
 import io.micronaut.core.async.publisher.Publishers;
+import io.micronaut.core.reflect.ClassUtils;
 import io.micronaut.core.convert.ArgumentConversionContext;
 import io.micronaut.core.convert.ConversionError;
 import io.micronaut.core.convert.ConversionService;
@@ -33,6 +34,7 @@ import io.micronaut.http.HttpRequestWrapper;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.ServerHttpRequest;
 import io.micronaut.http.server.binding.ServerRequestBody;
+import io.micronaut.http.server.binding.UnconsumedBodyGuard;
 import io.micronaut.http.annotation.Body;
 import io.micronaut.http.bind.binders.AnnotatedRequestArgumentBinder;
 import io.micronaut.http.bind.binders.DefaultBodyAnnotationBinder;
@@ -83,10 +85,14 @@ import java.util.concurrent.CompletionStage;
  * @since 2.0.0
  * @deprecated The servlet runtimes use the shared body binder of the server, see {@link ServletServerBodyAnnotationBinder}.
  */
-@Deprecated(since = "6.2.3")
+@Deprecated(since = "6.3.0")
 public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body, T> {
     private static final Argument<byte[]> BYTE_ARRAY = Argument.of(byte[].class);
     private static final String UNABLE_TO_DECODE = "Unable to decode request body: ";
+    /**
+     * Whether micronaut-json-core, which this module only compiles against, is on the classpath.
+     */
+    private static final boolean JSON_PRESENT = ClassUtils.isPresent("io.micronaut.json.JsonSyntaxException", ServletBodyBinder.class.getClassLoader());
 
     protected final ConversionService conversionService;
     private final MessageBodyHandlerRegistry messageBodyHandlerRegistry;
@@ -198,7 +204,10 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
                     if (server.byteBody().expectedLength().orElse(-1) == 0) {
                         return BindingResult.unsatisfied();
                     }
-                    InputStream inputStream = new SizeLimitInputStream(server.byteBody().toInputStream());
+                    // closed if the route fails before it returns, or never reads it: the stream may already be
+                    // reading the body, which the unread body drain then could not
+                    InputStream inputStream = UnconsumedBodyGuard.discardIfUnconsumed(source,
+                        new SizeLimitInputStream(server.byteBody().toInputStream()));
                     return () -> (Optional<T>) Optional.of(inputStream);
                 }
                 try {
@@ -404,30 +413,36 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
      * views of it that pass its bytes through, e.g. the mutable view of a filter.
      */
     private static @Nullable ServletHttpRequest<?, ?> servletRequestOf(ServerHttpRequest<?> server) {
-        for (HttpRequest<?> current = server; current != null; current = current instanceof HttpRequestWrapper<?> wrapper ? wrapper.getDelegate() : null) {
-            if (current instanceof ServletHttpRequest<?, ?> servletRequest) {
-                return servletRequest;
-            }
-            if (current instanceof ServerHttpRequest<?> && !(current instanceof DirectByteBodyAccess)) {
-                // bytes of its own
-                return null;
-            }
+        HttpRequest<?> current = server;
+        // unwrap the views that pass the bytes of the request under them through
+        while (current instanceof HttpRequestWrapper<?> wrapper && passesBytesThrough(current)) {
+            current = wrapper.getDelegate();
         }
-        return null;
+        return current instanceof ServletHttpRequest<?, ?> servletRequest ? servletRequest : null;
+    }
+
+    /**
+     * @param request A request
+     * @return Whether its body is the bytes of the request under it: it is not the servlet request, and has no bytes
+     * of its own
+     */
+    private static boolean passesBytesThrough(HttpRequest<?> request) {
+        return !(request instanceof ServletHttpRequest<?, ?>)
+            && (!(request instanceof ServerHttpRequest<?>) || request instanceof DirectByteBodyAccess);
     }
 
     /**
      * Read the body from the bytes of a server request that is not the servlet request, e.g. one a filter continued
      * with that carries another body.
      */
-    @SuppressWarnings("unchecked")
     private BindingResult<T> bytesOf(ArgumentConversionContext<T> context, HttpRequest<?> source, ServerHttpRequest<?> server, @Nullable String name) {
+        MediaType mediaType = source.getContentType().orElse(MediaType.APPLICATION_JSON_TYPE);
         CompletableFuture<Optional<T>> future = server.byteBody().buffer().<Optional<T>>thenApply(buffered -> {
             byte[] bytes;
             try (buffered) {
                 bytes = buffered.toByteArray();
             }
-            return decodeBytes(context, source, bytes, name);
+            return decodeBytes(context, source, mediaType, name, bytes);
         }).toCompletableFuture();
         BasicHttpAttributes.addRouteWaitsFor(source, CompletableFutureExecutionFlow.just(future));
         return new PendingRequestBindingResult<>() {
@@ -444,17 +459,13 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
     }
 
     /**
-     * Decode the buffered bytes of a body.
-     *
-     * @param context The context of the argument
-     * @param source The request
-     * @param bytes The bytes of the body
-     * @param name The name of the part of the body that is bound, or {@code null} for the whole body
-     * @return The value bound
+     * Decodes the buffered bytes of a request as the body, or as the property of the body of the given name.
      */
     @SuppressWarnings("unchecked")
-    private Optional<T> decodeBytes(ArgumentConversionContext<T> context, HttpRequest<?> source, byte[] bytes, @Nullable String name) {
-        Class<T> type = context.getArgument().getType();
+    private Optional<T> decodeBytes(ArgumentConversionContext<T> context, HttpRequest<?> source, MediaType mediaType,
+                                    @Nullable String name, byte[] bytes) {
+        Argument<T> argument = context.getArgument();
+        Class<T> type = argument.getType();
         if (name == null && CharSequence.class.isAssignableFrom(type)) {
             String text = new String(bytes, source.getCharacterEncoding());
             return text.isEmpty() ? Optional.empty() : conversionService.convert(text, context);
@@ -466,24 +477,21 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
             return Optional.empty();
         }
         try {
-            return name == null ? readBytes(context, source, bytes) : readBytes(context, source, bytes, name);
+            if (name != null) {
+                return readProperty(context, source, mediaType, name, bytes);
+            }
+            MessageBodyReader<T> reader = messageBodyHandlerRegistry.findReader(argument, mediaType).orElse(null);
+            if (reader == null) {
+                return Optional.empty();
+            }
+            return Optional.ofNullable(reader.read(argument, mediaType, source.getHeaders(), new ByteArrayInputStream(bytes)));
         } catch (CodecException e) {
             throw decodingFailure(UNABLE_TO_DECODE, e);
         }
     }
 
-    private Optional<T> readBytes(ArgumentConversionContext<T> context, HttpRequest<?> source, byte[] bytes) {
-        Argument<T> argument = context.getArgument();
-        MediaType mediaType = source.getContentType().orElse(MediaType.APPLICATION_JSON_TYPE);
-        MessageBodyReader<T> reader = messageBodyHandlerRegistry.findReader(argument, mediaType).orElse(null);
-        if (reader == null) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(reader.read(argument, mediaType, source.getHeaders(), new ByteArrayInputStream(bytes)));
-    }
-
-    private Optional<T> readBytes(ArgumentConversionContext<T> context, HttpRequest<?> source, byte[] bytes, String name) {
-        MediaType mediaType = source.getContentType().orElse(MediaType.APPLICATION_JSON_TYPE);
+    private Optional<T> readProperty(ArgumentConversionContext<T> context, HttpRequest<?> source, MediaType mediaType,
+                                     String name, byte[] bytes) {
         Argument<Map<String, Object>> mapArgument = Argument.mapOf(String.class, Object.class);
         MessageBodyReader<Map<String, Object>> reader = messageBodyHandlerRegistry.findReader(mapArgument, mediaType).orElse(null);
         if (reader == null) {
@@ -578,10 +586,6 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
     }
 
     /**
-     * Turns a buffered body into the publisher a reactive body argument expects.
-     */
-    @SuppressWarnings("java:S107") // every value the read needs, passed once from the caller
-    /**
      * Whether a JSON body is one object rather than an array of elements.
      */
     private static boolean startsWithObject(byte[] bytes) {
@@ -593,6 +597,10 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
         return false;
     }
 
+    /**
+     * Turns a buffered body into the publisher a reactive body argument expects.
+     */
+    @SuppressWarnings("java:S107") // every value the read needs, passed once from the caller
     private Publisher<?> publishBuffered(AvailableByteBody bb,
                                          HttpRequest<?> source,
                                          ServletHttpRequest<?, ?> servletHttpRequest,
@@ -676,6 +684,23 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
      * @param e The failure
      * @return The exception to throw
      */
+    /**
+     * Whether a cause is a document that does not parse as JSON. Only called when micronaut-json-core, which this
+     * module does not require, is on the classpath.
+     */
+    private static boolean isJsonSyntaxError(@Nullable Throwable cause) {
+        return cause instanceof JsonSyntaxException || cause instanceof IOException && cause.getClass().getName().startsWith("com.fasterxml.jackson.core.");
+    }
+
+    /**
+     * A document that does not parse is a JSON syntax error, which the error routes of the application and the JSON
+     * exception handler answer, like on the other runtimes.
+     */
+    private static RuntimeException jsonSyntaxError(Throwable cause) {
+        return new ConversionErrorException(Argument.OBJECT_ARGUMENT,
+            cause instanceof JsonSyntaxException syntax ? syntax : new JsonSyntaxException(cause));
+    }
+
     private static RuntimeException decodingFailure(String message, Exception e) {
         HttpException httpException = BodyReadFailures.httpFailure(e);
         if (httpException != null) {
@@ -683,11 +708,8 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
         }
         if (e instanceof CodecException codecException) {
             Throwable cause = codecException.getCause();
-            if (cause instanceof JsonSyntaxException || cause instanceof IOException && cause.getClass().getName().startsWith("com.fasterxml.jackson.core.")) {
-                // a document that does not parse is a JSON syntax error, which the error routes of the application
-                // and the JSON exception handler answer, like on the other runtimes
-                return new ConversionErrorException(Argument.OBJECT_ARGUMENT,
-                    cause instanceof JsonSyntaxException syntax ? syntax : new JsonSyntaxException(cause));
+            if (JSON_PRESENT && isJsonSyntaxError(cause)) {
+                return jsonSyntaxError(cause);
             }
             if (codecException instanceof RequestBodyDecodingException) {
                 return codecException;
@@ -796,6 +818,15 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
         public int read(byte[] b, int off, int len) throws IOException {
             try {
                 return in.read(b, off, len);
+            } catch (IOException e) {
+                throw tooLargeOr(e);
+            }
+        }
+
+        @Override
+        public long skip(long n) throws IOException {
+            try {
+                return in.skip(n);
             } catch (IOException e) {
                 throw tooLargeOr(e);
             }

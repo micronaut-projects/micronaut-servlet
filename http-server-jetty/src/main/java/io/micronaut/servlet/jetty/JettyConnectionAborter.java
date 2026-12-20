@@ -34,7 +34,13 @@ final class JettyConnectionAborter implements ServletConnectionAborter {
 
     @Override
     public boolean abort(HttpServletRequest request, HttpServletResponse response, Throwable failure) {
-        ServletContextRequest servletContextRequest = ServletContextRequest.getServletContextRequest(request);
+        ServletContextRequest servletContextRequest;
+        try {
+            servletContextRequest = ServletContextRequest.getServletContextRequest(request);
+        } catch (IllegalStateException e) {
+            // not a request of Jetty
+            return false;
+        }
         if (servletContextRequest == null) {
             return false;
         }

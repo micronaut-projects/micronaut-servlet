@@ -26,6 +26,32 @@ class BufferedFormDecoderSpec extends Specification {
         suffix << ["x", "-x", " x"]
     }
 
+    void "a quoted parameter of the disposition keeps its semicolon"() {
+        given:
+        byte[] body = "--bnd\r\nContent-Disposition: form-data; name=\"file\"; filename=\"draft;final.txt\"\r\n\r\nx\r\n--bnd--\r\n".getBytes(StandardCharsets.ISO_8859_1)
+
+        when:
+        def fields = BufferedFormDecoder.decode(MediaType.of("multipart/form-data; boundary=bnd"), body, StandardCharsets.UTF_8)
+
+        then:
+        fields.size() == 1
+        fields[0].metadata().name() == "file"
+        fields[0].metadata().fileName() == "draft;final.txt"
+    }
+
+    void "the quoted-pairs of a quoted parameter of the disposition are decoded"() {
+        given:
+        byte[] body = ('--bnd\r\nContent-Disposition: form-data; name="file"; filename="say \\"hi\\" a\\\\b.txt"\r\n\r\nx\r\n--bnd--\r\n')
+            .getBytes(StandardCharsets.ISO_8859_1)
+
+        when:
+        def fields = BufferedFormDecoder.decode(MediaType.of("multipart/form-data; boundary=bnd"), body, StandardCharsets.UTF_8)
+
+        then:
+        fields.size() == 1
+        fields[0].metadata().fileName() == 'say "hi" a\\b.txt'
+    }
+
     void "a delimiter followed by transport padding ends the part"() {
         given:
         byte[] body = "--bnd\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\none\r\n--bnd \t\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\ntwo\r\n--bnd--".getBytes(StandardCharsets.ISO_8859_1)
@@ -111,5 +137,26 @@ class BufferedFormDecoderSpec extends Specification {
 
         then:
         fields.size() == 2
+    }
+
+    void "a negative file size limit means no limit"() {
+        given:
+        byte[] body = "--bnd\r\nContent-Disposition: form-data; name=\"file\"; filename=\"f.txt\"\r\n\r\nabc\r\n--bnd--\r\n".getBytes(StandardCharsets.ISO_8859_1)
+
+        when:
+        def fields = BufferedFormDecoder.decode(MediaType.of("multipart/form-data; boundary=bnd"), body, StandardCharsets.UTF_8, Integer.MAX_VALUE, -1)
+
+        then:
+        fields.size() == 1
+        new String(fields[0].content(), StandardCharsets.ISO_8859_1) == "abc"
+    }
+
+    void "an empty quoted boundary is refused"() {
+        when:
+        BufferedFormDecoder.decode(MediaType.of('multipart/form-data; boundary=""'), new byte[0], StandardCharsets.UTF_8)
+
+        then:
+        def e = thrown(HttpStatusException)
+        e.status == HttpStatus.BAD_REQUEST
     }
 }

@@ -21,13 +21,4 @@ import io.micronaut.servlet.websocket.routes.AbstractHandlerRouteWebSocketTest;
  * The WebSocket routes of the route builder on Undertow.
  */
 class UndertowHandlerRouteWebSocketTest extends AbstractHandlerRouteWebSocketTest {
-
-    /**
-     * Undertow answers the pings on its I/O thread, not on the worker thread that delivers the
-     * messages, which waits for room among the pending messages.
-     */
-    @Override
-    protected boolean pingsWaitForThePendingMessages() {
-        return false;
-    }
 }
