@@ -164,6 +164,34 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
         'with a status that keeps sends the page' | { HttpServletResponse r -> r.sendRedirect('/to', 307, false) } | ['/to', 307, false] | PAGE
     }
 
+    @Unroll
+    void "a character the writer still waits on #description"() {
+        given:
+        def fake = new FakeResponse()
+        String face = new String(Character.toChars(0x1F600))
+
+        when:
+        run(fake) { HttpServletResponse res ->
+            res.setContentType('text/html;charset=UTF-8')
+            PrintWriter writer = res.writer
+            writer.write(PAGE)
+            // a high surrogate whose low one never comes
+            writer.write(face.substring(0, 1))
+            end.call(res)
+        }
+
+        then:
+        new String(fake.bodyAtRedirect, StandardCharsets.UTF_8) == body
+        // nothing is sent after the error or the redirect
+        new String(fake.body.toByteArray(), StandardCharsets.UTF_8) == body
+
+        where:
+        description                                       | end                                                       | body
+        'is dropped with the page by an error'            | { HttpServletResponse r -> r.sendError(500) }             | ''
+        'is dropped with the page by a redirect'          | { HttpServletResponse r -> r.sendRedirect('/to', true) }  | ''
+        'is sent with the page before a redirect keeps it' | { HttpServletResponse r -> r.sendRedirect('/to', false) } | PAGE + '?'
+    }
+
     void "the length held back is reported alike by every header accessor"() {
         given:
         def fake = new FakeResponse()
@@ -315,6 +343,10 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
                     throw new IllegalStateException('committed')
                 }
                 fake.body.reset()
+            }
+            sendError(*_) >> {
+                fake.bodyAtRedirect = fake.body.toByteArray()
+                fake.committed = true
             }
             sendRedirect(*_) >> { List<Object> args ->
                 fake.redirects << args

@@ -357,6 +357,14 @@ public final class DevelopmentLiveReloadFilter implements Filter {
             encode(chars, true);
         }
 
+        /**
+         * Drops what the encoder still waits on, and anything written after: the body it belongs to was dropped.
+         */
+        void abandon() {
+            ended = true;
+            pendingHighSurrogate = 0;
+        }
+
         private void encode(CharBuffer chars, boolean endOfInput) throws IOException {
             int estimate = (int) Math.min(CHUNK, (long) Math.ceil(chars.remaining() * (double) encoder.maxBytesPerChar()) + 8);
             ByteBuffer bytes = ByteBuffer.allocate(estimate);
@@ -686,6 +694,11 @@ public final class DevelopmentLiveReloadFilter implements Filter {
         }
 
         private void discard() {
+            EncodingWriter e = encoding;
+            if (e != null) {
+                // a character the encoder still waits on goes with the page
+                e.abandon();
+            }
             buffer.reset();
             contentLength = -1;
             mode = Mode.PASSTHROUGH;
@@ -698,6 +711,11 @@ public final class DevelopmentLiveReloadFilter implements Filter {
             if (clearBuffer) {
                 discard();
             } else {
+                EncodingWriter e = encoding;
+                if (e != null) {
+                    // the body kept is complete: the encoder hands over its last bytes before the redirect commits
+                    e.end();
+                }
                 passthrough();
             }
         }
