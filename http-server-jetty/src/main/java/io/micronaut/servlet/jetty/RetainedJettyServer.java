@@ -454,13 +454,18 @@ final class RetainedJettyServer {
             return;
         }
         Duration timeout = holdTimeout();
-        // the batch keeps its admission callbacks until it is admitted, which a long compilation delays: whichever of
-        // the timeout and the admission comes first takes the request, so that the other keeps no exchange reachable
+        // the batch keeps its admission callbacks until it is admitted, which a long compilation delays: the timeout
+        // clears the link the batch reaches the request by, so that it keeps no exchange reachable past it. The timeout
+        // stays armed once the request is admitted, until a generation takes it: whichever of the two claims it first
+        // completes the exchange
         AtomicReference<@Nullable HeldRequest> pending = new AtomicReference<>(waiting);
         waiting.arm(kept.getScheduler().schedule(() -> {
-            HeldRequest timedOut = pending.getAndSet(null);
-            if (timedOut != null) {
-                timedOut.unavailable(notFinished("reloading", timeout));
+            if (waiting.claim()) {
+                pending.set(null);
+                synchronized (lock) {
+                    held.remove(waiting);
+                }
+                waiting.reject(notFinished("reloading", timeout));
             }
         }, remainingNanos(waiting.deadline), TimeUnit.NANOSECONDS));
         batch.whenAdmitted().thenRun(() -> {
@@ -474,40 +479,49 @@ final class RetainedJettyServer {
     /**
      * A request held while a batch was in progress is admitted: once the batch is done, or as a restart is about to stop
      * the running generation. It is counted on the running generation right away, on the thread that admits it, so that
-     * a restart drains it as a request in flight on the generation it arrived on; while none runs, it waits for the
-     * next one, until the deadline it was held with.
+     * a restart drains it as a request in flight on the generation it arrived on. While none runs, it waits for the next
+     * one with its hold timeout still armed, so that it is answered with a 503 at the deadline it was held with, even
+     * while a busy pool has yet to hand it to the generation that started meanwhile.
      */
     private void admitted(Server kept, HeldRequest waiting) {
-        if (!waiting.claim()) {
-            // answered with a 503 meanwhile
+        Generation running = current.get();
+        if (running != null && running.enter()) {
+            if (!waiting.claim()) {
+                // answered with a 503 meanwhile
+                running.exit();
+                return;
+            }
+            try {
+                kept.getThreadPool().execute(() -> {
+                    try {
+                        if (!gate.handleEntered(running, waiting.request, waiting.response, waiting.callback)) {
+                            Response.writeError(waiting.request, waiting.response, waiting.callback, HttpStatus.NOT_FOUND_404);
+                        }
+                    } catch (Throwable e) {
+                        Response.writeError(waiting.request, waiting.response, waiting.callback, e);
+                    }
+                });
+            } catch (RejectedExecutionException e) {
+                running.exit();
+                waiting.reject("The server is stopping");
+            }
             return;
         }
-        Generation running = current.get();
-        Generation entered = running != null && running.enter() ? running : null;
-        try {
-            kept.getThreadPool().execute(() -> {
-                if (entered == null && waiting.expired()) {
-                    // the claim cancelled the timeout: a request that waits for the next generation is answered with a
-                    // 503 at the deadline it was held with, even if the pool ran this past it and a generation started
-                    waiting.reject(notFinished("reloading", holdTimeout()));
-                    return;
-                }
-                try {
-                    boolean handled = entered != null
-                        ? gate.handleEntered(entered, waiting.request, waiting.response, waiting.callback)
-                        : gate.handleOn(null, waiting.request, waiting.response, waiting.callback, waiting.deadline);
-                    if (!handled) {
-                        Response.writeError(waiting.request, waiting.response, waiting.callback, HttpStatus.NOT_FOUND_404);
-                    }
-                } catch (Throwable e) {
-                    Response.writeError(waiting.request, waiting.response, waiting.callback, e);
-                }
-            });
-        } catch (RejectedExecutionException e) {
-            if (entered != null) {
-                entered.exit();
+        boolean started;
+        boolean holding;
+        synchronized (lock) {
+            started = current.get() != null;
+            // a request the timeout claimed meanwhile is not held again, as it would wait for nothing
+            holding = !started && !closed && server != null && !waiting.isClaimed();
+            if (holding) {
+                held.add(waiting);
             }
-            waiting.reject("The server is stopping");
+        }
+        if (started) {
+            // the next generation started meanwhile: the worker that takes the request claims it
+            dispatch(kept, waiting);
+        } else if (!holding) {
+            waiting.unavailable("The application is not running");
         }
     }
 
@@ -754,10 +768,10 @@ final class RetainedJettyServer {
         }
 
         /**
-         * @return Whether the deadline the request is held with has passed
+         * @return Whether the request was claimed, to be served or answered with a 503
          */
-        boolean expired() {
-            return System.nanoTime() - deadline >= 0;
+        boolean isClaimed() {
+            return claimed.get();
         }
 
         boolean claim() {
