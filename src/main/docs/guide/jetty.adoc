@@ -63,7 +63,10 @@ The server is not kept, and the next generation builds its own, when:
 
 * a change touches the configuration under `micronaut.server` (which includes the Jetty, connector and access log settings), `micronaut.servlet` or `micronaut.ssl`;
 * the routes expose a port other than the server's, with `@Controller(port = ...)`;
-* additional connectors are configured under `micronaut.server.jetty.connectors`.
+* additional connectors are configured under `micronaut.server.jetty.connectors`;
+* the application customizes the server with a `BeanCreatedEventListener<Server>`, as shown above, since the kept server takes only the handlers, request log and virtual thread executor of the one each generation builds.
+
+When the server is not kept, the previous server stops before the next one starts: the port closes for the duration of the restart, and requests to any mapping, a servlet mounted beside Micronaut's included, fail to connect rather than wait.
 
 == Jetty support for https://logback.qos.ch/access.html[Logback access]
 
