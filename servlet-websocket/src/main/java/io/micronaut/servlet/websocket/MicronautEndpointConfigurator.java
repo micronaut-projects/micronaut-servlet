@@ -78,15 +78,18 @@ final class MicronautEndpointConfigurator extends ServerEndpointConfig.Configura
      */
     private static final Map<String, Pattern> COMPILED_ORIGIN_PATTERNS = new ConcurrentHashMap<>();
 
-    private final WebSocketUpgradeContext context;
+    /**
+     * Dropped, with the declared configurator, once the endpoint holds it, see {@link #handedOff()}.
+     */
+    private @Nullable WebSocketUpgradeContext context;
     private final boolean compressionEnabled;
     private final Map<String, List<String>> handshakeHeaders;
     private final HttpServerConfiguration.CorsConfiguration corsConfiguration;
     private final @Nullable String sameOrigin;
     private final @Nullable CorsOriginConfiguration routeCorsConfiguration;
-    private final ServerEndpointConfig.@Nullable Configurator delegate;
+    private ServerEndpointConfig.@Nullable Configurator delegate;
 
-    MicronautEndpointConfigurator(WebSocketUpgradeContext context,
+    MicronautEndpointConfigurator(@Nullable WebSocketUpgradeContext context,
                                   boolean compressionEnabled,
                                   Map<String, List<String>> handshakeHeaders,
                                   HttpServerConfiguration.CorsConfiguration corsConfiguration,
@@ -106,7 +109,7 @@ final class MicronautEndpointConfigurator extends ServerEndpointConfig.Configura
      *                               handshake, origin and negotiation hooks are honoured; its
      *                               {@code getEndpointInstance} is not, the endpoint being a bean
      */
-    MicronautEndpointConfigurator(WebSocketUpgradeContext context,
+    MicronautEndpointConfigurator(@Nullable WebSocketUpgradeContext context,
                                   boolean compressionEnabled,
                                   Map<String, List<String>> handshakeHeaders,
                                   HttpServerConfiguration.CorsConfiguration corsConfiguration,
@@ -122,10 +125,23 @@ final class MicronautEndpointConfigurator extends ServerEndpointConfig.Configura
         this.delegate = delegate;
     }
 
+    /**
+     * The endpoint opened the session with the context: the handshake, the only time a configurator is called, is
+     * over. The context, which holds the application, and the configurator the endpoint declared, whose class is the
+     * application's, are dropped, since the container keeps the configurator with the endpoint configuration for as
+     * long as it keeps the session, which may be after the close.
+     */
+    void handedOff() {
+        context = null;
+        delegate = null;
+    }
+
     @Override
     public <T> T getEndpointInstance(Class<T> endpointClass) throws InstantiationException {
         if (endpointClass.isAssignableFrom(MicronautServerEndpoint.class)) {
-            return endpointClass.cast(new MicronautServerEndpoint(context));
+            WebSocketUpgradeContext ctx = context;
+            // without the context, the endpoint reads it from the user properties of the configuration
+            return endpointClass.cast(ctx != null ? new MicronautServerEndpoint(ctx) : new MicronautServerEndpoint());
         }
         return super.getEndpointInstance(endpointClass);
     }
@@ -144,7 +160,8 @@ final class MicronautEndpointConfigurator extends ServerEndpointConfig.Configura
     @Override
     public boolean checkOrigin(String originHeaderValue) {
         // Both the Micronaut policy and the declared configurator have to accept the origin.
-        return micronautCheckOrigin(originHeaderValue) && (delegate == null || delegate.checkOrigin(originHeaderValue));
+        ServerEndpointConfig.Configurator declared = delegate;
+        return micronautCheckOrigin(originHeaderValue) && (declared == null || declared.checkOrigin(originHeaderValue));
     }
 
     private boolean micronautCheckOrigin(String originHeaderValue) {
@@ -211,15 +228,17 @@ final class MicronautEndpointConfigurator extends ServerEndpointConfig.Configura
         if (!compressionEnabled) {
             return List.of();
         }
-        return delegate != null
-            ? delegate.getNegotiatedExtensions(installed, requested)
+        ServerEndpointConfig.Configurator declared = delegate;
+        return declared != null
+            ? declared.getNegotiatedExtensions(installed, requested)
             : super.getNegotiatedExtensions(installed, requested);
     }
 
     @Override
     public String getNegotiatedSubprotocol(List<String> supported, List<String> requested) {
-        return delegate != null
-            ? delegate.getNegotiatedSubprotocol(supported, requested)
+        ServerEndpointConfig.Configurator declared = delegate;
+        return declared != null
+            ? declared.getNegotiatedSubprotocol(supported, requested)
             : super.getNegotiatedSubprotocol(supported, requested);
     }
 
@@ -228,8 +247,9 @@ final class MicronautEndpointConfigurator extends ServerEndpointConfig.Configura
         // Undertow rebuilds the ServerEndpointConfig during the upgrade and does not carry
         // the user properties across, so the context is put on whichever config the
         // endpoint will actually be opened with.
-        if (sec != null && context != null) {
-            sec.getUserProperties().put(MicronautServerEndpoint.CONTEXT_PROPERTY, context);
+        WebSocketUpgradeContext ctx = context;
+        if (sec != null && ctx != null) {
+            sec.getUserProperties().put(MicronautServerEndpoint.CONTEXT_PROPERTY, ctx);
         }
         if (!handshakeHeaders.isEmpty()) {
             Map<String, List<String>> target = response.getHeaders();
@@ -239,10 +259,11 @@ final class MicronautEndpointConfigurator extends ServerEndpointConfig.Configura
                 }
             });
         }
-        if (delegate != null) {
+        ServerEndpointConfig.Configurator declared = delegate;
+        if (declared != null) {
             // Last, so the declared configurator sees the headers the filter chain produced and
             // can still put what it needs into the user properties.
-            delegate.modifyHandshake(sec, request, response);
+            declared.modifyHandshake(sec, request, response);
         }
     }
 }
