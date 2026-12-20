@@ -15,14 +15,19 @@
  */
 package io.micronaut.servlet.tomcat;
 
+import io.micronaut.context.BeanContext;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.env.DevelopmentActive;
 import io.micronaut.context.event.BeanCreatedEvent;
 import io.micronaut.context.event.BeanCreatedEventListener;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.order.Ordered;
+import io.micronaut.core.type.Argument;
+import io.micronaut.inject.BeanDefinition;
 import jakarta.inject.Singleton;
 import org.apache.catalina.startup.Tomcat;
+
+import java.util.List;
 
 /**
  * Hands the Tomcat server a generation built to {@link RetainedTomcatServer}, once every other listener of the server
@@ -34,6 +39,10 @@ import org.apache.catalina.startup.Tomcat;
  * it would without restarts, never the kept server another generation started. Only the server a {@link TomcatFactory}
  * builds is handed over: another server bean of the application is left as it is.</p>
  *
+ * <p>The kept server takes only the contexts of the server each generation builds: what a listener of the application
+ * changes on the server itself, such as its connectors, engine or host, would not reach it. While the application has
+ * such a listener, each generation runs the server it built, as it would without restarts, and no server is kept.</p>
+ *
  * @author graemerocher
  * @since 6.3.0
  */
@@ -43,13 +52,21 @@ import org.apache.catalina.startup.Tomcat;
 @DevelopmentActive
 final class DevelopmentTomcatServerRetention implements BeanCreatedEventListener<Tomcat>, Ordered {
 
+    /**
+     * The listeners of the server this module registers, which customize no server.
+     */
+    private static final List<Class<?>> OWN_LISTENERS = List.of(DevelopmentTomcatServerRetention.class);
+
     private final RetainedTomcatServer retained;
+    private final BeanContext beanContext;
 
     /**
      * @param retained The server kept across restarts
+     * @param beanContext The bean context of the generation
      */
-    DevelopmentTomcatServerRetention(RetainedTomcatServer retained) {
+    DevelopmentTomcatServerRetention(RetainedTomcatServer retained, BeanContext beanContext) {
         this.retained = retained;
+        this.beanContext = beanContext;
     }
 
     @Override
@@ -58,12 +75,31 @@ final class DevelopmentTomcatServerRetention implements BeanCreatedEventListener
             // a server bean of the application's own, which is not the one the embedded server runs
             return event.getBean();
         }
-        return retained.serve(event.getBean());
+        return retained.serve(event.getBean(), !customisesServer(beanContext));
     }
 
     @Override
     public int getOrder() {
         // after every other listener of the server, which customizes the server this generation built
         return Ordered.LOWEST_PRECEDENCE;
+    }
+
+    /**
+     * Whether a listener of the application customizes the server: one of the {@link Tomcat} bean, or of a supertype of
+     * it other than {@link Object}, which a generic listener of every bean is not counted as.
+     */
+    @SuppressWarnings("rawtypes")
+    private static boolean customisesServer(BeanContext beanContext) {
+        for (BeanDefinition<BeanCreatedEventListener> definition : beanContext.getBeanDefinitions(BeanCreatedEventListener.class)) {
+            if (OWN_LISTENERS.contains(definition.getBeanType())) {
+                continue;
+            }
+            List<Argument<?>> arguments = definition.getTypeArguments(BeanCreatedEventListener.class);
+            Class<?> type = arguments.isEmpty() ? Object.class : arguments.get(0).getType();
+            if (type != Object.class && type.isAssignableFrom(Tomcat.class)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
