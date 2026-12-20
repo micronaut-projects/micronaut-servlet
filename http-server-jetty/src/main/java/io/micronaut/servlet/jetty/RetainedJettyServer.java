@@ -485,6 +485,12 @@ final class RetainedJettyServer {
      * while a busy pool has yet to hand it to the generation that started meanwhile.
      */
     private void admitted(Server kept, HeldRequest waiting) {
+        if (waiting.expired()) {
+            // the scheduler is late: a request admitted past its deadline is answered with a 503 now, rather than held
+            // again for the next generation
+            waiting.unavailable(notFinished("reloading", holdTimeout()));
+            return;
+        }
         Generation running = current.get();
         if (running != null && running.enter()) {
             serveEntered(kept, running, waiting);

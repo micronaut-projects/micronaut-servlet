@@ -124,6 +124,37 @@ class RetainedJettyServerSpec extends Specification {
         retained.close()
     }
 
+    void "a request admitted past its deadline while no generation runs, ahead of a late timeout, is answered with a 503 at once"() {
+        given: 'a kept server whose scheduler runs timeouts late, running a first generation'
+        def scheduler = new LateScheduler()
+        def retained = new RetainedJettyServer()
+        def first = server(new QueuedThreadPool(), 'first', scheduler)
+        retained.serve(first, true)
+        def generation = retained.start()
+        int port = ((ServerConnector) first.connectors[0]).localPort
+        def admission = new TestAdmission(Duration.ofMillis(300))
+        retained.admission(admission)
+
+        when: 'a request arrives while a batch compiles, and waits for its admission'
+        CompletableFuture<HttpResponse<String>> response = HttpClient.newHttpClient().sendAsync(
+            HttpRequest.newBuilder(URI.create("http://localhost:$port/")).build(), HttpResponse.BodyHandlers.ofString())
+        admission.awaitWaiting()
+
+        and: 'the running generation retires, the deadline passes while the timeout is late, then the batch is admitted'
+        retained.retire(generation).get(10, TimeUnit.SECONDS)
+        assert scheduler.awaitDue()
+        admission.admit()
+        def answer = response.get(10, TimeUnit.SECONDS)
+
+        then: 'the request is not held again for a next generation, which does not start'
+        answer.statusCode() == 503
+        answer.headers().firstValue('Retry-After').orElse(null) == '1'
+
+        cleanup:
+        scheduler.release()
+        retained.close()
+    }
+
     void "a timeout armed after the request was claimed is cancelled at once"() {
         given:
         def held = new RetainedJettyServer.HeldRequest(null, null, null, System.nanoTime() + TimeUnit.SECONDS.toNanos(30))
