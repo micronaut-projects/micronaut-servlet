@@ -131,12 +131,20 @@ final class RetainedTomcatServer {
 
     /**
      * The server a generation runs: the one kept, when it listens as the generation's own would, with the generation's
-     * contexts staged for it; otherwise the generation's own, kept from now on in place of the one kept so far.
+     * contexts staged for it; otherwise the generation's own, kept from now on in place of the one kept so far. A server
+     * that cannot be kept is the generation's own, which runs as it would without restarts, and the one kept so far is
+     * stopped.
      *
      * @param built The server the generation built, with its connectors and its contexts, not started
+     * @param retainable Whether the server can be kept: what was customized on it, beyond its contexts, is not lost
      * @return The server to run
      */
-    Tomcat serve(Tomcat built) {
+    Tomcat serve(Tomcat built, boolean retainable) {
+        if (!retainable) {
+            LOG.debug("The Tomcat server is customized by a listener of the application: it is not retained");
+            close();
+            return built;
+        }
         String signature = signature(built);
         Tomcat released;
         synchronized (lock) {

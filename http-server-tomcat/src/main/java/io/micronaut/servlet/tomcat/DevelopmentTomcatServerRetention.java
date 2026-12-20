@@ -16,6 +16,7 @@
 package io.micronaut.servlet.tomcat;
 
 import io.micronaut.context.ApplicationContext;
+import io.micronaut.context.BeanContext;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.context.env.DevelopmentActive;
@@ -23,6 +24,8 @@ import io.micronaut.context.event.BeanCreatedEvent;
 import io.micronaut.context.event.BeanCreatedEventListener;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.order.Ordered;
+import io.micronaut.core.type.Argument;
+import io.micronaut.inject.BeanDefinition;
 import io.micronaut.servlet.http.server.DevelopmentSessionStore;
 import jakarta.inject.Singleton;
 import org.apache.catalina.Container;
@@ -44,6 +47,10 @@ import java.util.List;
  * generation built that have no session manager of their own get a {@link DevelopmentSessionManager}, unless
  * {@value DevelopmentSessionStore#PERSIST_PROPERTY} is false.</p>
  *
+ * <p>The kept server takes only the contexts of the server each generation builds: what a listener of the application
+ * changes on the server itself, such as its connectors, engine or host, would not reach it. While the application has
+ * such a listener, each generation runs the server it built, as it would without restarts, and no server is kept.</p>
+ *
  * @author graemerocher
  * @since 6.3.0
  */
@@ -53,16 +60,23 @@ import java.util.List;
 @DevelopmentActive
 final class DevelopmentTomcatServerRetention implements BeanCreatedEventListener<Tomcat>, Ordered {
 
+    /**
+     * The listeners of the server this module registers, which customize no server.
+     */
+    private static final List<Class<?>> OWN_LISTENERS = List.of(DevelopmentTomcatServerRetention.class);
+
     private final RetainedTomcatServer retained;
     private final DevelopmentSessionStore sessions;
     private final boolean persistSessions;
     private final ClassLoader classLoader;
+    private final ApplicationContext applicationContext;
 
     /**
      * @param retained The server kept across restarts
      * @param sessions The container sessions kept across restarts
      * @param persistSessions Whether the sessions are kept across restarts
-     * @param applicationContext The application context, whose class loader restores the sessions
+     * @param applicationContext The application context, whose class loader restores the sessions, and whose listeners
+     *                           of the server decide whether it is kept
      */
     DevelopmentTomcatServerRetention(RetainedTomcatServer retained,
                                      DevelopmentSessionStore sessions,
@@ -72,6 +86,7 @@ final class DevelopmentTomcatServerRetention implements BeanCreatedEventListener
         this.sessions = sessions;
         this.persistSessions = persistSessions;
         this.classLoader = applicationContext.getClassLoader();
+        this.applicationContext = applicationContext;
     }
 
     @Override
@@ -90,12 +105,31 @@ final class DevelopmentTomcatServerRetention implements BeanCreatedEventListener
             }
             DevelopmentSessionManager.install(contexts, sessions, classLoader);
         }
-        return retained.serve(built);
+        return retained.serve(built, !customisesServer(applicationContext));
     }
 
     @Override
     public int getOrder() {
         // after every other listener of the server, which customizes the server this generation built
         return Ordered.LOWEST_PRECEDENCE;
+    }
+
+    /**
+     * Whether a listener of the application customizes the server: one of the {@link Tomcat} bean, or of a supertype of
+     * it other than {@link Object}, which a generic listener of every bean is not counted as.
+     */
+    @SuppressWarnings("rawtypes")
+    private static boolean customisesServer(BeanContext beanContext) {
+        for (BeanDefinition<BeanCreatedEventListener> definition : beanContext.getBeanDefinitions(BeanCreatedEventListener.class)) {
+            if (OWN_LISTENERS.contains(definition.getBeanType())) {
+                continue;
+            }
+            List<Argument<?>> arguments = definition.getTypeArguments(BeanCreatedEventListener.class);
+            Class<?> type = arguments.isEmpty() ? Object.class : arguments.get(0).getType();
+            if (type != Object.class && type.isAssignableFrom(Tomcat.class)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
