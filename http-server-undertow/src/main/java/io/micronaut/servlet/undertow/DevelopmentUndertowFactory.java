@@ -107,13 +107,15 @@ final class DevelopmentUndertowFactory {
      * Whether a listener of the application customises the builder once it is created.
      *
      * @param beanContext The bean context
-     * @return True if a {@code BeanCreatedEventListener<Undertow.Builder>} exists
+     * @return True if a listener of the builder, or of a type the builder is, exists: a listener of every bean, of
+     * {@code Object}, is not one, as it is no customiser of the builder
      */
     @SuppressWarnings("rawtypes")
     private static boolean customisesBuilder(BeanContext beanContext) {
         for (BeanDefinition<BeanCreatedEventListener> definition : beanContext.getBeanDefinitions(BeanCreatedEventListener.class)) {
             List<Argument<?>> arguments = definition.getTypeArguments(BeanCreatedEventListener.class);
-            if (!arguments.isEmpty() && arguments.get(0).getType() == Undertow.Builder.class) {
+            Class<?> type = arguments.isEmpty() ? Object.class : arguments.get(0).getType();
+            if (type != Object.class && type.isAssignableFrom(Undertow.Builder.class)) {
                 return true;
             }
         }
