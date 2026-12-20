@@ -33,7 +33,7 @@ import org.slf4j.LoggerFactory;
  * than leave it to the first handshake to find out.
  *
  * @author Denis Stepanov
- * @since 6.2.0
+ * @since 6.3.0
  */
 @Internal
 @Singleton

@@ -25,25 +25,30 @@ import java.util.Map;
 /**
  * Excludes the single tests of a TCK class this runtime cannot pass, where the suite annotations of
  * {@link UndertowHttpServerTestSuite} can only exclude whole classes or tags.
- *
- * <p>The multipart tests of {@code UnconsumedStreamingBodyTest} send the first part of a body and the rest only once
- * they have the error response, which a container that parses the whole form before the route runs never sends.</p>
  */
 public final class UndertowExcludedTestsFilter implements PostDiscoveryFilter {
 
     private static final String UNCONSUMED = "io.micronaut.http.server.tck.tests.UnconsumedStreamingBodyTest#";
-    private static final String WHOLE_FORM = "the container parses the whole multipart form before the route runs, so it waits for the "
-        + "rest of a body the client only sends once it has the error response (the streaming-multipart tag is excluded for the same reason)";
+    // the route of these waits for the start of a form field, or for the route itself, before it answers, and the
+    // container hands out no part before it parsed the whole multipart body, which the client only sends after
+    // the answer
+    private static final String WHOLE_FORM = "the container parses the whole multipart body before the route sees a part, the test only sends it after the answer";
 
-    private static final Map<String, String> EXCLUDED = Map.ofEntries(
-        Map.entry(UNCONSUMED + "streamingUploadUnsatisfied", WHOLE_FORM),
-        Map.entry(UNCONSUMED + "streamingUploadConversionError", WHOLE_FORM),
-        Map.entry(UNCONSUMED + "streamingUploadValidationError", WHOLE_FORM),
-        Map.entry(UNCONSUMED + "streamingUploadRouteThrows", WHOLE_FORM),
-        Map.entry(UNCONSUMED + "rawFieldUnsatisfied", WHOLE_FORM),
-        Map.entry(UNCONSUMED + "partPublisherUnsatisfied", WHOLE_FORM),
-        Map.entry(UNCONSUMED + "partPublisherValidationError", WHOLE_FORM),
-        Map.entry(UNCONSUMED + "multipartBodyUnsatisfied", WHOLE_FORM)
+    private static final String PRE_COMPRESSED = "io.micronaut.http.server.tck.tests.staticresources.PreCompressedStaticResourcesTest#";
+    // Undertow's encoding handler compresses the response itself: it keeps the strong entity tag of the resource,
+    // and it answers an Accept-Encoding that forbids identity with a 406, or an explicit identity Content-Encoding
+    private static final String UNDERTOW_ENCODING = "Undertow's encoding handler keeps a strong entity tag for a compressed response and handles a forbidden or explicit identity coding itself";
+
+    private static final Map<String, String> EXCLUDED = Map.of(
+        PRE_COMPRESSED + "theEncodingIsNegotiated", UNDERTOW_ENCODING,
+        PRE_COMPRESSED + "theResourceItselfIsCompressedOnTheFlyUnderAWeakEntityTag", UNDERTOW_ENCODING,
+        PRE_COMPRESSED + "aForbiddenIdentityWithoutAcceptableSiblingIsTheResource", UNDERTOW_ENCODING,
+        UNCONSUMED + "streamingUploadUnsatisfied", WHOLE_FORM,
+        UNCONSUMED + "streamingUploadValidationError", WHOLE_FORM,
+        UNCONSUMED + "streamingUploadRouteThrows", WHOLE_FORM,
+        UNCONSUMED + "rawFieldUnsatisfied", WHOLE_FORM,
+        UNCONSUMED + "partPublisherUnsatisfied", WHOLE_FORM,
+        UNCONSUMED + "partPublisherValidationError", WHOLE_FORM
     );
 
     @Override

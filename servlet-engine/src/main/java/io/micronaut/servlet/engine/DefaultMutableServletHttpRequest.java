@@ -56,7 +56,6 @@ import io.micronaut.http.form.FormCapableHttpRequest;
 import io.micronaut.http.multipart.RawFormField;
 import io.micronaut.http.simple.SimpleHttpHeaders;
 import io.micronaut.http.simple.SimpleHttpParameters;
-import io.micronaut.http.simple.cookies.SimpleCookies;
 import io.micronaut.http.uri.QueryStringDecoder;
 import io.micronaut.servlet.http.MutableServletHttpRequest;
 import org.jspecify.annotations.Nullable;
@@ -87,9 +86,11 @@ final class DefaultMutableServletHttpRequest<B> implements MutableServletHttpReq
     private @Nullable MutableHttpParameters parameters;
     private Supplier<ConvertibleMultiValues<String>> parametersSource;
     /**
-     * The cookies once one was added: those of the request are read-only, so they are copied on the first change.
+     * The cookies once one was added, by name: those of the request are read-only, so they are copied on the first
+     * change. Kept as servlet cookies, so that they are read through {@link DefaultServletCookies} like the cookies
+     * of the request.
      */
-    private @Nullable SimpleCookies cookies;
+    private @Nullable Map<String, jakarta.servlet.http.Cookie> cookies;
     private final MutableHttpHeaders headers;
 
     DefaultMutableServletHttpRequest(DefaultServletHttpRequest<B> servletHttpRequest) {
@@ -107,9 +108,9 @@ final class DefaultMutableServletHttpRequest<B> implements MutableServletHttpReq
         this.uri = view.uri;
         this.body = view.body;
         this.bodySet = view.bodySet;
-        // copied from those of the view when first asked for, through parametersSource
+        // read from the view when first asked for, through view::getParameters
         this.parameters = null;
-        this.cookies = view.cookies == null ? null : copyOf(view.cookies, view.conversionService);
+        this.cookies = view.cookies != null ? copyCookies(view.cookies) : null;
     }
 
     private DefaultMutableServletHttpRequest(DefaultServletHttpRequest<B> servletHttpRequest,
@@ -129,9 +130,9 @@ final class DefaultMutableServletHttpRequest<B> implements MutableServletHttpReq
         this.headers = newHeaders;
     }
 
-    private static SimpleCookies copyOf(SimpleCookies cookies, ConversionService conversionService) {
-        SimpleCookies copy = new SimpleCookies(conversionService);
-        cookies.getAll().forEach(cookie -> copy.put(cookie.getName(), cookie));
+    private static Map<String, jakarta.servlet.http.Cookie> copyCookies(Map<String, jakarta.servlet.http.Cookie> cookies) {
+        Map<String, jakarta.servlet.http.Cookie> copy = new LinkedHashMap<>();
+        cookies.forEach((name, cookie) -> copy.put(name, (jakarta.servlet.http.Cookie) cookie.clone()));
         return copy;
     }
 
@@ -152,16 +153,38 @@ final class DefaultMutableServletHttpRequest<B> implements MutableServletHttpReq
 
     @Override
     public MutableHttpRequest<B> cookie(Cookie cookie) {
-        SimpleCookies changed = cookies;
+        Map<String, jakarta.servlet.http.Cookie> changed = cookies;
         if (changed == null) {
-            changed = new SimpleCookies(conversionService);
+            changed = new LinkedHashMap<>();
             for (Cookie existing : servletHttpRequest.getCookies().getAll()) {
-                changed.put(existing.getName(), existing);
+                changed.put(existing.getName(), toServletCookie(existing));
             }
             cookies = changed;
         }
-        changed.put(cookie.getName(), cookie);
+        changed.put(cookie.getName(), toServletCookie(cookie));
         return this;
+    }
+
+    /**
+     * @param cookie A cookie
+     * @return The servlet cookie it is, or a copy of it as one
+     */
+    private static jakarta.servlet.http.Cookie toServletCookie(Cookie cookie) {
+        if (cookie instanceof ServletCookieAdapter adapter) {
+            return (jakarta.servlet.http.Cookie) adapter.getCookie().clone();
+        }
+        jakarta.servlet.http.Cookie servletCookie = new jakarta.servlet.http.Cookie(cookie.getName(), cookie.getValue());
+        if (cookie.getDomain() != null) {
+            servletCookie.setDomain(cookie.getDomain());
+        }
+        if (cookie.getPath() != null) {
+            servletCookie.setPath(cookie.getPath());
+        }
+        servletCookie.setSecure(cookie.isSecure());
+        servletCookie.setHttpOnly(cookie.isHttpOnly());
+        long maxAge = cookie.getMaxAge();
+        servletCookie.setMaxAge(maxAge > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) Math.max(maxAge, Integer.MIN_VALUE));
+        return servletCookie;
     }
 
     @Override
@@ -218,7 +241,10 @@ final class DefaultMutableServletHttpRequest<B> implements MutableServletHttpReq
 
     @Override
     public Cookies getCookies() {
-        return cookies != null ? cookies : this.servletHttpRequest.getCookies();
+        Map<String, jakarta.servlet.http.Cookie> changed = cookies;
+        return changed != null
+            ? new DefaultServletCookies(changed.values().toArray(jakarta.servlet.http.Cookie[]::new))
+            : this.servletHttpRequest.getCookies();
     }
 
     @Override
@@ -352,6 +378,12 @@ final class DefaultMutableServletHttpRequest<B> implements MutableServletHttpReq
     @Override
     public boolean hasFormBody() {
         return !bodySet && servletHttpRequest.hasFormBody();
+    }
+
+    @Override
+    public @Nullable List<String> getFormValues(String name) {
+        // the fields of the form of the request: a filter adds to the parameters, not to the form
+        return servletHttpRequest.getFormValues(name);
     }
 
     @Override

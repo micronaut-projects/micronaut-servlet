@@ -55,7 +55,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Socket;
-import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -96,10 +95,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <ul>
  *     <li>the container answers the pings and does not hand them to the endpoint, so a route
  *     never sees them: its {@code onPing} handler is not called;</li>
- *     <li>there is no way to stop reading: at the limit of pending messages, the thread of the
- *     container that delivers the next message waits for room, so that the container reads
- *     nothing meanwhile; a client that drops the connection meanwhile is noticed once there is room
- *     again, not at once;</li>
+ *     <li>there is no way to stop reading: past the limit of pending messages, the container
+ *     keeps reading into a bounded overflow, and a message past it closes the connection with a
+ *     policy violation; the pings and a dropped connection are noticed meanwhile;</li>
  *     <li>the container reads the fragments of a message into one, so a handler that fails
  *     meanwhile cannot affect them;</li>
  *     <li>the handlers of a route without an executor run on the thread of the container that
@@ -112,6 +110,11 @@ public abstract class AbstractHandlerRouteWebSocketTest {
 
     private static final String SPEC = "HandlerRouteWebSocketTest";
     private static final long TIMEOUT = 10;
+    /**
+     * The messages of a burst to a route with one pending message that fill its overflow of 16: the message
+     * handled, the one pending and the overflow.
+     */
+    private static final int BURST_FILLS_THE_OVERFLOW = 1 + 1 + 16;
 
     private static ApplicationContext context;
     private static EmbeddedServer server;
@@ -499,50 +502,65 @@ public abstract class AbstractHandlerRouteWebSocketTest {
     }
 
     @Test
-    void aBurstReadAtOnceIsDecodedNoFurtherThanThePendingLimit() throws Exception {
+    void aBurstReadAtOnceWaitsInTheOverflowWithoutHoldingThePingsBack() throws Exception {
         try (RawClient raw = new RawClient(server.getPort(), "/ws/burst")) {
             ByteArrayOutputStream burst = new ByteArrayOutputStream();
-            for (int i = 0; i < 32; i++) {
+            // the message handled, the one pending and a full overflow
+            for (int i = 0; i < BURST_FILLS_THE_OVERFLOW; i++) {
                 burst.writeBytes(RawClient.frame(0x1, "m" + i));
             }
             burst.writeBytes(RawClient.frame(0x9, "after"));
             // one write: the server reads the messages and the ping at once
             raw.write(burst.toByteArray());
             assertEquals("burst m0", event());
-            // the handler of m0 runs and one message waits: the frames that follow, the ping
-            // included, are not decoded
-            if (pingsWaitForThePendingMessages()) {
-                assertThrows(SocketTimeoutException.class, () -> raw.next(300));
-            } else {
-                assertNull(context.getBean(Events.class).events.poll(300, TimeUnit.MILLISECONDS));
-            }
-            context.getBean(Events.class).burstGate.complete(null);
-            for (int i = 1; i < 32; i++) {
-                assertEquals("burst m" + i, event());
-            }
+            // the handler of m0 runs and the others wait, but the ping is answered meanwhile
             Map.Entry<Integer, String> pong = raw.next((int) TimeUnit.SECONDS.toMillis(TIMEOUT));
             assertEquals(0xA, pong.getKey());
             assertEquals("after", pong.getValue());
+            assertNull(context.getBean(Events.class).events.poll(200, TimeUnit.MILLISECONDS));
+            context.getBean(Events.class).burstGate.complete(null);
+            for (int i = 1; i < BURST_FILLS_THE_OVERFLOW; i++) {
+                assertEquals("burst m" + i, event());
+            }
         }
     }
 
     @Test
-    @Disabled("Jakarta WebSocket cannot stop reading: at the limit of pending messages the thread of the container "
-        + "waits for room, so it cannot read on undecoded to notice a client that drops the connection, like Netty does")
-    void aClientThatDropsTheConnectionWhileTheMessagesWaitIsNoticedAtOnce() throws Exception {
+    void aMessagePastTheOverflowClosesTheConnection() throws Exception {
         try (RawClient raw = new RawClient(server.getPort(), "/ws/drop")) {
             ByteArrayOutputStream burst = new ByteArrayOutputStream();
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i <= BURST_FILLS_THE_OVERFLOW; i++) {
                 burst.writeBytes(RawClient.frame(0x1, "m" + i));
             }
             raw.write(burst.toByteArray());
             assertEquals("drop m0", event());
-            // the handler of m0 does not complete, m1 waits: the pending messages are full
+            // the handler of m0 does not complete: the last message is refused rather than waited for
+            Map.Entry<Integer, byte[]> close = raw.nextFrame((int) TimeUnit.SECONDS.toMillis(TIMEOUT));
+            assertEquals(0x8, close.getKey());
+            byte[] payload = close.getValue();
+            assertTrue(payload.length >= 2, "a close without a code");
+            assertEquals(1008, ((payload[0] & 0xFF) << 8) | (payload[1] & 0xFF));
+            // the close handshake completes, rather than the server waiting for it to time out
+            raw.write(RawClient.frame(0x8, java.util.Arrays.copyOf(payload, 2)));
+            assertEquals("drop close 1008", event());
+        }
+    }
+
+    @Test
+    void aClientThatDropsTheConnectionWhileTheMessagesWaitIsNoticedAtOnce() throws Exception {
+        try (RawClient raw = new RawClient(server.getPort(), "/ws/drop")) {
+            ByteArrayOutputStream burst = new ByteArrayOutputStream();
+            // the overflow is full, and the handler of m0 stays pending
+            for (int i = 0; i < BURST_FILLS_THE_OVERFLOW; i++) {
+                burst.writeBytes(RawClient.frame(0x1, "m" + i));
+            }
+            raw.write(burst.toByteArray());
+            assertEquals("drop m0", event());
             assertNull(context.getBean(Events.class).events.poll(200, TimeUnit.MILLISECONDS));
             // the connection is dropped without a close
         }
         // an abnormal closure, noticed at once rather than at the idle timeout
-        assertEquals("drop close 1006", event());
+        assertEquals("drop close " + droppedConnectionCloseCode(), event());
     }
 
     @Test
@@ -744,14 +762,10 @@ public abstract class AbstractHandlerRouteWebSocketTest {
     }
 
     /**
-     * Whether the container reads nothing, the pings included, while the thread that delivers a
-     * message waits for room among the pending messages of a route. A container that answers the
-     * pings on another thread than the one that delivers the messages answers them meanwhile.
-     *
-     * @return Whether the pings wait for the pending messages
+     * @return The close code the container reports for a connection the client dropped without a close
      */
-    protected boolean pingsWaitForThePendingMessages() {
-        return true;
+    protected int droppedConnectionCloseCode() {
+        return 1006;
     }
 
     /**
@@ -1074,7 +1088,13 @@ public abstract class AbstractHandlerRouteWebSocketTest {
          * @return A masked frame of a client, of a payload shorter than 126 bytes
          */
         static byte[] frame(int opcode, String payload) {
-            byte[] data = payload.getBytes(StandardCharsets.UTF_8);
+            return frame(opcode, payload.getBytes(StandardCharsets.UTF_8));
+        }
+
+        /**
+         * @return A masked frame of a client, of a payload shorter than 126 bytes
+         */
+        static byte[] frame(int opcode, byte[] data) {
             byte[] mask = {1, 2, 3, 4};
             byte[] frame = new byte[6 + data.length];
             frame[0] = (byte) (0x80 | opcode);
@@ -1095,6 +1115,14 @@ public abstract class AbstractHandlerRouteWebSocketTest {
          * @return The opcode and the payload of the next frame of the server, of a payload shorter than 126 bytes
          */
         Map.Entry<Integer, String> next(int timeoutMillis) throws IOException {
+            Map.Entry<Integer, byte[]> frame = nextFrame(timeoutMillis);
+            return Map.entry(frame.getKey(), new String(frame.getValue(), StandardCharsets.UTF_8));
+        }
+
+        /**
+         * @return The opcode and the payload bytes of the next frame of the server, of a payload shorter than 126 bytes
+         */
+        Map.Entry<Integer, byte[]> nextFrame(int timeoutMillis) throws IOException {
             socket.setSoTimeout(timeoutMillis);
             int first = in.read();
             if (first < 0) {
@@ -1102,7 +1130,7 @@ public abstract class AbstractHandlerRouteWebSocketTest {
             }
             int length = in.read() & 0x7F;
             byte[] payload = in.readNBytes(length);
-            return Map.entry(first & 0x0F, new String(payload, StandardCharsets.UTF_8));
+            return Map.entry(first & 0x0F, payload);
         }
 
         @Override

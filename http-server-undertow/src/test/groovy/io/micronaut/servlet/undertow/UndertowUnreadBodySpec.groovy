@@ -64,6 +64,37 @@ class UndertowUnreadBodySpec extends Specification {
         socket.close()
     }
 
+    void "a streamed body the route did not read: the response is sent first, and a stalled client is disconnected by the drain timer"() {
+        given: "a body too large to be read inline, so that it is dropped through a read listener"
+        Socket socket = new Socket('127.0.0.1', embeddedServer.port)
+        socket.soTimeout = 60_000
+
+        when:
+        socket.outputStream.write(("POST /unread HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/plain\r\nContent-Length: 1000000\r\n\r\n" + ('x' * 10)).getBytes(StandardCharsets.ISO_8859_1))
+        socket.outputStream.flush()
+        long start = System.nanoTime()
+        String statusLine = readLine(socket.inputStream)
+
+        then: "the status line arrives, rather than the connection closing first"
+        statusLine.startsWith('HTTP/1.1 204')
+
+        when:
+        try {
+            while (socket.inputStream.read() != -1) {
+                // the rest of the response
+            }
+        } catch (SocketException ignored) {
+            // a reset closes it too
+        }
+        long elapsedMillis = (System.nanoTime() - start) / 1_000_000
+
+        then: "closed once the drain of 1s timed out; the bound is generous"
+        elapsedMillis < 30_000
+
+        cleanup:
+        socket.close()
+    }
+
     void "a body the route did not read does not break the next request on the connection"() {
         given:
         Socket socket = new Socket('127.0.0.1', embeddedServer.port)
