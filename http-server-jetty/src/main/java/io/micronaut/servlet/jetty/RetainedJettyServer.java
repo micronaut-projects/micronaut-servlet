@@ -93,6 +93,8 @@ final class RetainedJettyServer {
     private static final Logger LOG = LoggerFactory.getLogger(RetainedJettyServer.class);
     private static final String RETRY_AFTER_SECONDS = "1";
     private static final String NOT_RUNNING = "The application is not running";
+    private static final String RELOADING = "reloading";
+    private static final String RESTARTING = "restarting";
     /**
      * How long a request waits for the next generation without a development launcher, which otherwise sets it.
      */
@@ -422,7 +424,7 @@ final class RetainedJettyServer {
             synchronized (lock) {
                 held.remove(waiting);
             }
-            waiting.unavailable(notFinished("restarting", timeout));
+            waiting.unavailable(notFinished(RESTARTING, timeout));
         }, remainingNanos(deadline), TimeUnit.NANOSECONDS));
         return null;
     }
@@ -466,7 +468,7 @@ final class RetainedJettyServer {
                 synchronized (lock) {
                     held.remove(waiting);
                 }
-                waiting.reject(notFinished("reloading", timeout));
+                waiting.reject(notFinished(RELOADING, timeout));
             }
         }, remainingNanos(waiting.deadline), TimeUnit.NANOSECONDS));
         batch.whenAdmitted().thenRun(() -> {
@@ -488,7 +490,7 @@ final class RetainedJettyServer {
         if (waiting.expired()) {
             // the scheduler is late: a request admitted past its deadline is answered with a 503 now, rather than held
             // again for the next generation
-            waiting.unavailable(notFinished("reloading", holdTimeout()));
+            waiting.unavailable(notFinished(RELOADING, holdTimeout()));
             return;
         }
         Generation running = current.get();
@@ -527,7 +529,7 @@ final class RetainedJettyServer {
             // the scheduler is late: the request is answered with a 503 at the deadline it was held with, as the
             // timeout the claim cancelled would have
             running.exit();
-            waiting.reject(notFinished("reloading", holdTimeout()));
+            waiting.reject(notFinished(RELOADING, holdTimeout()));
             return;
         }
         try {
@@ -553,7 +555,7 @@ final class RetainedJettyServer {
                     if (request.expired()) {
                         // the scheduler is late: the request is answered with a 503 at the deadline it was held with, as
                         // the timeout the claim cancelled would have
-                        request.reject(notFinished("restarting", holdTimeout()));
+                        request.reject(notFinished(RESTARTING, holdTimeout()));
                         return;
                     }
                     try {
