@@ -24,6 +24,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Reader;
 import java.io.Writer;
+import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.ByteBuffer;
@@ -31,13 +32,17 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -330,6 +335,60 @@ class JdkWebSocketSessionTest {
         } catch (EncodeException e) {
             throw new AssertionError(e);
         }
+    }
+
+    @Test
+    void aCloseDeadlineScheduledAsTheSessionEndsIsCancelledAtOnce() throws Exception {
+        JdkWebSocketSession session = session(new byte[0], ServerEndpointConfig.Builder.create(Endpoint.class, "/chat").build(), s -> { });
+        // no idle check, whose scheduling would wait for the scheduler held below
+        session.setMaxIdleTimeout(0);
+        Object schedulerLock = field(container, "schedulerLock");
+        CountDownLatch held = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Thread holder = Thread.ofPlatform().start(() -> {
+            synchronized (schedulerLock) {
+                held.countDown();
+                try {
+                    release.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        });
+        assertTrue(held.await(10, TimeUnit.SECONDS));
+
+        // the close waits in schedule(), before it returns the future of the deadline
+        Thread closer = Thread.ofPlatform().start(() -> {
+            try {
+                session.close();
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        long waitUntil = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (closer.getState() != Thread.State.BLOCKED) {
+            assertTrue(System.nanoTime() < waitUntil, "the close did not reach schedule()");
+            Thread.onSpinWait();
+        }
+
+        // meanwhile the session ends, with no deadline yet to cancel
+        session.run();
+        assertTrue(events.contains("close:1006:"));
+
+        release.countDown();
+        closer.join(TimeUnit.SECONDS.toMillis(10));
+        holder.join(TimeUnit.SECONDS.toMillis(10));
+        AtomicReference<Future<?>> closeDeadline = field(session, "closeDeadline");
+        Future<?> deadline = closeDeadline.get();
+        assertNotNull(deadline, "the close scheduled its deadline");
+        assertTrue(deadline.isCancelled(), "the deadline of a session that ended is not kept until it runs");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T field(Object owner, String name) throws ReflectiveOperationException {
+        Field field = owner.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return (T) field.get(owner);
     }
 
     private JdkWebSocketSession session(byte[] input, ServerEndpointConfig config, Consumer<Session> onOpen) {
