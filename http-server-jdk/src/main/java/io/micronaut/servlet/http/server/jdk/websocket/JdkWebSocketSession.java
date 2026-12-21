@@ -99,7 +99,7 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
      * The timer that drops the connection when the peer does not answer the close, cancelled once the session ends so
      * that it does not hold on to it.
      */
-    private volatile @Nullable Future<?> closeDeadline;
+    private final AtomicReference<@Nullable Future<?>> closeDeadline = new AtomicReference<>();
     private final Object handlersLock = new Object();
     private final Object timerLock = new Object();
     private @Nullable Handler textHandler;
@@ -196,7 +196,7 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
         }
         closing.set(true);
         cancelIdleCheck();
-        Future<?> deadline = closeDeadline;
+        Future<?> deadline = closeDeadline.get();
         if (deadline != null) {
             deadline.cancel(false);
         }
@@ -512,7 +512,11 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
                 connection.abort();
             }
         }, CLOSE_TIMEOUT_MILLIS);
-        closeDeadline = deadline;
+        closeDeadline.set(deadline);
+        if (deadline != null && finished.get()) {
+            // the session ended as the deadline was scheduled, before it could cancel it
+            deadline.cancel(false);
+        }
         try {
             connection.sendClose(WebSocketFrames.closePayload(code, closeReason.getReasonPhrase()));
         } catch (IOException e) {
