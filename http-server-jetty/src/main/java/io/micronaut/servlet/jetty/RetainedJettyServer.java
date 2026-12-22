@@ -514,24 +514,28 @@ final class RetainedJettyServer {
         }
 
         @Override
-        protected void resume(Generation<Served> entered) {
+        protected boolean handOver(Runnable task) {
             Server kept = kept();
+            if (kept == null) {
+                return false;
+            }
             try {
-                if (kept == null) {
-                    throw new RejectedExecutionException("The server is stopped");
-                }
-                kept.getThreadPool().execute(() -> {
-                    try {
-                        if (!handler.handleEntered(entered, request, response, callback)) {
-                            Response.writeError(request, response, callback, HttpStatus.NOT_FOUND_404);
-                        }
-                    } catch (Throwable e) {
-                        Response.writeError(request, response, callback, e);
-                    }
-                });
+                kept.getThreadPool().execute(task);
+                return true;
             } catch (RejectedExecutionException e) {
-                entered.exit();
-                reject("The server is stopping");
+                // the pool of a stopping server
+                return false;
+            }
+        }
+
+        @Override
+        protected void resume(Generation<Served> entered) {
+            try {
+                if (!handler.handleEntered(entered, request, response, callback)) {
+                    Response.writeError(request, response, callback, HttpStatus.NOT_FOUND_404);
+                }
+            } catch (Throwable e) {
+                Response.writeError(request, response, callback, e);
             }
         }
 
