@@ -1,5 +1,5 @@
 [versions]
-micronaut = "5.2.22"
+micronaut = "5.3.3"
 managed-servlet-api = '6.1.0'
 managed-jakarta-websocket-api = "2.2.0"
 kotest-runner = "6.2.7"
@@ -10,13 +10,13 @@ bcpkix = "1.86"
 managed-apache-http-core5 = "5.4.4"
 managed-jetty = "12.1.16"
 micronaut-reactor = "4.3.0"
-micronaut-security = "5.4.2"
+micronaut-security = "5.5.4"
 micronaut-serde = "3.2.6"
 micronaut-session = "5.2.0"
 micronaut-validation = "5.2.1"
 micronaut-logging = "2.1.0"
 # Micronaut
-micronaut-gradle-plugin = "5.0.2"
+micronaut-gradle-plugin = "5.1.0"
 logback-access = "2.0.16"
 
 [libraries]
