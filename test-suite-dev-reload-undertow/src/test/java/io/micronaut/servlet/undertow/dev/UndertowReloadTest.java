@@ -597,10 +597,6 @@ class UndertowReloadTest {
         }
     }
 
-    /**
-     * Each generation deploys its own context, with its own session manager: a session of the stopping generation is
-     * measured in the next one, through the session cookie.
-     */
     @Test
     void aWebSocketOfTheStoppingGenerationIsClosedGoingAwayAndTheNextServesANewOne() throws Exception {
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
