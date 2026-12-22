@@ -32,7 +32,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -343,41 +342,29 @@ class JdkWebSocketSessionTest {
         // no idle check, whose scheduling would wait for the scheduler held below
         session.setMaxIdleTimeout(0);
         Object schedulerLock = field(container, "schedulerLock");
-        CountDownLatch held = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        Thread holder = Thread.ofPlatform().start(() -> {
-            synchronized (schedulerLock) {
-                held.countDown();
-                try {
-                    release.await(10, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-            }
-        });
-        assertTrue(held.await(10, TimeUnit.SECONDS));
-
-        // the close waits in schedule(), before it returns the future of the deadline
-        Thread closer = Thread.ofPlatform().start(() -> {
+        Thread closer = Thread.ofPlatform().unstarted(() -> {
             try {
                 session.close();
             } catch (IOException e) {
                 throw new IllegalStateException(e);
             }
         });
-        long waitUntil = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (closer.getState() != Thread.State.BLOCKED) {
-            assertTrue(System.nanoTime() < waitUntil, "the close did not reach schedule()");
-            Thread.onSpinWait();
+        // held by this thread until the session ended, so that the close cannot publish its deadline before
+        synchronized (schedulerLock) {
+            // the close waits in schedule(), before it returns the future of the deadline
+            closer.start();
+            long waitUntil = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (closer.getState() != Thread.State.BLOCKED) {
+                assertTrue(System.nanoTime() < waitUntil, "the close did not reach schedule()");
+                Thread.onSpinWait();
+            }
+
+            // meanwhile the session ends, with no deadline yet to cancel
+            session.run();
+            assertTrue(events.contains("close:1006:"));
         }
 
-        // meanwhile the session ends, with no deadline yet to cancel
-        session.run();
-        assertTrue(events.contains("close:1006:"));
-
-        release.countDown();
         closer.join(TimeUnit.SECONDS.toMillis(10));
-        holder.join(TimeUnit.SECONDS.toMillis(10));
         AtomicReference<Future<?>> closeDeadline = field(session, "closeDeadline");
         Future<?> deadline = closeDeadline.get();
         assertNotNull(deadline, "the close scheduled its deadline");

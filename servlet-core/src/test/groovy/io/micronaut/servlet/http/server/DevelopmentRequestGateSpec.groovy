@@ -321,6 +321,71 @@ class DevelopmentRequestGateSpec extends Specification {
         gate.@held.isEmpty()
     }
 
+    void "a request that expires as it is about to be held for the next generation is not kept"() {
+        given:
+        Launcher launcher = new Launcher(Duration.ofSeconds(30))
+        DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
+        gate.admission(launcher)
+        gate.open()
+        Recorded expired = new Recorded()
+        gate.admit { expired }
+
+        when: "the timeout of the caller runs between the check of the hold timeout and the hold"
+        launcher.onHoldTimeout = { gate.expire(expired) }
+        launcher.batch.complete(null)
+
+        then:
+        launcher.onHoldTimeout == null
+        expired.rejected.startsWith("The application is restarting")
+        gate.@held.isEmpty()
+        gate.@admitting.isEmpty()
+    }
+
+    void "a request handed over to a busy thread is answered with a 503 at the hold timeout"() {
+        given:
+        DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
+        gate.open()
+        HandedOver waiting = new HandedOver()
+        gate.admit { waiting }
+
+        when: "the next generation starts, and no thread takes the request before the timeout"
+        def next = gate.start("next")
+
+        then: "not claimed yet, which would cancel its timeout"
+        waiting.task != null
+        !waiting.claimedNow
+        !waiting.resumed
+
+        when:
+        gate.expire(waiting)
+
+        then:
+        waiting.rejected.startsWith("The application is restarting")
+
+        when: "a thread takes it afterwards"
+        waiting.task.run()
+
+        then: "it is not served, and counted no more"
+        !waiting.resumed
+        next.retire().isDone()
+    }
+
+    void "a request no thread takes over is answered with a 503 and counted no more"() {
+        given:
+        DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
+        gate.open()
+        HandedOver refused = new HandedOver(taken: false)
+        gate.admit { refused }
+
+        when:
+        def next = gate.start("next")
+
+        then:
+        refused.rejected == "The server is stopping"
+        !refused.resumed
+        next.retire().isDone()
+    }
+
     void "a generation with a request in flight is drained for the drain timeout at most"() {
         given:
         DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
@@ -374,6 +439,26 @@ class DevelopmentRequestGateSpec extends Specification {
     }
 
     /**
+     * A request handed over to a thread that runs its task later, or refuses it.
+     */
+    static class HandedOver extends Recorded {
+        boolean taken = true
+        boolean claimedNow
+        Runnable task
+
+        @Override
+        protected boolean handOver(Runnable task) {
+            this.task = task
+            return taken
+        }
+
+        @Override
+        protected void claimed() {
+            claimedNow = true
+        }
+    }
+
+    /**
      * A request held as a container holds one on its thread: it waits for the hold timeout once, from the time it was
      * held, and is answered with a 503 past it.
      */
@@ -408,6 +493,10 @@ class DevelopmentRequestGateSpec extends Specification {
     static class Launcher implements RequestAdmission {
         final CompletableFuture<Void> batch = new CompletableFuture<>()
         final Duration hold
+        /**
+         * Runs once, as the gate next asks for the hold timeout.
+         */
+        Runnable onHoldTimeout
 
         Launcher(Duration hold = Duration.ofMillis(200)) {
             this.hold = hold
@@ -425,6 +514,9 @@ class DevelopmentRequestGateSpec extends Specification {
 
         @Override
         Duration holdTimeout() {
+            Runnable action = onHoldTimeout
+            onHoldTimeout = null
+            action?.run()
             hold
         }
 
