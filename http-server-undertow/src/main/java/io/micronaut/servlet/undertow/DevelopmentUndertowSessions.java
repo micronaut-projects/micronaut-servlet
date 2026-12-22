@@ -285,7 +285,8 @@ final class DevelopmentUndertowSessions implements BeanCreatedEventListener<Depl
             } finally {
                 pending.remove(id, restored);
                 restored.complete(null);
-                if (pending.isEmpty() && store.isEmpty(deploymentName)) {
+                // the store first: a restore is pending before it removes its session from the store, until it is done
+                if (store.isEmpty(deploymentName) && pending.isEmpty()) {
                     restoring = false;
                 }
             }
