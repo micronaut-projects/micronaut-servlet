@@ -359,15 +359,39 @@ class DevelopmentRequestGateSpec extends Specification {
         when:
         gate.expire(waiting)
 
-        then:
+        then: "a restart does not wait for it, though no thread took it yet"
         waiting.rejected.startsWith("The application is restarting")
+        next.retire().isDone()
 
         when: "a thread takes it afterwards"
         waiting.task.run()
 
-        then: "it is not served, and counted no more"
+        then: "it is not served"
         !waiting.resumed
-        next.retire().isDone()
+    }
+
+    void "a request that expired before a thread took it ends its count once"() {
+        given:
+        DevelopmentRequestGate<String> gate = new DevelopmentRequestGate<>()
+        gate.open()
+        HandedOver waiting = new HandedOver()
+        gate.admit { waiting }
+        def next = gate.start("next")
+        gate.admit { new Recorded() }
+
+        when: "the request expires, and a thread takes it, while another one is in flight"
+        gate.expire(waiting)
+        waiting.task.run()
+
+        then: "the generation still counts the other one"
+        def idle = next.retire()
+        !idle.isDone()
+
+        when:
+        next.exit()
+
+        then:
+        idle.isDone()
     }
 
     void "a request no thread takes over is answered with a 503 and counted no more"() {
