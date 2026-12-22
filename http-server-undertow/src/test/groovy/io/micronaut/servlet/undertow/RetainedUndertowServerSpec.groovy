@@ -1,6 +1,9 @@
 package io.micronaut.servlet.undertow
 
+import io.micronaut.context.ApplicationContext
 import io.micronaut.core.io.socket.SocketUtils
+import io.micronaut.runtime.ApplicationConfiguration
+import io.micronaut.runtime.server.EmbeddedServer
 import io.undertow.Undertow
 import io.undertow.server.HttpHandler
 import io.undertow.server.HttpServerExchange
@@ -100,5 +103,39 @@ class RetainedUndertowServerSpec extends Specification {
         retained.close()
         busy.close()
         worker.shutdownNow()
+    }
+
+    void "a generation's own server with a worker of its builder that fails to start closes the listeners it bound"() {
+        given: 'an embedded server that is not the kept one, whose builder has a worker'
+        XnioWorker worker = Xnio.getInstance(Undertow.classLoader).createWorker(OptionMap.EMPTY)
+        ServerSocket busy = new ServerSocket(0, 50, InetAddress.getByName("localhost"))
+        int bound = SocketUtils.findAvailableTcpPort()
+        ApplicationContext context = ApplicationContext.run()
+        RetainedUndertowServer retained = new RetainedUndertowServer()
+        Undertow own = Undertow.builder().setWorker(worker)
+            .addHttpListener(bound, "localhost")
+            .addHttpListener(busy.localPort, "localhost")
+            .setHandler(SERVED)
+            .build()
+        EmbeddedServer server = new DevelopmentUndertowServer(context, context.getBean(ApplicationConfiguration), null, own, retained)
+
+        when: 'the first listener binds and the second finds its port in use'
+        server.start()
+
+        then:
+        thrown(RuntimeException)
+
+        when: 'the port of the first listener is bound again'
+        ServerSocket again = new ServerSocket(bound, 50, InetAddress.getByName("localhost"))
+
+        then:
+        again.bound
+
+        cleanup:
+        again?.close()
+        retained.close()
+        busy.close()
+        worker.shutdownNow()
+        context.close()
     }
 }
