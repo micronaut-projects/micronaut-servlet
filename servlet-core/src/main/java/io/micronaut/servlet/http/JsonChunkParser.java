@@ -39,8 +39,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>The reactive parser of the {@link JsonMapper} emits every node of a chunk as it parses it, whatever the
  * demand, and asks for the next chunk itself, though not after every chunk. It is fed here one chunk at a time
  * instead: the first chunk of the body is read and parsed at once, and each following one as the last node of those
- * before it is taken and the parser asked for it, so that at most the nodes of one chunk are held, as the Netty server
- * does.</p>
+ * before it is taken and the parser asked for it. At most the nodes of one chunk are held then, as the Netty server
+ * does, by a parser that emits the nodes of a chunk as it is given it, as those of Micronaut do, or before it asks for
+ * the next one; a parser that asks for several chunks ahead of their nodes holds those of all of them.</p>
  *
  * <p>The parser may emit its nodes, its completion or its failure after it was given a chunk or the end of the body,
  * from another thread: the nodes are published, and the publisher ends, as the parser says. The failure of the body and
