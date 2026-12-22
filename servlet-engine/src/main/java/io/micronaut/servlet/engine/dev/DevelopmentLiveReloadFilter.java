@@ -118,18 +118,23 @@ public final class DevelopmentLiveReloadFilter implements Filter {
 
     /**
      * Resolves the location of a redirect as {@link HttpServletResponse#sendRedirect(String)} does: a location relative
-     * to the request goes from the path of the request, while one with a scheme, an authority or an absolute path is
-     * kept as it is.
+     * to the request goes from the path of the request, and one that is only a fragment, or empty, from its path and query,
+     * while one with a scheme, an authority or an absolute path is kept as it is.
      *
      * @param location The location the redirect was sent to
      * @param requestUri The path of the request
+     * @param query The query of the request, if any
      * @return The location to send
      */
-    static String resolve(String location, String requestUri) {
+    static String resolve(String location, String requestUri, @Nullable String query) {
         if (location.startsWith("/")) {
             return location;
         }
-        if (location.startsWith("?") || location.startsWith("#")) {
+        if (location.isEmpty() || location.startsWith("#")) {
+            // the same resource, which the query is part of
+            return (query == null ? requestUri : requestUri + '?' + query) + location;
+        }
+        if (location.startsWith("?")) {
             // the path of the request, which URI#resolve would drop the last segment of
             return requestUri + location;
         }
@@ -162,7 +167,7 @@ public final class DevelopmentLiveReloadFilter implements Filter {
             return;
         }
         request.setAttribute(APPLIED, Boolean.TRUE);
-        InjectingResponse injecting = new InjectingResponse(response, tag, request.getRequestURI());
+        InjectingResponse injecting = new InjectingResponse(response, tag, request.getRequestURI(), request.getQueryString());
         InjectingRequest wrapped = new InjectingRequest(request, injecting);
         chain.doFilter(wrapped, injecting);
         if (!wrapped.async) {
@@ -445,6 +450,7 @@ public final class DevelopmentLiveReloadFilter implements Filter {
     private static final class InjectingResponse extends HttpServletResponseWrapper {
         private final byte[] tag;
         private final String requestUri;
+        private final @Nullable String query;
         private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         private Mode mode = Mode.UNDECIDED;
         /**
@@ -460,10 +466,11 @@ public final class DevelopmentLiveReloadFilter implements Filter {
          */
         private boolean nonBlocking;
 
-        InjectingResponse(HttpServletResponse response, byte[] tag, String requestUri) {
+        InjectingResponse(HttpServletResponse response, byte[] tag, String requestUri, @Nullable String query) {
             super(response);
             this.tag = tag;
             this.requestUri = requestUri;
+            this.query = query;
             // a length set before the response was wrapped is held back as one set after
             this.contentLength = parseLength(response.getHeader(CONTENT_LENGTH));
         }
@@ -780,7 +787,7 @@ public final class DevelopmentLiveReloadFilter implements Filter {
                         // status and location ahead of the page it keeps, which commits the response as a redirect does
                         LOG.debug("Cannot grow the buffer of the response to hold the page a redirect keeps: the redirect is sent with it", ex);
                         super.setStatus(sc);
-                        super.setHeader("Location", resolve(location, requestUri));
+                        super.setHeader("Location", resolve(location, requestUri, query));
                         passthrough();
                         super.flushBuffer();
                         return false;

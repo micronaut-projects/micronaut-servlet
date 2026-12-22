@@ -235,15 +235,20 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
         run(fake) { HttpServletResponse res ->
             res.setContentType('text/html')
             res.outputStream.write(PAGE.getBytes(StandardCharsets.US_ASCII))
-            res.sendRedirect('to', 307, false)
+            res.sendRedirect(location, 307, false)
         }
 
         then: 'the redirect is sent by the filter, its status and location ahead of the page it keeps'
         fake.redirects.isEmpty()
         fake.statusAtCommit == 307
-        fake.headers['Location'] == ['/pages/to']
+        fake.headers['Location'] == [sent]
         new String(fake.body.toByteArray(), StandardCharsets.US_ASCII) == PAGE
         fake.committed
+
+        where:
+        location | sent
+        'to'     | '/pages/to'
+        '#top'   | '/pages/page?id=7#top'
     }
 
     void "a redirect that keeps a page is refused as the container refuses it once the response is committed"() {
@@ -266,18 +271,20 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
 
     void "the location of a redirect the filter sends is resolved as the container resolves it"() {
         expect:
-        DevelopmentLiveReloadFilter.resolve(location, '/pages/page') == resolved
+        DevelopmentLiveReloadFilter.resolve(location, '/pages/page', query) == resolved
 
         where:
-        location             | resolved
-        'to'                 | '/pages/to'
-        '../to?a=b'          | '/to?a=b'
-        '?page=2'            | '/pages/page?page=2'
-        '#top'               | '/pages/page#top'
-        '/to'                | '/to'
-        '//other.host/to'    | '//other.host/to'
-        'https://host/to'    | 'https://host/to'
-        'not a uri'          | 'not a uri'
+        location             | query  || resolved
+        'to'                 | 'id=7' || '/pages/to'
+        '../to?a=b'          | 'id=7' || '/to?a=b'
+        '?page=2'            | 'id=7' || '/pages/page?page=2'
+        '#top'               | 'id=7' || '/pages/page?id=7#top'
+        '#top'               | null   || '/pages/page#top'
+        ''                   | 'id=7' || '/pages/page?id=7'
+        '/to'                | 'id=7' || '/to'
+        '//other.host/to'    | 'id=7' || '//other.host/to'
+        'https://host/to'    | 'id=7' || 'https://host/to'
+        'not a uri'          | 'id=7' || 'not a uri'
     }
 
     void "a character the writer waits on is dropped with the buffer it was written to"() {
@@ -422,6 +429,7 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
         Stub(HttpServletRequest) {
             getMethod() >> method
             getRequestURI() >> '/pages/page'
+            getQueryString() >> 'id=7'
             getAttribute(_ as String) >> { String name -> attributes[name] }
             setAttribute(_ as String, _) >> { String name, Object value -> attributes[name] = value }
         }
