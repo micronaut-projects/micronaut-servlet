@@ -419,6 +419,7 @@ class UndertowReloadTest {
 
     @Test
     void aBuilderWithAWorkerOfItsOwnServesRequests() throws Exception {
+        int workers;
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
             int port = UndertowApp.properties(harness, Map.of());
             harness.source("example.HelloController", UndertowApp.CONTROLLER.formatted("first"));
@@ -431,8 +432,10 @@ class UndertowReloadTest {
             harness.reload();
             assertEquals("second", awaitGet(port, "/hello", "second"));
         } finally {
-            assertEquals(2, TestWorkers.stop(), "each generation had a worker of its own");
+            workers = TestWorkers.stop();
         }
+        // past the block, so that it does not replace a failure in it
+        assertEquals(2, workers, "each generation had a worker of its own");
     }
 
     @Test
