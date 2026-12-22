@@ -32,6 +32,7 @@ import reactor.util.context.Context;
 import java.util.Queue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Parses a JSON body, a top-level array or a JSON stream, into its nodes at the demand of the subscriber.
@@ -96,8 +97,8 @@ final class JsonChunkParser extends Flux<JsonNode> {
         private final AtomicInteger draining = new AtomicInteger();
         private final Subscription demand = new Demand();
         private final Subscription chunks = new Chunks();
-        private volatile @Nullable Subscription parser;
-        private volatile @Nullable Subscription body;
+        private final AtomicReference<@Nullable Subscription> parser = new AtomicReference<>();
+        private final AtomicReference<@Nullable Subscription> body = new AtomicReference<>();
         /**
          * The chunks the parser asked for and was not given: one that parses on another thread asks for the next chunk
          * once it is done with the previous one, whose nodes it has yet to emit until then.
@@ -122,7 +123,7 @@ final class JsonChunkParser extends Flux<JsonNode> {
 
         @Override
         public void onSubscribe(Subscription subscription) {
-            parser = subscription;
+            parser.set(subscription);
             if (cancelled) {
                 subscription.cancel();
             } else {
@@ -168,7 +169,11 @@ final class JsonChunkParser extends Flux<JsonNode> {
          * Cancels the body; one yet to be subscribed to is cancelled as it is, see {@link #isBodyDone()}.
          */
         private void cancelBody() {
-            Subscription subscription = body;
+            cancel(body);
+        }
+
+        private static void cancel(AtomicReference<@Nullable Subscription> reference) {
+            Subscription subscription = reference.get();
             if (subscription != null) {
                 subscription.cancel();
             }
@@ -187,7 +192,7 @@ final class JsonChunkParser extends Flux<JsonNode> {
                 if (!publish()) {
                     return;
                 }
-                Subscription subscription = body;
+                Subscription subscription = body.get();
                 // the nodes last: the parser emits those of a chunk before it is done with it and asks for the next
                 if (subscription != null && !reading && !isBodyDone() && wanted.get() != 0 && parsed.isEmpty()) {
                     reading = true;
@@ -204,36 +209,35 @@ final class JsonChunkParser extends Flux<JsonNode> {
         private boolean publish() {
             long limit = requested.get();
             long published = 0;
-            while (true) {
-                if (cancelled) {
-                    parsed.clear();
-                    return false;
-                }
-                // read before the queue: the parser emits no node after its end
-                boolean ended = done;
-                if (parsed.isEmpty()) {
-                    if (ended) {
-                        // the nodes parsed before a failure are published ahead of it
-                        Throwable t = failure;
-                        if (t == null) {
-                            actual.onComplete();
-                        } else {
-                            actual.onError(t);
-                        }
-                        return false;
-                    }
-                    break;
-                }
-                if (published == limit) {
-                    break;
-                }
+            while (!cancelled && published != limit && !parsed.isEmpty()) {
                 actual.onNext(parsed.poll());
                 published++;
+            }
+            if (cancelled) {
+                parsed.clear();
+                return false;
+            }
+            // whether it is done is read before the queue: the parser emits no node after its end
+            if (done && parsed.isEmpty()) {
+                publishEnd();
+                return false;
             }
             if (published != 0 && limit != Long.MAX_VALUE) {
                 requested.addAndGet(-published);
             }
             return true;
+        }
+
+        /**
+         * Publishes the end of the parser: the nodes parsed before a failure were published ahead of it.
+         */
+        private void publishEnd() {
+            Throwable t = failure;
+            if (t == null) {
+                actual.onComplete();
+            } else {
+                actual.onError(t);
+            }
         }
 
         /**
@@ -255,10 +259,7 @@ final class JsonChunkParser extends Flux<JsonNode> {
                 }
                 cancelled = true;
                 cancelBody();
-                Subscription subscription = parser;
-                if (subscription != null) {
-                    subscription.cancel();
-                }
+                Nodes.cancel(parser);
                 drain();
             }
         }
@@ -303,7 +304,7 @@ final class JsonChunkParser extends Flux<JsonNode> {
 
         @Override
         public void onSubscribe(Subscription subscription) {
-            nodes.body = subscription;
+            nodes.body.set(subscription);
             if (nodes.isBodyDone()) {
                 subscription.cancel();
             } else {
