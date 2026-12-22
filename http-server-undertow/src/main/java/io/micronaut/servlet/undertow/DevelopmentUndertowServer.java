@@ -91,7 +91,24 @@ final class DevelopmentUndertowServer extends UndertowServer {
                 }
             }
         } else if (!super.isRunning()) {
+            startOwn();
+        }
+    }
+
+    /**
+     * Starts the server the generation runs of its own. With a worker of its builder, which a start that failed does not
+     * shut down, the listeners bound before the failure are closed here, since nothing stops a server that never started:
+     * their ports would stay bound for the next generation.
+     */
+    private void startOwn() throws Exception {
+        boolean externalWorker = getServer().getWorker() != null;
+        try {
             super.startServer();
+        } catch (Exception e) {
+            if (externalWorker) {
+                RetainedUndertowServer.stopFailed(getServer());
+            }
+            throw e;
         }
     }
 

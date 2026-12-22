@@ -169,8 +169,9 @@ public class MicronautServerEndpoint extends AbstractMicronautEndpoint {
             try {
                 session.getUserProperties().remove(CONTEXT_PROPERTY, ctx);
             } catch (IllegalStateException e) {
-                // a container that already invalidated the session no longer reaches the context through it
-                LOG.debug("Cannot remove the WebSocket context from the closed session [{}]", session.getId(), e);
+                // a container that already invalidated the session no longer reaches the context through it; the session
+                // may refuse its id as well, so it is not named
+                LOG.debug("Cannot remove the WebSocket context from the closed session", e);
             }
         }
         super.onClose(session, closeReason);
