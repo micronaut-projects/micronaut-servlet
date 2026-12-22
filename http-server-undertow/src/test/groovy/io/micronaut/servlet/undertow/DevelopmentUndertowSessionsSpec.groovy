@@ -11,6 +11,7 @@ import io.undertow.server.session.Session
 import io.undertow.server.session.SessionListener
 import io.undertow.servlet.Servlets
 import io.undertow.servlet.api.DeploymentInfo
+import io.undertow.servlet.api.DeploymentManager
 import io.undertow.servlet.api.ServletInfo
 import io.undertow.servlet.api.SessionPersistenceManager
 import jakarta.servlet.http.HttpServlet
@@ -24,6 +25,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -128,21 +130,14 @@ class DevelopmentUndertowSessionsSpec extends Specification {
             DevelopmentSessionStore.serialize([user: new SlowAttribute(name: 'alice')])))
         SlowAttribute.started = new CountDownLatch(1)
         SlowAttribute.released = new CountDownLatch(1)
-        DeploymentInfo info = new DeploymentInfo().setDeploymentName('restoring').setContextPath('/').setClassLoader(getClass().classLoader)
-            .addServlet(new ServletInfo('user', UserServlet).addMapping('/user'))
-        new DevelopmentUndertowSessions(saved, Duration.ofMillis(100)).onCreated(Stub(BeanCreatedEvent) {
-            getBean() >> info
-        })
-        def manager = Servlets.newContainer().addDeployment(info)
-        manager.deploy()
-        def undertow = Undertow.builder().addHttpListener(0, 'localhost').setHandler(manager.start()).build()
-        undertow.start()
-        int port = ((InetSocketAddress) undertow.listenerInfo[0].address).port
+        def manager = deploy(saved)
+        def undertow = start(manager)
+        int port = port(undertow)
 
         when: 'one request restores the session, and another asks for it meanwhile'
-        def restoring = get(port)
+        def restoring = requestUser(port)
         assert SlowAttribute.started.await(10, TimeUnit.SECONDS)
-        def other = get(port).get(10, TimeUnit.SECONDS)
+        def other = requestUser(port).get(10, TimeUnit.SECONDS)
 
         then: 'the other is told to retry once it waited, and is not served'
         other.statusCode() == 503
@@ -153,13 +148,62 @@ class DevelopmentUndertowSessionsSpec extends Specification {
         when: 'the session is restored'
         SlowAttribute.released.countDown()
         def first = restoring.get(10, TimeUnit.SECONDS)
-        def retried = get(port).get(10, TimeUnit.SECONDS)
+        def retried = requestUser(port).get(10, TimeUnit.SECONDS)
 
         then: 'both are served with its attributes'
         first.statusCode() == 200
         first.body() == 'alice'
         retried.statusCode() == 200
         retried.body() == 'alice'
+
+        cleanup:
+        SlowAttribute.released?.countDown()
+        undertow?.stop()
+        manager?.stop()
+        manager?.undeploy()
+    }
+
+    void "a session whose restore starts as that of another one ends is waited for"() {
+        given: 'two saved sessions, the second restored slowly, and as the first one checks whether any is left'
+        DevelopmentSessionStore saved = newStore()
+        CompletableFuture<HttpResponse<String>> second = null
+        int port = 0
+        saved.@deployments.put('restoring', new ConcurrentHashMap<String, DevelopmentSessionStore.SavedSession>() {
+            @Override
+            boolean isEmpty() {
+                if (second == null) {
+                    second = requestUser(port)
+                    assert SlowAttribute.started.await(10, TimeUnit.SECONDS)
+                }
+                return super.isEmpty()
+            }
+        })
+        long now = System.currentTimeMillis()
+        saved.save('restoring', DevelopmentSessionStore.SavedSession.of('quick', now, now, 3600,
+            DevelopmentSessionStore.serialize([user: 'bob'])))
+        saved.save('restoring', DevelopmentSessionStore.SavedSession.of('slow', now, now, 3600,
+            DevelopmentSessionStore.serialize([user: new SlowAttribute(name: 'alice')])))
+        SlowAttribute.started = new CountDownLatch(1)
+        SlowAttribute.released = new CountDownLatch(1)
+        def manager = deploy(saved)
+        def undertow = start(manager)
+        port = this.port(undertow)
+
+        when: 'the first is restored, the second is being restored, and another request asks for it'
+        def first = requestUser(port, 'quick').get(20, TimeUnit.SECONDS)
+        def other = requestUser(port).get(10, TimeUnit.SECONDS)
+
+        then: 'the other is told to retry rather than served without the attributes of the session'
+        first.statusCode() == 200
+        other.statusCode() == 503
+        !second.isDone()
+
+        when: 'the second is restored'
+        SlowAttribute.released.countDown()
+
+        then:
+        second.get(10, TimeUnit.SECONDS).body() == 'alice'
+        requestUser(port).get(10, TimeUnit.SECONDS).body() == 'alice'
 
         cleanup:
         SlowAttribute.released?.countDown()
@@ -194,9 +238,30 @@ class DevelopmentUndertowSessionsSpec extends Specification {
         logger.level = level
     }
 
-    private static CompletableFuture<HttpResponse<String>> get(int port) {
+    private DeploymentManager deploy(DevelopmentSessionStore saved) {
+        DeploymentInfo info = new DeploymentInfo().setDeploymentName('restoring').setContextPath('/').setClassLoader(getClass().classLoader)
+            .addServlet(new ServletInfo('user', UserServlet).addMapping('/user'))
+        new DevelopmentUndertowSessions(saved, Duration.ofMillis(100)).onCreated(Stub(BeanCreatedEvent) {
+            getBean() >> info
+        })
+        def manager = Servlets.newContainer().addDeployment(info)
+        manager.deploy()
+        return manager
+    }
+
+    private static Undertow start(DeploymentManager manager) {
+        def undertow = Undertow.builder().addHttpListener(0, 'localhost').setHandler(manager.start()).build()
+        undertow.start()
+        return undertow
+    }
+
+    private static int port(Undertow undertow) {
+        return ((InetSocketAddress) undertow.listenerInfo[0].address).port
+    }
+
+    private static CompletableFuture<HttpResponse<String>> requestUser(int port, String session = 'slow') {
         return HttpClient.newHttpClient().sendAsync(HttpRequest.newBuilder(URI.create("http://localhost:$port/user"))
-            .header('Cookie', 'JSESSIONID=slow').build(), HttpResponse.BodyHandlers.ofString())
+            .header('Cookie', "JSESSIONID=$session").build(), HttpResponse.BodyHandlers.ofString())
     }
 
     private Session session(String id, Closure<?> onAccess = {}) {
@@ -231,7 +296,7 @@ class DevelopmentUndertowSessionsSpec extends Specification {
         @Override
         protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
             def user = request.getSession(false)?.getAttribute('user')
-            response.writer.write(user instanceof SlowAttribute ? user.name : 'none')
+            response.writer.write(user instanceof SlowAttribute ? user.name : user ?: 'none')
         }
     }
 
