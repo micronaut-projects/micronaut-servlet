@@ -39,7 +39,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>The reactive parser of the {@link JsonMapper} emits every node of a chunk as it parses it, whatever the
  * demand, and asks for the next chunk itself, though not after every chunk. It is fed here one chunk at a time
  * instead: the first chunk of the body is read and parsed at once, and each following one as the last node of those
- * before it is taken, so that at most the nodes of one chunk are held, as the Netty server does.</p>
+ * before it is taken and the parser asked for it, so that at most the nodes of one chunk are held, as the Netty server
+ * does.</p>
  *
  * <p>The parser may emit its nodes, its completion or its failure after it was given a chunk or the end of the body,
  * from another thread: the nodes are published, and the publisher ends, as the parser says. The failure of the body and
@@ -97,9 +98,18 @@ final class JsonChunkParser extends Flux<JsonNode> {
         private volatile @Nullable Subscription parser;
         private volatile @Nullable Subscription body;
         /**
+         * The chunks the parser asked for and was not given: one that parses on another thread asks for the next chunk
+         * once it is done with the previous one, whose nodes it has yet to emit until then.
+         */
+        private final AtomicLong wanted = new AtomicLong();
+        /**
          * Whether a chunk was asked for and not given to the parser yet.
          */
         private volatile boolean reading;
+        /**
+         * Whether the parser takes no more chunks, though it may have yet to end.
+         */
+        private volatile boolean inputCancelled;
         private volatile boolean cancelled;
         private volatile boolean done;
         // written before done, and read after it
@@ -146,6 +156,16 @@ final class JsonChunkParser extends Flux<JsonNode> {
             }
         }
 
+        /**
+         * @return Whether the body is not to be read any further
+         */
+        private boolean isBodyDone() {
+            return cancelled || done || inputCancelled;
+        }
+
+        /**
+         * Cancels the body; one yet to be subscribed to is cancelled as it is, see {@link #isBodyDone()}.
+         */
         private void cancelBody() {
             Subscription subscription = body;
             if (subscription != null) {
@@ -167,8 +187,10 @@ final class JsonChunkParser extends Flux<JsonNode> {
                     return;
                 }
                 Subscription subscription = body;
-                if (subscription != null && !reading && !done && parsed.isEmpty()) {
+                // the nodes last: the parser emits those of a chunk before it is done with it and asks for the next
+                if (subscription != null && !reading && !isBodyDone() && wanted.get() != 0 && parsed.isEmpty()) {
                     reading = true;
+                    wanted.updateAndGet(n -> n == Long.MAX_VALUE ? n : n - 1);
                     subscription.request(1);
                 }
                 missed = draining.addAndGet(-missed);
@@ -246,13 +268,16 @@ final class JsonChunkParser extends Flux<JsonNode> {
         private final class Chunks implements Subscription {
             @Override
             public void request(long n) {
-                // the next chunk is given once the nodes of the previous one were taken: a parser that does not ask for
-                // the chunks after the end of an array still gets them, up to the end of the body
+                if (Operators.validate(n)) {
+                    wanted.accumulateAndGet(n, Operators::addCap);
+                    drain();
+                }
             }
 
             @Override
             public void cancel() {
-                // the parser failed, or was cancelled
+                // the parser failed, or was cancelled, or needs no more of the body
+                inputCancelled = true;
                 cancelBody();
             }
         }
@@ -278,7 +303,7 @@ final class JsonChunkParser extends Flux<JsonNode> {
         @Override
         public void onSubscribe(Subscription subscription) {
             nodes.body = subscription;
-            if (nodes.cancelled || nodes.done) {
+            if (nodes.isBodyDone()) {
                 subscription.cancel();
             } else {
                 nodes.drain();
@@ -287,7 +312,7 @@ final class JsonChunkParser extends Flux<JsonNode> {
 
         @Override
         public void onNext(byte[] chunk) {
-            if (nodes.cancelled || nodes.done) {
+            if (nodes.isBodyDone()) {
                 return;
             }
             parser.onNext(chunk);
@@ -297,14 +322,14 @@ final class JsonChunkParser extends Flux<JsonNode> {
 
         @Override
         public void onError(Throwable t) {
-            if (!nodes.cancelled) {
+            if (!nodes.isBodyDone()) {
                 parser.onError(t);
             }
         }
 
         @Override
         public void onComplete() {
-            if (!nodes.cancelled) {
+            if (!nodes.isBodyDone()) {
                 parser.onComplete();
             }
         }

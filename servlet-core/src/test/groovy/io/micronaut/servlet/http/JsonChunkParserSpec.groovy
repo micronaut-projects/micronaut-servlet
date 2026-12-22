@@ -191,6 +191,60 @@ class JsonChunkParserSpec extends Specification {
         parser.signals == []
     }
 
+    void "the next chunk is read once the parser is done with the previous one and its nodes are taken"() {
+        given: "a parser that asks for one chunk at a time, and parses it later"
+        RecordingParser parser = new RecordingParser(demand: 1)
+        Collector collector = new Collector()
+        AtomicInteger read = new AtomicInteger()
+
+        when: "the subscriber waits for nodes, and the parser has yet to emit any"
+        parse(parser, chunks('1', '2', '3').doOnNext { read.incrementAndGet() }).subscribe(collector)
+
+        then:
+        parser.signals == ['1']
+        read.get() == 1
+
+        when: "it emits more than the subscriber takes, and asks for the next chunk"
+        parser.emit(1)
+        parser.emit(2)
+        parser.input.request(1)
+
+        then:
+        collector.received == [1]
+        read.get() == 1
+
+        when:
+        collector.request(1)
+
+        then:
+        collector.received == [1, 2]
+        parser.signals == ['1', '2']
+        read.get() == 2
+    }
+
+    void "a parser that cancels its input before the body is subscribed to reads none of it, and ends later"() {
+        given:
+        RecordingParser parser = new RecordingParser(cancelsInput: true)
+        Collector collector = new Collector()
+        AtomicInteger read = new AtomicInteger()
+        AtomicBoolean bodyCancelled = new AtomicBoolean()
+
+        when:
+        parse(parser, chunks('1', '2').doOnNext { read.incrementAndGet() }.doOnCancel { bodyCancelled.set(true) }).subscribe(collector)
+
+        then:
+        bodyCancelled.get()
+        read.get() == 0
+        parser.signals == []
+        !collector.completed
+
+        when:
+        parser.downstream.onComplete()
+
+        then:
+        collector.completed
+    }
+
     void "a subscriber that cancels cancels the parser and the body"() {
         given:
         RecordingParser parser = new RecordingParser()
@@ -253,7 +307,7 @@ class JsonChunkParserSpec extends Specification {
     void "a parser that emits from another thread is published in order and completes"() {
         given:
         def threads = Executors.newSingleThreadExecutor()
-        RecordingParser parser = new RecordingParser(threads: threads)
+        RecordingParser parser = new RecordingParser(threads: threads, demand: 1)
 
         expect:
         parse(parser, Flux.range(0, 5_000).map { it.toString().bytes })
@@ -316,8 +370,11 @@ class JsonChunkParserSpec extends Specification {
         final List<String> signals = []
         Executor threads
         Subscriber<? super JsonNode> downstream
+        Subscription input
+        long demand = Long.MAX_VALUE
         boolean cancelled
         boolean endsAtOnce
+        boolean cancelsInput
 
         void emit(int value) {
             downstream.onNext(JsonNode.createNumberNode(value))
@@ -344,14 +401,21 @@ class JsonChunkParserSpec extends Specification {
 
         @Override
         void onSubscribe(Subscription subscription) {
-            // fed whatever it asks for
+            input = subscription
+            subscription.request(demand)
+            if (cancelsInput) {
+                subscription.cancel()
+            }
         }
 
         @Override
         void onNext(byte[] chunk) {
             String value = new String(chunk)
             signals << value
-            threads?.execute { emit(value as int) }
+            threads?.execute {
+                emit(value as int)
+                input.request(1)
+            }
         }
 
         @Override
