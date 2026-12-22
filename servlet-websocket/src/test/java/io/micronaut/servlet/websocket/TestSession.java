@@ -46,7 +46,7 @@ final class TestSession implements Session {
     boolean autoCompleteSends;
     /**
      * Whether the session was invalidated, as a container does once the close was handled, after which it refuses
-     * {@link #getUserProperties()}.
+     * {@link #getUserProperties()} and {@link #getId()}.
      */
     boolean invalidated;
     int maxTextMessageBufferSize;
@@ -85,6 +85,9 @@ final class TestSession implements Session {
 
     @Override
     public String getId() {
+        if (invalidated) {
+            throw new IllegalStateException("The session is closed");
+        }
         return id;
     }
 

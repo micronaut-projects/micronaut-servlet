@@ -289,7 +289,7 @@ final class RetainedUndertowServer {
     /**
      * Closes the listeners a server bound before its start failed, whose worker it was given and does not stop.
      */
-    private static void stopFailed(Undertow failed) {
+    static void stopFailed(Undertow failed) {
         try {
             failed.stop();
         } catch (RuntimeException e) {

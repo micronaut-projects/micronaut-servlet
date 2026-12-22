@@ -36,10 +36,12 @@ Requests to any mapping, Micronaut's or a servlet mounted beside it, behave as f
 
 Each generation's deployment has its own servlet context and session manager, so the HTTP sessions of the stopping generation are not carried over to the next one. Its open WebSocket connections are closed with the status `1001` (Going Away) as its deployment stops, and a client that reconnects is served by the next generation.
 
+Asynchronous WebSocket sends have no timeout in development mode, rather than Undertow's default of 30 seconds, whose timer would keep the stopped generation in memory until it is due: a send to a client that reads nothing waits until the connection closes. Set `micronaut.servlet.websocket.async-send-timeout` to bound it.
+
 The server is not kept, and the next generation builds its own, when:
 
 * a change touches the configuration under `micronaut.server` (which includes the Undertow, listener, option and access log settings), `micronaut.servlet` or `micronaut.ssl`;
-* the routes expose a port other than the server's, with `@Controller(port = ...)`;
+* the ports the routes expose beside the server's, with `@Controller(port = ...)`, change: one is added, removed or replaced. A controller that keeps its port across the restart does not prevent the server from being kept;
 * a `BeanCreatedEventListener<Undertow.Builder>`, such as the one above, customizes the builder: each generation then runs a server of its own, built from its builder, and stopped and started again with it, as in production, so requests made while it restarts are refused rather than held.
 
 === Access Log Configuration

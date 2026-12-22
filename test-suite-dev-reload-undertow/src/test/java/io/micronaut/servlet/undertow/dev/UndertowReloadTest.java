@@ -132,6 +132,7 @@ class UndertowReloadTest {
 
         import io.micronaut.context.event.BeanCreatedEvent;
         import io.micronaut.context.event.BeanCreatedEventListener;
+        import io.micronaut.servlet.undertow.dev.TestWorkers;
         import io.undertow.Undertow;
         import jakarta.inject.Singleton;
         import org.xnio.OptionMap;
@@ -141,25 +142,23 @@ class UndertowReloadTest {
 
         @Singleton
         public class WorkerCustomizer implements BeanCreatedEventListener<Undertow.Builder> {
-            private XnioWorker worker;
-
             @Override
             public Undertow.Builder onCreated(BeanCreatedEvent<Undertow.Builder> event) {
+                XnioWorker worker;
                 try {
-                    worker = Xnio.getInstance(Undertow.class.getClassLoader())
+                    // stopped by the test: the server may stop after this listener is destroyed, and closing its
+                    // listener needs the IO threads, which a shut down worker no longer runs
+                    worker = TestWorkers.register(Xnio.getInstance(Undertow.class.getClassLoader())
                         .createWorker(OptionMap.builder()
                             .set(Options.WORKER_IO_THREADS, 1)
                             .set(Options.WORKER_TASK_MAX_THREADS, 4)
-                            // not shut down: the server may stop after this listener is destroyed, and closing its
-                            // listener needs the IO threads, which a shut down worker no longer runs
                             .set(Options.THREAD_DAEMON, true)
-                            .getMap());
+                            .getMap()));
                 } catch (java.io.IOException e) {
                     throw new java.io.UncheckedIOException(e);
                 }
                 return event.getBean().setWorker(worker);
             }
-
         }
         """;
 
@@ -431,6 +430,8 @@ class UndertowReloadTest {
             harness.source("example.HelloController", UndertowApp.CONTROLLER.formatted("second"));
             harness.reload();
             assertEquals("second", awaitGet(port, "/hello", "second"));
+        } finally {
+            assertEquals(2, TestWorkers.stop(), "each generation had a worker of its own");
         }
     }
 

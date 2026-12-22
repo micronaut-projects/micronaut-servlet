@@ -39,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -105,6 +106,29 @@ class MicronautServerEndpointReleaseTest {
         assertNotNull(kept.session());
         assertNotNull(kept.config());
         assertNotNull(kept.endpoint());
+    }
+
+    @Test
+    void theCloseOfASessionTheContainerInvalidatedAlreadyIsHandled() throws Exception {
+        Upgrade upgrade = upgrade(InvalidatedClose.class);
+        InvalidatedClose socket = (InvalidatedClose) upgrade.bean.getTarget();
+        ServletWebSocketSessionRegistry registry = context.getBean(ServletWebSocketSupport.class).sessionRegistry();
+        int registered = registry.getSessions().size();
+
+        // neither the user properties nor the id of the session can be read any more
+        upgrade.session.open = false;
+        upgrade.session.invalidated = true;
+        assertThrows(IllegalStateException.class, upgrade.session::getUserProperties);
+        assertThrows(IllegalStateException.class, upgrade.session::getId);
+        onNonBlockingThread(() -> upgrade.endpoint.onClose(upgrade.session, new CloseReason(CloseReason.CloseCodes.GOING_AWAY, "bye")));
+
+        assertTrue(socket.closing.await(10, TimeUnit.SECONDS), "the close handler ran");
+        assertFalse(upgrade.config.getUserProperties().containsKey(MicronautServerEndpoint.CONTEXT_PROPERTY));
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (registry.getSessions().size() == registered && System.nanoTime() < deadline) {
+            Thread.sleep(10);
+        }
+        assertEquals(registered - 1, registry.getSessions().size(), "the session is no longer registered");
     }
 
     @Test
@@ -221,6 +245,22 @@ class MicronautServerEndpointReleaseTest {
         @OnClose
         @ExecuteOn("held")
         public void close(WebSocketSession session) {
+            closing.countDown();
+        }
+    }
+
+    @Requires(property = "test.name", value = TEST)
+    @ServerWebSocket("/invalidated-close")
+    static class InvalidatedClose {
+        final CountDownLatch closing = new CountDownLatch(1);
+
+        @OnMessage
+        public void message(String message) {
+            // only the close matters
+        }
+
+        @OnClose
+        public void close() {
             closing.countDown();
         }
     }
