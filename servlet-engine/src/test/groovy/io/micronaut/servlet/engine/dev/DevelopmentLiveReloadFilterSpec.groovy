@@ -374,6 +374,37 @@ class DevelopmentLiveReloadFilterSpec extends Specification {
         !fake.headers.containsKey('Content-Length')
     }
 
+    @Unroll
+    void "a page of a response committed #description is sent as written, as long as the length sent"() {
+        given: 'a response with a fixed length'
+        def fake = new FakeResponse()
+        fake.setType('text/html')
+        fake.setLength(PAGE.length())
+        byte[] page = PAGE.getBytes(StandardCharsets.US_ASCII)
+
+        when:
+        if (before) {
+            fake.commit()
+        }
+        run(fake) { HttpServletResponse res ->
+            res.outputStream.write(page, 0, 10)
+            if (!before) {
+                fake.commit()
+            }
+            res.outputStream.write(page, 10, page.length - 10)
+        }
+
+        then:
+        new String(fake.body.toByteArray(), StandardCharsets.US_ASCII) == PAGE
+        fake.headers['Content-Length'] == [String.valueOf(PAGE.length())]
+        !fake.headers.containsKey('Cache-Control')
+
+        where:
+        description                    | before
+        'before the filter wrapped it' | true
+        'while the page is held back'  | false
+    }
+
     void "a response the application does not flush is not committed by the filter"() {
         given:
         def fake = new FakeResponse()

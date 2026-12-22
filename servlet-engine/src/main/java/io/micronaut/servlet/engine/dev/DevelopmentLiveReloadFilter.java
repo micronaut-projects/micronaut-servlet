@@ -74,7 +74,8 @@ import java.util.function.Supplier;
  * filter added it, is sent as it is. A response that is not HTML is passed through untouched, its writer and stream the
  * container's own.</p>
  *
- * <p>A response whose status or headers change so that it no longer qualifies is sent as written. So is the page of an
+ * <p>A response whose status or headers change so that it no longer qualifies is sent as written, and so is one
+ * committed before the page is sent, whose length cannot change any more. So is the page of an
  * asynchronous request the application dispatches, or the container completes on a timeout or an error, rather than
  * completing it through its context.</p>
  *
@@ -836,10 +837,12 @@ public final class DevelopmentLiveReloadFilter implements Filter {
 
         /**
          * Whether the response is a complete, uncompressed HTML page the script may go into: asked as the first bytes
-         * are written and again before the page is sent, since its headers or status may change meanwhile.
+         * are written and again before the page is sent, since its headers or status may change meanwhile. The length of a
+         * response committed already, as by a filter ahead of this one, was sent and cannot count the tag.
          */
         private boolean eligible() {
-            return getStatus() == HttpServletResponse.SC_OK
+            return !isCommitted()
+                && getStatus() == HttpServletResponse.SC_OK
                 && LiveReloadScript.isHtml(getContentType())
                 && isIdentity()
                 && !super.containsHeader("Content-Security-Policy")
@@ -899,14 +902,12 @@ public final class DevelopmentLiveReloadFilter implements Filter {
             }
             buffer.reset();
             mode = Mode.PASSTHROUGH;
-            if (!isCommitted()) {
-                if (contentLength >= 0) {
-                    super.setContentLengthLong(contentLength + tag.length);
-                } else {
-                    applyLength(complete ? injected.length : -1);
-                }
-                super.setHeader("Cache-Control", "no-store");
+            if (contentLength >= 0) {
+                super.setContentLengthLong(contentLength + tag.length);
+            } else {
+                applyLength(complete ? injected.length : -1);
             }
+            super.setHeader("Cache-Control", "no-store");
             super.getOutputStream().write(injected);
         }
 
