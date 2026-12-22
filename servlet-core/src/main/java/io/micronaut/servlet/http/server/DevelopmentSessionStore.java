@@ -47,8 +47,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>An attribute that is not {@link Serializable}, or fails to serialize, is not saved, and one that fails to
  * deserialize, because its class changed incompatibly or is gone, is not restored: each is dropped on its own, with a
- * debug log that names the attribute and its class, never the session id or the value, and the rest of the session is
- * kept. A session that expired, from its last access and its maximum inactive interval, is not restored.</p>
+ * debug log that names the attribute, its class and the type of the failure, never the session id or the value, and the
+ * rest of the session is kept. A session that expired, from its last access and its maximum inactive interval, is not restored.</p>
  *
  * <p>On by default in development mode; {@value #PERSIST_PROPERTY} set to {@code false} turns it off, and each
  * generation then starts with no sessions, as in production; a change of it discards the sessions saved so far. Only
@@ -166,7 +166,7 @@ public final class DevelopmentSessionStore {
             try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
                 out.writeObject(value);
             } catch (IOException | RuntimeException | LinkageError e) {
-                LOG.debug("The session attribute {}, a {}, cannot be serialized: it is not kept across the restart", name, value.getClass().getName(), e);
+                LOG.debug("The session attribute {}, a {}, cannot be serialized: it is not kept across the restart ({})", name, value.getClass().getName(), e.getClass().getName());
                 return;
             }
             serialized.put(name, bytes.toByteArray());
@@ -187,7 +187,7 @@ public final class DevelopmentSessionStore {
             try (ObjectInputStream in = new GenerationObjectInputStream(new ByteArrayInputStream(bytes), classLoader)) {
                 attributes.put(name, in.readObject());
             } catch (IOException | ClassNotFoundException | RuntimeException | LinkageError e) {
-                LOG.debug("The session attribute {} cannot be deserialized, its class may have changed: it is not restored", name, e);
+                LOG.debug("The session attribute {} cannot be deserialized, its class may have changed: it is not restored ({})", name, e.getClass().getName());
             }
         });
         return attributes;

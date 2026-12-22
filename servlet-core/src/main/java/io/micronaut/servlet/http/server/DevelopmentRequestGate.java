@@ -168,11 +168,16 @@ public final class DevelopmentRequestGate<G> {
      * @param request The request
      */
     public void expire(HeldRequest<G> request) {
+        boolean expired;
         synchronized (lock) {
             held.remove(request);
             release(request);
+            // claimed with the lock held: an admission that is about to hold the request sees that it is answered
+            expired = request.claim();
         }
-        request.unavailable(notFinished());
+        if (expired) {
+            request.reject(notFinished());
+        }
     }
 
     private String notFinished() {
@@ -306,8 +311,9 @@ public final class DevelopmentRequestGate<G> {
     }
 
     /**
-     * Resumes a held request on the running generation, which counts it, or keeps holding it, within the hold timeout
-     * it waits for already, until the next one runs.
+     * Hands a held request over to the running generation, which counts it, or keeps holding it, within the hold timeout
+     * it waits for already, until the next one runs. The request is claimed by the thread that serves it, not here: until
+     * one takes it, as while the threads of the container are busy, the hold timeout still answers it.
      */
     private void dispatch(HeldRequest<G> request) {
         if (request.waitedPast(holdTimeout())) {
@@ -320,6 +326,16 @@ public final class DevelopmentRequestGate<G> {
         if (entered == null) {
             return;
         }
+        if (!request.handOver(() -> serve(request, entered))) {
+            entered.exit();
+            request.unavailable("The server is stopping");
+        }
+    }
+
+    /**
+     * Resumes a request handed over to the thread that serves it, unless it was answered with a 503 meanwhile.
+     */
+    private void serve(HeldRequest<G> request, Generation<G> entered) {
         if (!request.claim()) {
             // answered with a 503 meanwhile
             entered.exit();
@@ -353,7 +369,8 @@ public final class DevelopmentRequestGate<G> {
                     continue;
                 }
                 holding = open;
-                if (holding) {
+                // one that expired as it was about to be held is answered already, and nothing would remove it
+                if (holding && !request.isClaimed()) {
                     held.add(request);
                 }
             }
@@ -426,6 +443,13 @@ public final class DevelopmentRequestGate<G> {
         }
 
         /**
+         * @return Whether the request was claimed
+         */
+        final boolean isClaimed() {
+            return claimed.get();
+        }
+
+        /**
          * @param timeout The hold timeout
          * @return Whether the request waited for longer than the hold timeout since it was held
          */
@@ -449,6 +473,18 @@ public final class DevelopmentRequestGate<G> {
          */
         protected void claimed() {
             // nothing to cancel by default
+        }
+
+        /**
+         * Runs a task on the thread that serves the request, the current one by default. The request is claimed as the
+         * task runs, so one handed over to a busy thread pool is still answered with a 503 at the hold timeout.
+         *
+         * @param task The task, which claims the request and resumes it
+         * @return Whether the task was taken: otherwise the request is answered with a 503
+         */
+        protected boolean handOver(Runnable task) {
+            task.run();
+            return true;
         }
 
         /**
