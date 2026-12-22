@@ -176,7 +176,7 @@ public final class DevelopmentRequestGate<G> {
             expired = request.claim();
         }
         if (expired) {
-            request.reject(notFinished());
+            request.refuse(notFinished());
         }
     }
 
@@ -326,25 +326,31 @@ public final class DevelopmentRequestGate<G> {
         if (entered == null) {
             return;
         }
-        if (!request.handOver(() -> serve(request, entered))) {
-            entered.exit();
+        request.countedOn(entered);
+        if (request.isClaimed()) {
+            // it expired as it was counted, and may have looked for its generation before it was set
+            request.uncount();
+        } else if (!request.handOver(() -> serve(request))) {
             request.unavailable("The server is stopping");
         }
     }
 
     /**
-     * Resumes a request handed over to the thread that serves it, unless it was answered with a 503 meanwhile.
+     * Resumes a request handed over to the thread that serves it, unless it was answered with a 503 meanwhile, which
+     * ended its count on the generation.
      */
-    private void serve(HeldRequest<G> request, Generation<G> entered) {
+    private void serve(HeldRequest<G> request) {
         if (!request.claim()) {
-            // answered with a 503 meanwhile
-            entered.exit();
-        } else if (request.waitedPast(holdTimeout())) {
+            return;
+        }
+        if (request.waitedPast(holdTimeout())) {
             // the timeout of the caller is late: the request is answered with a 503 at the hold timeout, as the timeout the
             // claim cancelled would have, rather than served past it
-            entered.exit();
-            request.reject(notFinished());
-        } else {
+            request.refuse(notFinished());
+            return;
+        }
+        Generation<G> entered = request.counted.getAndSet(null);
+        if (entered != null) {
             request.resume(entered);
         }
     }
@@ -428,6 +434,11 @@ public final class DevelopmentRequestGate<G> {
     public abstract static class HeldRequest<G> {
         private final AtomicBoolean claimed = new AtomicBoolean();
         private final long heldAt = System.nanoTime();
+        /**
+         * The generation that counts the request, from its hand-over until it is resumed or answered: a restart does not
+         * wait for a request answered with a 503, though no thread took it yet.
+         */
+        private final AtomicReference<@Nullable Generation<G>> counted = new AtomicReference<>();
 
         /**
          * Claims the request, once: to resume it or to answer it with a 503.
@@ -464,7 +475,29 @@ public final class DevelopmentRequestGate<G> {
          */
         public final void unavailable(String message) {
             if (claim()) {
-                reject(message);
+                refuse(message);
+            }
+        }
+
+        /**
+         * Answers the claimed request with a 503, and ends its count on the generation it was handed over to, if any.
+         */
+        private void refuse(String message) {
+            uncount();
+            reject(message);
+        }
+
+        private void countedOn(Generation<G> entered) {
+            counted.set(entered);
+        }
+
+        /**
+         * Ends the count of the request on its generation, once.
+         */
+        private void uncount() {
+            Generation<G> entered = counted.getAndSet(null);
+            if (entered != null) {
+                entered.exit();
             }
         }
 
