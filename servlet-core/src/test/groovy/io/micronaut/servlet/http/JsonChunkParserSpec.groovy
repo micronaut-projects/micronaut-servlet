@@ -157,6 +157,40 @@ class JsonChunkParserSpec extends Specification {
         !collector.completed
     }
 
+    void "a parser that ends as it is subscribed to ends the publisher after its subscription"() {
+        given:
+        RecordingParser parser = new RecordingParser(endsAtOnce: true)
+        List<String> signals = []
+
+        when:
+        JsonChunkParser.parse(mapper(parser), chunks('1')).subscribe(new Subscriber<JsonNode>() {
+            @Override
+            void onSubscribe(Subscription subscription) {
+                signals << 'subscribe'
+                subscription.request(1)
+            }
+
+            @Override
+            void onNext(JsonNode node) {
+                signals << 'next'
+            }
+
+            @Override
+            void onError(Throwable t) {
+                signals << 'error'
+            }
+
+            @Override
+            void onComplete() {
+                signals << 'complete'
+            }
+        })
+
+        then:
+        signals == ['subscribe', 'complete']
+        parser.signals == []
+    }
+
     void "a subscriber that cancels cancels the parser and the body"() {
         given:
         RecordingParser parser = new RecordingParser()
@@ -231,11 +265,14 @@ class JsonChunkParserSpec extends Specification {
     }
 
     private static Flux<Integer> parse(RecordingParser parser, Flux<byte[]> body) {
-        JsonMapper mapper = [createReactiveParser: { onSubscribe, streamArray ->
+        JsonChunkParser.parse(mapper(parser), body).map { it.getIntValue() }
+    }
+
+    private static JsonMapper mapper(RecordingParser parser) {
+        [createReactiveParser: { onSubscribe, streamArray ->
             onSubscribe.accept(parser)
             parser
         }] as JsonMapper
-        JsonChunkParser.parse(mapper, body).map { it.getIntValue() }
     }
 
     private Flux<Integer> values(Flux<byte[]> body) {
@@ -280,6 +317,7 @@ class JsonChunkParserSpec extends Specification {
         Executor threads
         Subscriber<? super JsonNode> downstream
         boolean cancelled
+        boolean endsAtOnce
 
         void emit(int value) {
             downstream.onNext(JsonNode.createNumberNode(value))
@@ -299,6 +337,9 @@ class JsonChunkParserSpec extends Specification {
                     cancelled = true
                 }
             })
+            if (endsAtOnce) {
+                subscriber.onComplete()
+            }
         }
 
         @Override

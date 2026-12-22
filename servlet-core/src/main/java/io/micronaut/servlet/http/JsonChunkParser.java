@@ -78,8 +78,9 @@ final class JsonChunkParser extends Flux<JsonNode> {
             Operators.error(actual, e);
             return;
         }
-        parser.subscribe(nodes);
+        // first: the parser may end as it is subscribed to
         actual.onSubscribe(nodes.demand);
+        parser.subscribe(nodes);
         body.subscribe(new Body(parser, nodes));
     }
 
