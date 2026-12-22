@@ -23,34 +23,40 @@ import org.reactivestreams.Processor;
 import org.reactivestreams.Publisher;
 import org.reactivestreams.Subscriber;
 import org.reactivestreams.Subscription;
+import reactor.core.CoreSubscriber;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Operators;
+import reactor.util.concurrent.Queues;
+import reactor.util.context.Context;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Parses a JSON body, a top-level array or a JSON stream, into its nodes at the demand of the subscriber.
  *
  * <p>The reactive parser of the {@link JsonMapper} emits every node of a chunk as it parses it, whatever the
- * demand, and asks for the next chunk itself. It is fed here one chunk at a time instead: the next chunk of the
- * body is read only once the nodes of the previous one were taken, so that at most the nodes of one chunk are
- * held, as the Netty server does.</p>
+ * demand, and asks for the next chunk itself, though not after every chunk. It is fed here one chunk at a time
+ * instead: the first chunk of the body is read and parsed at once, and each following one as the last node of those
+ * before it is taken, so that at most the nodes of one chunk are held, as the Netty server does.</p>
+ *
+ * <p>The parser may emit its nodes, its completion or its failure after it was given a chunk or the end of the body,
+ * from another thread: the nodes are published, and the publisher ends, as the parser says. The failure of the body and
+ * the cancellation of the subscriber reach the parser, and the end of the parser, or that cancellation, the body.</p>
  *
  * @author graemerocher
  * @since 6.3.0
  */
 @Internal
-final class JsonChunkParser implements Subscriber<JsonNode>, Subscription {
+final class JsonChunkParser extends Flux<JsonNode> {
 
-    private final Processor<byte[], JsonNode> parser;
-    // only touched by the parser, from feed and finish, which the chunks run one after the other
-    private List<JsonNode> parsed = new ArrayList<>();
-    private @Nullable Throwable failure;
-    private boolean completed;
+    private final JsonMapper jsonMapper;
+    private final Publisher<byte[]> body;
 
-    private JsonChunkParser(JsonMapper jsonMapper) {
-        this.parser = jsonMapper.createReactiveParser(p -> p.onSubscribe(this), true);
-        parser.subscribe(this);
+    private JsonChunkParser(JsonMapper jsonMapper, Publisher<byte[]> body) {
+        this.jsonMapper = jsonMapper;
+        this.body = body;
     }
 
     /**
@@ -59,73 +65,247 @@ final class JsonChunkParser implements Subscriber<JsonNode>, Subscription {
      * @return The nodes, published at the demand of the subscriber
      */
     static Flux<JsonNode> parse(JsonMapper jsonMapper, Publisher<byte[]> body) {
-        return Flux.defer(() -> {
-            JsonChunkParser chunkParser = new JsonChunkParser(jsonMapper);
-            return Flux.concat(
-                Flux.from(body).concatMap(chunkParser::feed, 1),
-                Flux.defer(chunkParser::finish)
-            );
-        });
+        return new JsonChunkParser(jsonMapper, body);
     }
 
-    private Flux<JsonNode> feed(byte[] chunk) {
-        if (failure == null && !completed) {
+    @Override
+    public void subscribe(CoreSubscriber<? super JsonNode> actual) {
+        Nodes nodes = new Nodes(actual);
+        Processor<byte[], JsonNode> parser;
+        try {
+            parser = jsonMapper.createReactiveParser(p -> p.onSubscribe(nodes.chunks), true);
+        } catch (RuntimeException e) {
+            Operators.error(actual, e);
+            return;
+        }
+        parser.subscribe(nodes);
+        actual.onSubscribe(nodes.demand);
+        body.subscribe(new Body(parser, nodes));
+    }
+
+    /**
+     * The nodes the parser emitted and the subscriber has yet to take.
+     */
+    private static final class Nodes implements Subscriber<JsonNode> {
+        private final CoreSubscriber<? super JsonNode> actual;
+        private final Queue<JsonNode> parsed = Queues.<JsonNode>unbounded().get();
+        private final AtomicLong requested = new AtomicLong();
+        private final AtomicInteger draining = new AtomicInteger();
+        private final Subscription demand = new Demand();
+        private final Subscription chunks = new Chunks();
+        private volatile @Nullable Subscription parser;
+        private volatile @Nullable Subscription body;
+        /**
+         * Whether a chunk was asked for and not given to the parser yet.
+         */
+        private volatile boolean reading;
+        private volatile boolean cancelled;
+        private volatile boolean done;
+        // written before done, and read after it
+        private @Nullable Throwable failure;
+
+        Nodes(CoreSubscriber<? super JsonNode> actual) {
+            this.actual = actual;
+        }
+
+        @Override
+        public void onSubscribe(Subscription subscription) {
+            parser = subscription;
+            if (cancelled) {
+                subscription.cancel();
+            } else {
+                subscription.request(Long.MAX_VALUE);
+            }
+        }
+
+        @Override
+        public void onNext(JsonNode node) {
+            if (!done && !cancelled) {
+                parsed.offer(node);
+                drain();
+            }
+        }
+
+        @Override
+        public void onError(Throwable t) {
+            end(t);
+        }
+
+        @Override
+        public void onComplete() {
+            end(null);
+        }
+
+        private void end(@Nullable Throwable t) {
+            if (!done) {
+                failure = t;
+                done = true;
+                cancelBody();
+                drain();
+            }
+        }
+
+        private void cancelBody() {
+            Subscription subscription = body;
+            if (subscription != null) {
+                subscription.cancel();
+            }
+        }
+
+        /**
+         * Publishes the nodes the subscriber asked for, then the end of the parser once none is left, or asks for the next
+         * chunk.
+         */
+        private void drain() {
+            if (draining.getAndIncrement() != 0) {
+                return;
+            }
+            int missed = 1;
+            do {
+                if (!publish()) {
+                    return;
+                }
+                Subscription subscription = body;
+                if (subscription != null && !reading && !done && parsed.isEmpty()) {
+                    reading = true;
+                    subscription.request(1);
+                }
+                missed = draining.addAndGet(-missed);
+            } while (missed != 0);
+        }
+
+        /**
+         * @return Whether there may be more to publish: false once the publisher ended or was cancelled
+         */
+        private boolean publish() {
+            long limit = requested.get();
+            long published = 0;
+            while (true) {
+                if (cancelled) {
+                    parsed.clear();
+                    return false;
+                }
+                // read before the queue: the parser emits no node after its end
+                boolean ended = done;
+                if (parsed.isEmpty()) {
+                    if (ended) {
+                        // the nodes parsed before a failure are published ahead of it
+                        Throwable t = failure;
+                        if (t == null) {
+                            actual.onComplete();
+                        } else {
+                            actual.onError(t);
+                        }
+                        return false;
+                    }
+                    break;
+                }
+                if (published == limit) {
+                    break;
+                }
+                actual.onNext(parsed.poll());
+                published++;
+            }
+            if (published != 0 && limit != Long.MAX_VALUE) {
+                requested.addAndGet(-published);
+            }
+            return true;
+        }
+
+        /**
+         * The subscription of the subscriber to the nodes.
+         */
+        private final class Demand implements Subscription {
+            @Override
+            public void request(long n) {
+                if (Operators.validate(n)) {
+                    requested.accumulateAndGet(n, Operators::addCap);
+                    drain();
+                }
+            }
+
+            @Override
+            public void cancel() {
+                if (cancelled) {
+                    return;
+                }
+                cancelled = true;
+                cancelBody();
+                Subscription subscription = parser;
+                if (subscription != null) {
+                    subscription.cancel();
+                }
+                drain();
+            }
+        }
+
+        /**
+         * The subscription of the parser to the chunks.
+         */
+        private final class Chunks implements Subscription {
+            @Override
+            public void request(long n) {
+                // the next chunk is given once the nodes of the previous one were taken: a parser that does not ask for
+                // the chunks after the end of an array still gets them, up to the end of the body
+            }
+
+            @Override
+            public void cancel() {
+                // the parser failed, or was cancelled
+                cancelBody();
+            }
+        }
+    }
+
+    /**
+     * Gives the chunks of the body to the parser.
+     */
+    private static final class Body implements CoreSubscriber<byte[]> {
+        private final Processor<byte[], JsonNode> parser;
+        private final Nodes nodes;
+
+        Body(Processor<byte[], JsonNode> parser, Nodes nodes) {
+            this.parser = parser;
+            this.nodes = nodes;
+        }
+
+        @Override
+        public Context currentContext() {
+            return nodes.actual.currentContext();
+        }
+
+        @Override
+        public void onSubscribe(Subscription subscription) {
+            nodes.body = subscription;
+            if (nodes.cancelled || nodes.done) {
+                subscription.cancel();
+            } else {
+                nodes.drain();
+            }
+        }
+
+        @Override
+        public void onNext(byte[] chunk) {
+            if (nodes.cancelled || nodes.done) {
+                return;
+            }
             parser.onNext(chunk);
+            nodes.reading = false;
+            nodes.drain();
         }
-        return drain();
-    }
 
-    private Flux<JsonNode> finish() {
-        if (failure == null && !completed) {
-            parser.onComplete();
+        @Override
+        public void onError(Throwable t) {
+            if (!nodes.cancelled) {
+                parser.onError(t);
+            }
         }
-        return drain();
-    }
 
-    private Flux<JsonNode> drain() {
-        Flux<JsonNode> nodes;
-        if (parsed.isEmpty()) {
-            nodes = Flux.empty();
-        } else {
-            nodes = Flux.fromIterable(parsed);
-            parsed = new ArrayList<>();
+        @Override
+        public void onComplete() {
+            if (!nodes.cancelled) {
+                parser.onComplete();
+            }
         }
-        Throwable error = failure;
-        // the nodes parsed before an error in the same chunk are published ahead of it
-        return error == null ? nodes : nodes.concatWith(Flux.error(error));
-    }
-
-    // the parser's subscription to the chunks: they are fed one at a time, whatever it asks for
-
-    @Override
-    public void request(long n) {
-        // the next chunk is fed once the nodes of the previous one were taken
-    }
-
-    @Override
-    public void cancel() {
-        // the body is cancelled through the subscription of the returned publisher
-    }
-
-    // the subscriber of the parser's nodes
-
-    @Override
-    public void onSubscribe(Subscription subscription) {
-        subscription.request(Long.MAX_VALUE);
-    }
-
-    @Override
-    public void onNext(JsonNode node) {
-        parsed.add(node);
-    }
-
-    @Override
-    public void onError(Throwable t) {
-        failure = t;
-    }
-
-    @Override
-    public void onComplete() {
-        completed = true;
     }
 }
