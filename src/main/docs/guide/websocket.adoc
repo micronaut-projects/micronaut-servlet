@@ -32,6 +32,11 @@ runtimeOnly("org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-serve
 ----
 ====
 
+[.multi-language-text.lang-scala]
+--
+NOTE: Micronaut Scala 1.0.0-M3 cannot compile classes annotated with `@ServerWebSocket`, `@ServerEndpoint` or `@ClientEndpoint`, so the examples in this section have no Scala version yet.
+--
+
 An endpoint is written exactly as it is on the Netty server:
 
 snippet::io.micronaut.servlet.docs.websocket.ChatServerWebSocket[tags="class", indent=0]
