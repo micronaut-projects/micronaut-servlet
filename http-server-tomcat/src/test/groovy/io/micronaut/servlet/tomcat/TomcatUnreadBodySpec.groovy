@@ -2,6 +2,7 @@ package io.micronaut.servlet.tomcat
 
 import io.micronaut.context.annotation.Property
 import io.micronaut.context.annotation.Requires
+import io.micronaut.http.HttpResponse
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.MediaType
 import io.micronaut.http.annotation.Consumes
@@ -85,6 +86,51 @@ class TomcatUnreadBodySpec extends Specification {
         socket.close()
     }
 
+    void "the body of a request answered with a status after which Tomcat closes the connection is read before it closes"() {
+        given: "a 500, after which Tomcat closes the connection without reading the rest of the body itself"
+        Socket socket = new Socket('127.0.0.1', embeddedServer.port)
+        socket.soTimeout = 10_000
+
+        when: "the client sends the body only once it has the response"
+        socket.outputStream.write("POST /unread/error HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1))
+        socket.outputStream.flush()
+        String statusLine = readLine(socket.inputStream)
+        List<String> headers = readHeaders(socket.inputStream)
+        int length = headers.find { it.toLowerCase().startsWith('content-length:') }.substring(15).trim() as int
+        socket.inputStream.readNBytes(length)
+
+        then:
+        statusLine.startsWith('HTTP/1.1 500')
+        headers.any { it.equalsIgnoreCase('Connection: close') }
+
+        when: "the server is asked whether it closed the connection before the body came"
+        socket.soTimeout = 500
+        socket.inputStream.read()
+
+        then: "it still waits for the body: closing now would reset the connection of a client still sending it"
+        thrown(SocketTimeoutException)
+
+        when: "the body comes"
+        socket.soTimeout = 10_000
+        socket.outputStream.write("a\r\n${'x' * 10}\r\n0\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1))
+        socket.outputStream.flush()
+
+        then: "the connection is closed once it was read"
+        socket.inputStream.read() == -1
+
+        cleanup:
+        socket.close()
+    }
+
+    private static List<String> readHeaders(InputStream input) {
+        List<String> headers = []
+        String line
+        while (!(line = readLine(input)).isEmpty()) {
+            headers << line
+        }
+        headers
+    }
+
     private static String readLine(InputStream input) {
         StringBuilder line = new StringBuilder()
         int c
@@ -109,6 +155,12 @@ class TomcatUnreadBodySpec extends Specification {
         @Consumes(MediaType.TEXT_PLAIN)
         @Status(HttpStatus.NO_CONTENT)
         void ignore() {
+        }
+
+        @Post('/error')
+        @Consumes(MediaType.TEXT_PLAIN)
+        HttpResponse<String> error() {
+            HttpResponse.serverError('failed')
         }
     }
 }
