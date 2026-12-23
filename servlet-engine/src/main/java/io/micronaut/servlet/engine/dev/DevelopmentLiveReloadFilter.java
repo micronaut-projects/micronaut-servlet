@@ -64,7 +64,8 @@ import java.util.function.Supplier;
  * Adds the LiveReload client script to the HTML pages of the servlet container in development mode, as
  * {@code micronaut-dev}'s {@code LiveReloadScriptFilter} does for the responses of Micronaut's own routes: a page a
  * servlet or a filter that is not Micronaut's writes to the response gets the same script tag before its closing body
- * tag, a {@code Cache-Control: no-store} and a {@code Content-Length} that counts the tag.
+ * tag and a {@code Cache-Control: no-store}. Its {@code Content-Length} counts the tag, unless the page is flushed
+ * after its closing body tag without a length of its own: more may be written then, so the header is left out.
  *
  * <p>The response of every request is wrapped; it holds the body back only once the first bytes are written to a
  * {@code 200} uncompressed {@code text/html} response without a {@code Content-Security-Policy}, a
