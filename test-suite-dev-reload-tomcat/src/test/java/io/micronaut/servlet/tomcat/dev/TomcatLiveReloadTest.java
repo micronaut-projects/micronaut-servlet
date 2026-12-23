@@ -298,6 +298,18 @@ class TomcatLiveReloadTest {
                 }
             }
 
+            @WebServlet("/more-flush-after-body")
+            public static class FlushAfterBody extends HttpServlet {
+                @Override
+                protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
+                    res.setContentType(HTML);
+                    int end = PAGE.indexOf("</body>") + "</body>".length();
+                    res.getWriter().write(PAGE.substring(0, end));
+                    res.flushBuffer();
+                    res.getWriter().write(PAGE.substring(end) + "<!-- written after the flush -->");
+                }
+            }
+
             @WebServlet("/more-late-encoding")
             public static class LateEncoding extends HttpServlet {
                 @Override
@@ -488,6 +500,11 @@ class TomcatLiveReloadTest {
                 assertEquals(TomcatApp.PAGE, text(response), path);
             }
             assertEquals("true", get(client, port, "/more-non-blocking").headers().firstValue("X-Ready").orElse(null));
+
+            // a page flushed after its closing body tag gets the script, and no length: the servlet may write more
+            HttpResponse<byte[]> flushed = get(client, port, "/more-flush-after-body");
+            assertEquals(withScript + "<!-- written after the flush -->", text(flushed));
+            assertTrue(flushed.headers().firstValue("Content-Length").isEmpty(), "a length was sent");
 
             // an identity coding set late leaves the page as it is, so it gets the script; a page encoded after all is
             // sent as written
