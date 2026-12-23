@@ -42,9 +42,12 @@ snippet::io.micronaut.servlet.docs.servletapi.DocsController[tags="multipart", i
 <6> You can receive Micronaut's `CompletedPart` interface which works with Netty too
 
 
+[[servletLiveReload]]
 === LiveReload in Development Mode
 
-When the development launcher runs the application with a LiveReload server, Micronaut's own routes get the LiveReload client script in their HTML pages. On the servlet runtimes (Jetty, Tomcat and Undertow) a servlet filter adds the same script tag to the HTML pages that plain servlets, servlet filters and the container write too, so that they reload in the browser as Micronaut's pages do. The tag goes before the page's last closing `</body>` tag; the page is sent with `Cache-Control: no-store` and a `Content-Length` that counts the tag. A page that carries the tag already, because Micronaut added it, gets it once. With `micronaut.server.jetty.native-static-resources` enabled, the HTML pages Jetty serves itself from its own static resource handler get the script as well.
+The LiveReload script is a small JavaScript client that a page loads from the LiveReload server, which the development launcher starts when `micronaut-dev-livereload` is on the development runtime classpath. The script keeps a connection to that server open: the browser reloads the page when the application restarted or a template changed, and swaps a stylesheet in place when only a stylesheet changed. See https://docs.micronaut.io/latest/guide/index.html#devModeLaunch[The Launcher and the Manifest] in the Micronaut documentation for how to set the server up.
+
+When the development launcher runs the application with a LiveReload server, Micronaut's own routes get the script in their HTML pages. On the servlet runtimes (Jetty, Tomcat and Undertow) a servlet filter adds the same script tag to the HTML pages that plain servlets, servlet filters and the container write too, so that they reload in the browser as Micronaut's pages do. The tag goes before the page's last closing `</body>` tag; the page is sent with `Cache-Control: no-store` and a `Content-Length` that counts the tag. A page that carries the tag already, because Micronaut added it, gets it once. With `micronaut.server.jetty.native-static-resources` enabled, the HTML pages Jetty serves itself from its own static resource handler get the script as well.
 
 The filter exists only in development mode and does nothing in production. To leave every page as written, turn the injection off in the development manifest:
 
