@@ -10,7 +10,7 @@ import { HttpServletRequest, HttpServletResponse, Part as ServletPart } from "ja
 import type { bytes } from "micronaut";
 import { Person } from "./Person";
 
-// tag::greeting[]
+// tag::writable[]
 export class Greeting implements Writable.Required {
 
     constructor(private readonly name: Readable) {
@@ -25,7 +25,8 @@ export class Greeting implements Writable.Required {
         }
     }
 }
-// end::greeting[]
+
+// end::writable[]
 
 @Requires({ property: "spec.name", value: "DocsControllerTest" })
 @Controller("/docs")
