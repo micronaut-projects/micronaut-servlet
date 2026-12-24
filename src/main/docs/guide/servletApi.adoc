@@ -25,7 +25,10 @@ snippet::io.micronaut.servlet.docs.servletapi.DocsController[tags="reqrep", inde
 
 Writing to the response and reading from the request can be simplified with Micronaut's `Readable` and `Writable` interfaces:
 
-snippet::io.micronaut.servlet.docs.servletapi.DocsController[tags="imports,writable", indent=0, title="Using Readable and Writable"]
+snippet::io.micronaut.servlet.docs.servletapi.DocsController[tags="imports,greeting,writable", indent=0, title="Using Readable and Writable"]
+
+[.lang-typescript]
+NOTE: `Writable` has several methods, so in TypeScript a class implements it, and a function does not. `Writable.Required` is the one method that has no implementation in Java.
 
 === Multipart support with `@Part`
 

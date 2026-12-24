@@ -9,6 +9,9 @@ snippet::io.micronaut.servlet.docs.war.CustomInitializer[tags="class", indent=0,
 [.lang-python]
 NOTE: The servlet container instantiates the initializer itself, from the `META-INF/services` entry below, before any application context and therefore before the Python runtime exists. Write the initializer in Java, Kotlin or Groovy as shown above; the application it starts can be written in Python.
 
+[.lang-typescript]
+NOTE: The servlet container instantiates the initializer itself, from the `META-INF/services` entry below, before there is an application context and with it the event loops that run TypeScript. Write the initializer in Java, Kotlin or Groovy as shown above; the application it starts can be written in TypeScript.
+
 We can then use Java's Service Provider Interface to register this class as the initializer by pointing to it in the `META-INF/services/jakarta.servlet.ServletContainerInitializer` file, with the package the class is in (the example above is compiled as part of this documentation, hence its package):
 
 [source,text]

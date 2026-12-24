@@ -46,6 +46,9 @@ anywhere else is the message body.
 predicate.
 <5> `@OnClose` runs when the connection is closed, whichever side closed it.
 
+[.lang-typescript]
+NOTE: The handlers are `async` and await `broadcastAsync`. `broadcastSync` would block the event loop until every session has the message.
+
 Clients are written with `@ClientWebSocket` and are unchanged from the Netty server:
 
 snippet::io.micronaut.servlet.docs.websocket.ChatClientWebSocket[tags="class", indent=0]
@@ -55,6 +58,9 @@ snippet::io.micronaut.servlet.docs.websocket.ChatClientWebSocket[tags="class", i
 <3> `@OnMessage` receives messages sent by the server.
 <4> Any abstract method whose name begins with `send` or `broadcast` is implemented to send
 a message over the session.
+
+[.lang-typescript]
+NOTE: `@OneObject` gives each connection one object, which a class that keeps something in its fields needs. Without it every event loop has an object of its own for the connection, and a message that another loop received is missing.
 
 === Jakarta WebSocket annotations
 
@@ -86,6 +92,9 @@ Micronaut handler can take - the `WebSocketSession`, `@Header`, `@QueryValue`, t
 endpoint may declare one text, one binary and one pong `@OnMessage` method, chosen by the
 type of the message parameter.
 <5> `@OnClose` may take the Jakarta `CloseReason`, `@OnError` the `Throwable`.
+
+[.lang-typescript]
+NOTE: The endpoint keeps the room in a field, so it has `@OneObject`, like the client above.
 
 Unless the class declares a scope of its own, one endpoint instance is created per
 connection, which is the Jakarta contract and lets the endpoint keep the session and its
@@ -172,6 +181,9 @@ snippet::io.micronaut.servlet.docs.websocket.jakarta.EchoClientEndpointSpec[tags
 instance. It returns once `@OnOpen` has completed, and throws a `DeploymentException` carrying
 the cause when it failed or did not complete within `micronaut.servlet.websocket.connect-timeout`
 (30 seconds by default), in which case the session is closed.
+
+[.lang-typescript]
+NOTE: `connectToServer` blocks, and `@OnOpen` runs on an event loop. Call it in a method with `@ExecuteOn(TaskExecutors.BLOCKING)` that Micronaut or Java code calls, such as the method of a controller. On an event loop it could wait for itself.
 
 The connection itself is opened by the servlet container's Jakarta client - the same
 `ServerContainer` the server side upgrades through is also a client container on Jetty, Tomcat
