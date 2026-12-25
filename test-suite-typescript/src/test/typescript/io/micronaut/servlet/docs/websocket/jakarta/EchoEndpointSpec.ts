@@ -31,7 +31,10 @@ export class EchoEndpointSpec {
     @Test
     async everyConnectionHasItsOwnRoom(): Promise<void> {
         const rooms = Array.from({ length: 10 }, (_, i) => `room${i}`);
-        const clients = await Promise.all(rooms.map(room => this.connect(room)));
+        const connections = rooms.map(room => this.connect(room));
+        // when one fails, closeClients() must still see all the others
+        await Promise.allSettled(connections);
+        const clients = await Promise.all(connections);
         for (let round = 0; round < 3; round++) {
             clients.forEach(client => client.send(`Hello ${round}!`));
             await new Promise(resolve => setTimeout(resolve, 50));
