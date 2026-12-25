@@ -3,7 +3,7 @@ import { Client } from "java:io.micronaut.http.client.annotation";
 import { MicronautTest } from "java:io.micronaut.test.extensions.junit5.annotation";
 import { WebSocketClient } from "java:io.micronaut.websocket";
 import { Inject } from "java:jakarta.inject";
-import { Test } from "java:org.junit.jupiter.api";
+import { AfterEach, Test } from "java:org.junit.jupiter.api";
 import { received } from "../received";
 import { EchoClient } from "./EchoClient";
 
@@ -13,13 +13,19 @@ export class EchoEndpointSpec {
 
     @Client("/") @Inject private readonly wsClient!: WebSocketClient;
 
+    private readonly clients: EchoClient[] = [];
+
+    @AfterEach
+    closeClients(): void {
+        this.clients.splice(0).forEach(client => client.close());
+    }
+
     @Test
     async itGreetsOnOpenAndEchoesWhatItsHandlerReturns(): Promise<void> {
         const client = await this.connect("lobby");
         await received(client, "Welcome to lobby");
         client.send("Hello!");
         await received(client, "Welcome to lobby", "[lobby] Hello!");
-        client.close();
     }
 
     @Test
@@ -32,12 +38,12 @@ export class EchoEndpointSpec {
         }
         for (const [i, client] of clients.entries()) {
             await received(client, `Welcome to ${rooms[i]}`, ...[0, 1, 2].map(round => `[${rooms[i]}] Hello ${round}!`));
-            client.close();
         }
     }
 
     private async connect(room: string): Promise<EchoClient> {
         for await (const client of this.wsClient.connect(EchoClient, `/ws/echo/${room}`)) {
+            this.clients.push(client);
             return client;
         }
         throw new Error("not connected");

@@ -29,11 +29,14 @@ export class EchoClientEndpointSpec {
         const uri = `ws://localhost:${this.server.getPort()}/ws/echo/lobby`;
         const session = this.container.connectToServer(this.client, URI.create(uri)); // <2>
         // end::connect[]
-        Assertions.assertTrue(session.isOpen());
+        try {
+            Assertions.assertTrue(session.isOpen());
 
-        this.client.send("Hello!");
-        await received(this.client, "Welcome to lobby", "[lobby] Hello!");
-        session.close();
+            this.client.send("Hello!");
+            await received(this.client, "Welcome to lobby", "[lobby] Hello!");
+        } finally {
+            session.close();
+        }
         // tag::connect[]
     }
     // end::connect[]
