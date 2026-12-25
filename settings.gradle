@@ -66,13 +66,3 @@ def coreDir = providers.gradleProperty('coreDir').orNull
 if (coreDir) {
     includeBuild(coreDir)
 }
-
-dependencyResolutionManagement {
-    repositories {
-        maven {
-            name = providers.gradleProperty('mavenCentralMirrorName').get()
-            url = uri(providers.gradleProperty('mavenCentralMirrorUrl').get())
-        }
-        mavenCentral()
-    }
-}
