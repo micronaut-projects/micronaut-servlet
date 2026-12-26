@@ -81,6 +81,8 @@ public class UndertowFactory extends ServletServerFactory {
     private final @Nullable Router router;
     private final AtomicReference<@Nullable GracefulShutdownHandler> gracefulShutdownHandler = new AtomicReference<>();
     private final AtomicReference<@Nullable ExecutorService> handlerExecutor = new AtomicReference<>();
+    private final AtomicReference<@Nullable HttpHandler> rootHandler = new AtomicReference<>();
+    private final AtomicReference<@Nullable DeploymentManager> deploymentManager = new AtomicReference<>();
 
     /**
      * Default constructor.
@@ -119,6 +121,30 @@ public class UndertowFactory extends ServletServerFactory {
     }
 
     /**
+     * The handler installed on the builder as the root handler of the server: the deployment, with its compression,
+     * graceful shutdown and access log.
+     *
+     * @return The handler, or {@code null} if the builder has not been built
+     * @since 6.3.0
+     */
+    @Nullable
+    HttpHandler getRootHandler() {
+        return rootHandler.get();
+    }
+
+    /**
+     * The manager of the servlet deployment the builder serves, as {@link Servlets#defaultContainer()} returned it when
+     * the deployment was added.
+     *
+     * @return The manager, or {@code null} if the builder has not been built
+     * @since 6.3.0
+     */
+    @Nullable
+    DeploymentManager getDeploymentManager() {
+        return deploymentManager.get();
+    }
+
+    /**
      * Shuts down the executor the servlet deployment runs on, if this factory supplied one. Called by
      * {@link UndertowServer} when the server stops; Undertow only stops executors it created itself.
      */
@@ -146,6 +172,7 @@ public class UndertowFactory extends ServletServerFactory {
 
         final String cp = getContextPath();
         final DeploymentManager deploymentManager = Servlets.defaultContainer().addDeployment(deploymentInfo);
+        this.deploymentManager.set(deploymentManager);
         deploymentManager
                 .deploy();
         HttpHandler httpHandler;
@@ -172,6 +199,7 @@ public class UndertowFactory extends ServletServerFactory {
                 getApplicationContext().getClassLoader()
             );
         }
+        this.rootHandler.set(httpHandler);
         builder.setHandler(httpHandler);
 
         final SslConfiguration sslConfiguration = getSslConfiguration();

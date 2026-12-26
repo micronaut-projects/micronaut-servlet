@@ -24,6 +24,7 @@ import io.micronaut.websocket.event.WebSocketSessionClosedEvent;
 import io.micronaut.websocket.event.WebSocketSessionOpenEvent;
 import jakarta.websocket.EndpointConfig;
 import jakarta.websocket.Session;
+import jakarta.websocket.server.ServerEndpointConfig;
 import org.jspecify.annotations.Nullable;
 
 import java.util.concurrent.Executor;
@@ -56,6 +57,10 @@ public class MicronautServerEndpoint extends AbstractMicronautEndpoint {
     private static final Logger LOG = LoggerFactory.getLogger(MicronautServerEndpoint.class);
 
     private @Nullable WebSocketUpgradeContext context;
+    /**
+     * The configuration the session was opened with, whose user properties carry the context until the close.
+     */
+    private @Nullable EndpointConfig config;
 
     /**
      * Public no-argument constructor, required by containers that create endpoint
@@ -85,6 +90,13 @@ public class MicronautServerEndpoint extends AbstractMicronautEndpoint {
             return;
         }
         this.context = ctx;
+        this.config = config;
+        if (config instanceof ServerEndpointConfig serverConfig
+            && serverConfig.getConfigurator() instanceof MicronautEndpointConfigurator configurator) {
+            // the handshake is over and the endpoint holds the context: the container keeps the configuration, and
+            // with it the configurator, as long as it keeps the session, even after the close
+            configurator.handedOff();
+        }
         ServletWebSocketSupport support = ctx.support();
         if (ctx.jakartaEndpoint() != null) {
             // The context is an implementation detail; user code sees the user properties
@@ -113,7 +125,12 @@ public class MicronautServerEndpoint extends AbstractMicronautEndpoint {
      */
     @Override
     protected PropagatedContext propagatedContext() {
-        return PropagatedContext.getOrEmpty().plus(new ServerHttpRequestContext(context.originatingRequest()));
+        WebSocketUpgradeContext ctx = context;
+        if (ctx == null) {
+            // the session closed and the context was dropped
+            return PropagatedContext.getOrEmpty();
+        }
+        return PropagatedContext.getOrEmpty().plus(new ServerHttpRequestContext(ctx.originatingRequest()));
     }
 
     @Override
@@ -134,6 +151,40 @@ public class MicronautServerEndpoint extends AbstractMicronautEndpoint {
             // or listeners see a close with no matching open.
             support().applicationContext().publishEvent(new WebSocketSessionClosedEvent(session));
         }
+    }
+
+    /**
+     * Removes the upgrade context from the user properties it was passed in, which the container may keep after the
+     * close, before the close is handled: the container's session is only valid while this runs, and a close handler
+     * may complete later, on another thread.
+     */
+    @Override
+    public void onClose(Session session, jakarta.websocket.CloseReason closeReason) {
+        WebSocketUpgradeContext ctx = context;
+        if (ctx != null) {
+            EndpointConfig endpointConfig = config;
+            if (endpointConfig != null) {
+                endpointConfig.getUserProperties().remove(CONTEXT_PROPERTY, ctx);
+            }
+            try {
+                session.getUserProperties().remove(CONTEXT_PROPERTY, ctx);
+            } catch (IllegalStateException e) {
+                // a container that already invalidated the session no longer reaches the context through it; the session
+                // may refuse its id as well, so it is not named
+                LOG.debug("Cannot remove the WebSocket context from the closed session", e);
+            }
+        }
+        super.onClose(session, closeReason);
+    }
+
+    /**
+     * Drops the upgrade context once the session closed and its close handler ran: it holds the application's
+     * support, the bean and the upgrade request.
+     */
+    @Override
+    protected void released(@Nullable Session session, @Nullable EndpointConfig config) {
+        context = null;
+        this.config = null;
     }
 
     /**
