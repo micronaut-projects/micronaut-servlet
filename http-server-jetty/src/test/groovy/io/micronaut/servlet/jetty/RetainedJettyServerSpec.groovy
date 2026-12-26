@@ -158,7 +158,7 @@ class RetainedJettyServerSpec extends Specification {
 
     void "a timeout armed after the request was claimed is cancelled at once"() {
         given:
-        def held = new RetainedJettyServer.HeldRequest(null, null, null, System.nanoTime() + TimeUnit.SECONDS.toNanos(30))
+        def held = new RetainedJettyServer.HeldRequest(new RetainedJettyServer(), null, null, null)
         def cancelled = new AtomicBoolean()
 
         when:
@@ -171,7 +171,7 @@ class RetainedJettyServerSpec extends Specification {
 
     void "a timeout armed before the request is claimed is cancelled by the claim"() {
         given:
-        def held = new RetainedJettyServer.HeldRequest(null, null, null, System.nanoTime() + TimeUnit.SECONDS.toNanos(30))
+        def held = new RetainedJettyServer.HeldRequest(new RetainedJettyServer(), null, null, null)
         def cancelled = new AtomicBoolean()
 
         when:
