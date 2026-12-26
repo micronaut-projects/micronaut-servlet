@@ -124,7 +124,19 @@ class RequestFramingSpec extends Specification {
 
         then:
         statusLines(response) == ["HTTP/1.1 413"]
+        response.contains("Connection: close")
         !response.contains("admin")
+    }
+
+    void "a close option among others of the Connection header closes the connection"() {
+        when:
+        String response = exchange(
+            "GET /framing/ignore HTTP/1.1\r\nHost: h\r\nConnection: keep-alive, Close\r\n\r\n" +
+                "GET /framing/admin HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n")
+
+        then:
+        statusLines(response) == ["HTTP/1.1 200"]
+        response.contains("Connection: close")
     }
 
     void "a chunked body over the limit fails and closes the connection"() {
