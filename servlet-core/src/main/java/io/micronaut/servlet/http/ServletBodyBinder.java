@@ -49,12 +49,10 @@ import io.micronaut.http.form.FormCapableHttpRequest;
 import io.micronaut.http.multipart.RawFormField;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.JsonSyntaxException;
-import io.micronaut.json.tree.JsonNode;
 import io.micronaut.web.router.RouteAttributes;
 import io.micronaut.web.router.RouteInfo;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-import org.reactivestreams.Processor;
 import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -659,8 +657,7 @@ public class ServletBodyBinder<T> implements AnnotatedRequestArgumentBinder<Body
         if (jsonMapper == null) {
             return Flux.error(new UnsupportedOperationException("Reading a JSON stream requires micronaut-json-core and a JsonMapper bean"));
         }
-        Processor<byte[], JsonNode> reactiveParser = jsonMapper.createReactiveParser(p -> serverRequest.byteBody().toByteArrayPublisher().subscribe(p), true);
-        return Flux.from(reactiveParser)
+        return JsonChunkParser.parse(jsonMapper, Flux.defer(() -> serverRequest.byteBody().toByteArrayPublisher()))
             .map(node -> {
                 try {
                     return jsonMapper.readValueFromTree(node, typeArgument);
