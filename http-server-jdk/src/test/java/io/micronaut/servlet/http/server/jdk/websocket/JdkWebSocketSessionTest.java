@@ -408,6 +408,21 @@ class JdkWebSocketSessionTest {
     }
 
     @Test
+    void aSessionDroppedBeforeItRunsNeverOpens() {
+        JdkWebSocketSession session = session(new byte[0], ServerEndpointConfig.Builder.create(Endpoint.class, "/chat").build(), s -> { });
+        container.addSession(session);
+
+        // as an interrupted stop does, without the close that goes before
+        session.abort();
+        assertFalse(session.isOpen());
+        session.run();
+
+        assertEquals(List.of(), events);
+        assertTrue(aborted.get());
+        assertEquals(0, out.size());
+    }
+
+    @Test
     void anUpgradedSessionOpens() throws Exception {
         JdkServerContainer upgrading = upgradingContainer();
         HandshakeExchange exchange = new HandshakeExchange(out, () -> { });

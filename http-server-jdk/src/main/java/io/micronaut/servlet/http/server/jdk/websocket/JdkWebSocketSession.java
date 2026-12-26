@@ -536,9 +536,10 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
     }
 
     /**
-     * Drops the connection.
+     * Drops the connection: a session dropped before it ran never opens.
      */
     void abort() {
+        closing.set(true);
         connection.abort();
     }
 
