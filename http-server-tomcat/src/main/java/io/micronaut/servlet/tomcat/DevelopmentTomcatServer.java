@@ -24,6 +24,7 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.runtime.ApplicationConfiguration;
 import io.micronaut.runtime.server.event.ServerShutdownEvent;
 import io.micronaut.servlet.http.server.DevelopmentRequestGate;
+import io.micronaut.servlet.http.server.DevelopmentSessionStore;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.apache.catalina.Context;
@@ -40,7 +41,10 @@ import java.util.concurrent.atomic.AtomicReference;
  * starting it deploys them in the kept server, and stopping it, or shutting it down gracefully, retires this generation
  * while the kept server, its ports and its executors stay for the next one. It hands the kept server the development
  * launcher's {@link RequestAdmission}, which holds requests while a batch of changes is in progress and sets the hold
- * and drain timeouts. The server it runs is the {@link Tomcat} bean of the generation, which
+ * and drain timeouts. The contexts of this generation that have no session manager of their own get, from
+ * {@link DevelopmentTomcatServerRetention}, a {@link DevelopmentSessionManager}, which saves their sessions in the {@link DevelopmentSessionStore} as they stop and
+ * restores those of the previous generation as they start, unless {@value DevelopmentSessionStore#PERSIST_PROPERTY} is
+ * false. The server it runs is the {@link Tomcat} bean of the generation, which
  * {@link DevelopmentTomcatServerRetention} makes the kept one, when it can be kept.
  *
  * @author graemerocher

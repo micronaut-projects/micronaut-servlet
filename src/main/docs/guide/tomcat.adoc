@@ -46,7 +46,7 @@ Requests to any mapping, Micronaut's or a servlet mounted beside it, behave as f
 * Requests already in flight on the stopping generation finish on it, for `micronaut.dev.requests.drain-timeout` at most (10 seconds without a launcher), before its context stops.
 * A request that waits for longer than `micronaut.dev.requests.hold-timeout` in all (30 seconds without a launcher), across both waits, is answered with a `503 Service Unavailable` and a `Retry-After: 1` header.
 
-Each generation's context has its own session manager, so container sessions (`HttpSession`) do not survive a restart: a request that carries the session cookie of the previous generation starts a new session. WebSocket sessions open on the stopping generation are closed with the status `1001` (going away) as its context stops; clients reconnect to the next generation.
+Container sessions (`HttpSession`) are saved as a generation stops and restored by the next one, as <<tomcatDevSessions,Development Mode Sessions>> describes. WebSocket sessions open on the stopping generation are closed with the status `1001` (going away) as its context stops; clients reconnect to the next generation.
 
 The server is not kept, and the next generation builds its own, when:
 
@@ -57,3 +57,19 @@ The server is not kept, and the next generation builds its own, when:
 When the application customizes the server, the previous server stops before the next one starts: the port closes for the duration of the restart, and requests to any mapping, a servlet mounted beside Micronaut's included, fail to connect rather than wait.
 
 If the server a generation builds fails to start, because a port is in use or a context listener fails, that generation does not start and its server is stopped; the next generation builds its own.
+
+[[tomcatDevSessions]]
+=== Development Mode Sessions
+
+When the application runs in development mode and restarts after a change, the HTTP sessions of the Tomcat contexts survive the restart: as a generation stops, each context saves its sessions in memory, with the serialized form of each attribute, and the context of the next generation restores them as it starts, under the same session ids, so the session cookies of the clients keep working. A restored session keeps its creation time, the time it was last accessed and its maximum inactive interval, and its attributes are deserialized with the classes of the new generation. Attributes that implement `HttpSessionActivationListener` are told the session was passivated and activated. A session that expired is not restored, nor is one that was invalidated before the restart.
+
+An attribute that is not `Serializable`, or fails to serialize, is not kept, and one that no longer deserializes, for example because its class was removed or changed incompatibly (such as a new `serialVersionUID`), is not restored: each is dropped on its own, and the rest of the session is kept. The logger `io.micronaut.servlet.http.server.DevelopmentSessionStore` names each dropped attribute at debug level.
+
+This is on by default in development mode, and only there: a production server never saves its sessions. It applies to the contexts that have no session manager of their own and are not distributable. To turn it off, so that each restart starts with no sessions:
+
+[configuration]
+----
+micronaut.servlet.dev.sessions.persist: false
+----
+
+Changing this property discards the sessions saved so far.

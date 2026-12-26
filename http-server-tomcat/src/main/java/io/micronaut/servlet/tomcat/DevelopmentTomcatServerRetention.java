@@ -15,8 +15,10 @@
  */
 package io.micronaut.servlet.tomcat;
 
+import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.BeanContext;
 import io.micronaut.context.annotation.Requires;
+import io.micronaut.context.annotation.Value;
 import io.micronaut.context.env.DevelopmentActive;
 import io.micronaut.context.event.BeanCreatedEvent;
 import io.micronaut.context.event.BeanCreatedEventListener;
@@ -24,9 +26,13 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.order.Ordered;
 import io.micronaut.core.type.Argument;
 import io.micronaut.inject.BeanDefinition;
+import io.micronaut.servlet.http.server.DevelopmentSessionStore;
 import jakarta.inject.Singleton;
+import org.apache.catalina.Container;
+import org.apache.catalina.Context;
 import org.apache.catalina.startup.Tomcat;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -37,7 +43,9 @@ import java.util.List;
  *
  * <p>A listener of the server bean, such as a customizer of the application, sees the server this generation built, as
  * it would without restarts, never the kept server another generation started. Only the server a {@link TomcatFactory}
- * builds is handed over: another server bean of the application is left as it is.</p>
+ * builds is handed over: another server bean of the application is left as it is. Before it is, the contexts the
+ * generation built that have no session manager of their own get a {@link DevelopmentSessionManager}, unless
+ * {@value DevelopmentSessionStore#PERSIST_PROPERTY} is false.</p>
  *
  * <p>The kept server takes only the contexts of the server each generation builds: what a listener of the application
  * changes on the server itself, such as its connectors, engine or host, would not reach it. While the application has
@@ -58,15 +66,27 @@ final class DevelopmentTomcatServerRetention implements BeanCreatedEventListener
     private static final List<Class<?>> OWN_LISTENERS = List.of(DevelopmentTomcatServerRetention.class);
 
     private final RetainedTomcatServer retained;
-    private final BeanContext beanContext;
+    private final DevelopmentSessionStore sessions;
+    private final boolean persistSessions;
+    private final ClassLoader classLoader;
+    private final ApplicationContext applicationContext;
 
     /**
      * @param retained The server kept across restarts
-     * @param beanContext The bean context of the generation
+     * @param sessions The container sessions kept across restarts
+     * @param persistSessions Whether the sessions are kept across restarts
+     * @param applicationContext The application context, whose class loader restores the sessions, and whose listeners
+     *                           of the server decide whether it is kept
      */
-    DevelopmentTomcatServerRetention(RetainedTomcatServer retained, BeanContext beanContext) {
+    DevelopmentTomcatServerRetention(RetainedTomcatServer retained,
+                                     DevelopmentSessionStore sessions,
+                                     @Value("${" + DevelopmentSessionStore.PERSIST_PROPERTY + ":true}") boolean persistSessions,
+                                     ApplicationContext applicationContext) {
         this.retained = retained;
-        this.beanContext = beanContext;
+        this.sessions = sessions;
+        this.persistSessions = persistSessions;
+        this.classLoader = applicationContext.getClassLoader();
+        this.applicationContext = applicationContext;
     }
 
     @Override
@@ -75,7 +95,17 @@ final class DevelopmentTomcatServerRetention implements BeanCreatedEventListener
             // a server bean of the application's own, which is not the one the embedded server runs
             return event.getBean();
         }
-        return retained.serve(event.getBean(), !customisesServer(beanContext));
+        Tomcat built = event.getBean();
+        if (persistSessions) {
+            List<Context> contexts = new ArrayList<>();
+            for (Container child : built.getHost().findChildren()) {
+                if (child instanceof Context context) {
+                    contexts.add(context);
+                }
+            }
+            DevelopmentSessionManager.install(contexts, sessions, classLoader);
+        }
+        return retained.serve(built, !customisesServer(applicationContext));
     }
 
     @Override
