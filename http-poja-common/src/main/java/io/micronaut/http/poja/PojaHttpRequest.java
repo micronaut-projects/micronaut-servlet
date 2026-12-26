@@ -234,19 +234,12 @@ public abstract class PojaHttpRequest<B, REQ, RES>
 
     /**
      * Whether the matched route takes the body as an {@link AsyncRequestBody}, as a handler route that declares
-     * a body does: it is an argument of the route method, not the body argument of the route.
+     * a body does, which the route tells since it was built.
      */
     private boolean readsBodyAsynchronously() {
         return RouteAttributes.getRouteInfo(this)
             .filter(MethodBasedRouteInfo.class::isInstance)
-            .map(route -> {
-                for (Argument<?> argument : ((MethodBasedRouteInfo<?, ?>) route).getTargetMethod().getArguments()) {
-                    if (AsyncRequestBody.class.isAssignableFrom(argument.getType())) {
-                        return true;
-                    }
-                }
-                return false;
-            })
+            .map(route -> ((MethodBasedRouteInfo<?, ?>) route).isAsyncRequestBody())
             .orElse(false);
     }
 

@@ -122,6 +122,10 @@ public final class JdkServerContainer implements ServerContainer {
      * would stop them.
      */
     private boolean closed;
+    /**
+     * Whether {@link #close()} began: a session opened from then on would not be among those it closes.
+     */
+    private boolean stopping;
     private @Nullable ScheduledExecutorService scheduler;
     private @Nullable ExecutorService workers;
     private volatile long asyncSendTimeout;
@@ -163,6 +167,8 @@ public final class JdkServerContainer implements ServerContainer {
         String subprotocol = negotiateSubprotocol(configurator, sec, request);
         Map<String, List<String>> responseHeaders = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         configurator.modifyHandshake(sec, request, (HandshakeResponse) () -> responseHeaders);
+        // before the 101: a server that stops refuses the handshake
+        ExecutorService sends = workersOfOpenContainer();
         Endpoint endpoint = endpoint(configurator, sec);
 
         Headers headers = exchange.getResponseHeaders();
@@ -182,19 +188,29 @@ public final class JdkServerContainer implements ServerContainer {
         out.flush();
         // taken after the 101: the provider only then gives the stream of the connection
         InputStream in = exchange.getRequestBody();
-        WebSocketConnection connection = new WebSocketConnection(out, workers(), exchange::close);
+        WebSocketConnection connection = new WebSocketConnection(out, sends, exchange::close);
         JdkWebSocketSession session = new JdkWebSocketSession(
             Long.toHexString(ids.incrementAndGet()), this, endpoint, sec, endpointKey(sec), connection, in, request, subprotocol
         );
-        addSession(session);
-        upgradable.upgraded(session::run);
+        if (addSession(session)) {
+            upgradable.upgraded(session::run);
+        } else {
+            // the server began to stop after the handshake was accepted: the connection is dropped, and the session never
+            // opens. No close frame, as nothing would end a write of it that blocks once the timer has stopped
+            upgradable.upgraded(session::abort);
+        }
     }
 
     /**
-     * @param session A session that opened
+     * Adds a session to those {@link #close()} closes, unless that began already.
+     *
+     * @param session A session about to open
+     * @return Whether it was added: otherwise the server is stopping, and the session must not open
      */
-    void addSession(JdkWebSocketSession session) {
-        sessions.add(session);
+    boolean addSession(JdkWebSocketSession session) {
+        synchronized (schedulerLock) {
+            return !stopping && sessions.add(session);
+        }
     }
 
     /**
@@ -255,6 +271,18 @@ public final class JdkServerContainer implements ServerContainer {
                 workers = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("micronaut-jdk-websocket-", 1L).factory());
             }
             return workers;
+        }
+    }
+
+    /**
+     * @return The threads of the asynchronous sends of a connection about to be upgraded
+     */
+    private ExecutorService workersOfOpenContainer() {
+        synchronized (schedulerLock) {
+            if (stopping) {
+                throw new HttpStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The server is stopping");
+            }
+            return workers();
         }
     }
 
@@ -346,6 +374,10 @@ public final class JdkServerContainer implements ServerContainer {
      */
     @PreDestroy
     void close() {
+        synchronized (schedulerLock) {
+            // no session is added from here on: the loops below close every one there is
+            stopping = true;
+        }
         // off the thread that stops the server: a session whose write is blocked on a peer that reads
         // nothing cannot send its close, and is dropped once the others had the time to
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SHUTDOWN_CLOSE_MILLIS);

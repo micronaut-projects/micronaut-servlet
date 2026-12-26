@@ -40,8 +40,6 @@ import java.io.InputStream;
 import java.io.Reader;
 import java.io.StringReader;
 import java.io.StringWriter;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Type;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.security.Principal;
@@ -359,34 +357,11 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
      * the {@link MessageHandler.Whole} or {@link MessageHandler.Partial} it implements.
      */
     private static @Nullable Class<?> messageType(Class<?> handlerClass) {
-        for (Class<?> type = handlerClass; type != null && type != Object.class; type = type.getSuperclass()) {
-            for (Type implemented : type.getGenericInterfaces()) {
-                Class<?> messageType = handledType(implemented);
-                if (messageType != null) {
-                    return messageType;
-                }
-            }
+        Class<?>[] arguments = GenericTypeUtils.resolveTypeArguments(handlerClass, MessageHandler.Whole.class);
+        if (arguments.length == 0) {
+            arguments = GenericTypeUtils.resolveTypeArguments(handlerClass, MessageHandler.Partial.class);
         }
-        return null;
-    }
-
-    /**
-     * The type of messages of an interface a handler implements, if it is a {@link MessageHandler.Whole}
-     * or a {@link MessageHandler.Partial} with a type argument.
-     */
-    private static @Nullable Class<?> handledType(Type implemented) {
-        if (!(implemented instanceof ParameterizedType parameterized)
-            || (parameterized.getRawType() != MessageHandler.Whole.class && parameterized.getRawType() != MessageHandler.Partial.class)) {
-            return null;
-        }
-        Type argument = parameterized.getActualTypeArguments()[0];
-        if (argument instanceof Class<?> messageType) {
-            return messageType;
-        }
-        if (argument instanceof ParameterizedType parameterizedArgument && parameterizedArgument.getRawType() instanceof Class<?> raw) {
-            return raw;
-        }
-        return null;
+        return arguments.length == 0 ? null : arguments[0];
     }
 
     @Override
@@ -701,9 +676,9 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
         if (encoderInterface == null) {
             return false;
         }
-        Class<?>[] arguments = GenericTypeUtils.resolveInterfaceTypeArguments(encoder.getClass(), encoderInterface);
+        Class<?>[] arguments = GenericTypeUtils.resolveTypeArguments(encoder.getClass(), encoderInterface);
         // an encoder whose type argument cannot be resolved, e.g. a raw one, is taken to encode anything
-        return arguments.length == 0 || arguments[0] == null || arguments[0].isInstance(data);
+        return arguments.length == 0 || arguments[0].isInstance(data);
     }
 
     private synchronized List<Encoder> encoders() {
