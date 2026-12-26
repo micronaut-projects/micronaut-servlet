@@ -66,6 +66,11 @@ This needs the annotation processor:
 
 dependency:io.micronaut.servlet:micronaut-servlet-processor[scope="annotationProcessor"]
 
+[.multi-language-text.lang-scala]
+--
+NOTE: In a Scala project, declare the processor in the `compileOnly` configuration instead. The Micronaut compiler plugin for Scala runs the processors that it finds on the compile classpath.
+--
+
 The processor maps the Jakarta annotations onto their Micronaut equivalents at compilation
 time, so the endpoint is a `@ServerWebSocket` bean and takes the same path as one: the
 handshake goes through the Micronaut router and filter chain, and the handlers are invoked
