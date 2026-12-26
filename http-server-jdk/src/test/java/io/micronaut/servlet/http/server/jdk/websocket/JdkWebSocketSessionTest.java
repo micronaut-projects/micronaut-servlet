@@ -377,6 +377,37 @@ class JdkWebSocketSessionTest {
     }
 
     @Test
+    void aSessionTheStopClosesBeforeItRunsNeverOpens() throws Exception {
+        JdkServerContainer upgrading = upgradingContainer();
+        HandshakeExchange exchange = new HandshakeExchange(out, () -> { });
+
+        upgrading.upgradeHttpToWebSocket(exchange, null, upgradeConfig(), Map.of());
+        // the session was added, so the stop closes it before the handler of the exchange runs it
+        upgrading.close();
+        exchange.connection.run();
+
+        assertEquals(List.of(), events);
+        assertEquals(List.of(0x8), opcodes().stream().map(f -> f[0]).toList());
+        assertTrue(exchange.closed);
+    }
+
+    @Test
+    void aSessionClosedBeforeItRunsStillReadsTheCloseOfItsPeer() throws IOException {
+        InputStream input = new ByteArrayInputStream(concat(text("late"), closeFrame(1001, "")));
+        JdkWebSocketSession session = session(input, ServerEndpointConfig.Builder.create(Endpoint.class, "/chat").build(), s -> { });
+        container.addSession(session);
+
+        session.goingAway();
+        session.run();
+
+        assertEquals(List.of(), events);
+        assertEquals(0, input.available());
+        assertEquals(List.of(0x8), opcodes().stream().map(f -> f[0]).toList());
+        // nothing dropped the connection before the peer answered
+        assertFalse(aborted.get());
+    }
+
+    @Test
     void anUpgradedSessionOpens() throws Exception {
         JdkServerContainer upgrading = upgradingContainer();
         HandshakeExchange exchange = new HandshakeExchange(out, () -> { });
@@ -436,11 +467,15 @@ class JdkWebSocketSessionTest {
     }
 
     private JdkWebSocketSession session(byte[] input, ServerEndpointConfig config, Consumer<Session> onOpen) {
+        return session(new ByteArrayInputStream(input), config, onOpen);
+    }
+
+    private JdkWebSocketSession session(InputStream input, ServerEndpointConfig config, Consumer<Session> onOpen) {
         Endpoint endpoint = endpoint(onOpen);
         WebSocketConnection connection = new WebSocketConnection(out, Runnable::run, () -> aborted.set(true));
         JdkHandshakeRequest request = new JdkHandshakeRequest(new FakeExchange(), Map.of("id", "1"));
         return new JdkWebSocketSession("1", container, endpoint, config, "key", connection,
-            new ByteArrayInputStream(input), request, "proto");
+            input, request, "proto");
     }
 
     private static byte[] text(String text) {

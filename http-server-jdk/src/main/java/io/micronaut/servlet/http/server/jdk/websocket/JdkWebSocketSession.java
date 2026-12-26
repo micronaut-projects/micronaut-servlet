@@ -111,6 +111,10 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
      */
     private final AtomicReference<@Nullable CloseReason> closeReason = new AtomicReference<>();
     private volatile boolean closeReceived;
+    /**
+     * Whether the endpoint was told of the session: one closed before it ran, e.g. as the server stops, never opens.
+     */
+    private volatile boolean opened;
     private @Nullable Future<?> idleCheck;
     private @Nullable List<Encoder> encoders;
 
@@ -149,8 +153,12 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
     void run() {
         CloseReason reason = null;
         try {
-            scheduleIdleCheck();
-            endpoint.onOpen(this, config);
+            if (!closing.get()) {
+                opened = true;
+                scheduleIdleCheck();
+                endpoint.onOpen(this, config);
+            }
+            // one that is closed already is read, too, for the close of the client that ends the handshake
             reason = read();
         } catch (RuntimeException e) {
             // the endpoint failed to open
@@ -199,15 +207,21 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
             deadline.cancel(false);
         }
         container.removeSession(this);
-        try {
-            endpoint.onClose(this, reason);
-        } catch (RuntimeException e) {
-            LOG.warn("Error closing WebSocket session [{}]: {}", id, e.getMessage(), e);
+        if (opened) {
+            try {
+                endpoint.onClose(this, reason);
+            } catch (RuntimeException e) {
+                LOG.warn("Error closing WebSocket session [{}]: {}", id, e.getMessage(), e);
+            }
         }
         destroyEncoders();
     }
 
     private void onError(Throwable error) {
+        if (!opened) {
+            LOG.debug("Error of WebSocket session [{}], closed before it opened: {}", id, error.getMessage());
+            return;
+        }
         try {
             endpoint.onError(this, error);
         } catch (RuntimeException e) {
