@@ -25,6 +25,8 @@ import io.micronaut.websocket.event.WebSocketSessionOpenEvent;
 import jakarta.websocket.EndpointConfig;
 import jakarta.websocket.Session;
 import org.jspecify.annotations.Nullable;
+
+import java.util.concurrent.Executor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -50,6 +52,18 @@ public class MicronautServerEndpoint extends AbstractMicronautEndpoint {
      * The user property under which the {@link WebSocketUpgradeContext} is passed.
      */
     public static final String CONTEXT_PROPERTY = "io.micronaut.servlet.websocket.CONTEXT";
+
+    /**
+     * The user property of a Tomcat session giving how long the close frame of a close other than a normal one may
+     * take to be sent, see {@code org.apache.tomcat.websocket.Constants}.
+     */
+    private static final String TOMCAT_ABNORMAL_CLOSE_SEND_TIMEOUT = "org.apache.tomcat.websocket.ABNORMAL_SESSION_CLOSE_SEND_TIMEOUT";
+
+    /**
+     * Long enough for the write of a message in progress to end, short enough not to hold the connection for a
+     * client that stopped reading.
+     */
+    private static final Long ABNORMAL_CLOSE_SEND_TIMEOUT_MILLIS = 1000L;
 
     private static final Logger LOG = LoggerFactory.getLogger(MicronautServerEndpoint.class);
 
@@ -115,6 +129,11 @@ public class MicronautServerEndpoint extends AbstractMicronautEndpoint {
     }
 
     @Override
+    protected @Nullable Executor routeExecutor() {
+        return context == null ? null : context.routeExecutor();
+    }
+
+    @Override
     protected void sessionOpened(ServletWebSocketSession session) {
         support().sessionRegistry().register(session);
     }
@@ -140,5 +159,9 @@ public class MicronautServerEndpoint extends AbstractMicronautEndpoint {
         session.setMaxTextMessageBufferSize(declaredTextMax != null ? declaredTextMax : configuration.getMaxTextMessageSize());
         session.setMaxBinaryMessageBufferSize(declaredBinaryMax != null ? declaredBinaryMax : configuration.getMaxBinaryMessageSize());
         session.setMaxIdleTimeout(support().idleTimeout().toMillis());
+        // Tomcat sends the close frame of a close other than a normal one, e.g. 1009 for a message over the limit,
+        // within 50ms by default, a wait for the write of a message still in progress included: past it the
+        // connection is closed without the close frame, and the client sees 1006 instead of the code
+        session.getUserProperties().putIfAbsent(TOMCAT_ABNORMAL_CLOSE_SEND_TIMEOUT, ABNORMAL_CLOSE_SEND_TIMEOUT_MILLIS);
     }
 }

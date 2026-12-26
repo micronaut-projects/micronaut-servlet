@@ -81,8 +81,6 @@ import java.util.stream.Collectors;
  */
 @Internal
 public final class DefaultServletHttpResponse<B> implements ServletHttpResponse<HttpServletResponse, B> {
-    private static volatile boolean writeBufferAvailable = true;
-
     private static final Logger LOG = LoggerFactory.getLogger(DefaultServletHttpResponse.class);
 
     private static final byte[] EMPTY_ARRAY = "[]".getBytes(StandardCharsets.UTF_8);
@@ -348,6 +346,10 @@ public final class DefaultServletHttpResponse<B> implements ServletHttpResponse<
                 @Nullable Throwable failure;
                 @Nullable Subscription subscription;
                 java.nio.@Nullable ByteBuffer internalBuffer;
+                /**
+                 * Whether the flush of the last element waits for onWritePossible.
+                 */
+                boolean flushPending;
 
                 @Override
                 public void onSubscribe(Subscription s) {
@@ -355,21 +357,47 @@ public final class DefaultServletHttpResponse<B> implements ServletHttpResponse<
                     outputStream.setWriteListener(new WriteListener() {
                         @Override
                         public void onWritePossible() throws IOException {
-                            if (internalBuffer == null) {
+                            boolean request;
+                            synchronized (subscriberLock()) {
+                                if (flushPending) {
+                                    flushPending = false;
+                                    request = afterWrite();
+                                } else if (internalBuffer == null) {
+                                    request = true;
+                                } else {
+                                    request = writeSome();
+                                }
+                            }
+                            // requested outside the lock: a publisher that emits on the calling thread would
+                            // otherwise call onNext again under it, recursing once per element
+                            if (request) {
                                 s.request(1);
-                            } else {
-                                writeSome();
                             }
                         }
 
                         @Override
                         public void onError(Throwable t) {
-                            completion.completeExceptionally(t);
+                            failWrite(t);
                         }
                     });
                 }
 
-                private void writeSome() throws IOException {
+                /**
+                 * A write failed, e.g. because the client closed the connection: the body is told it will not be
+                 * taken, which closes a stream or an emitter that produces it, like on the other runtimes.
+                 */
+                private void failWrite(Throwable t) {
+                    completion.completeExceptionally(t);
+                    Subscription s = subscription;
+                    if (s != null) {
+                        s.cancel();
+                    }
+                }
+
+                // the container calls onWritePossible on its threads while the body calls onNext on its own: the
+                // writes are serialized, or two of them would write the same buffer. Returns whether the next
+                // element is to be requested, which the caller does once it has released the lock
+                private synchronized boolean writeSome() throws IOException {
                     java.nio.ByteBuffer currentBuffer = Objects.requireNonNull(internalBuffer, "Internal buffer not initialized");
 
                     // isReady at the start, ensured by caller. we can't assert this here because
@@ -377,58 +405,87 @@ public final class DefaultServletHttpResponse<B> implements ServletHttpResponse<
 
                     while (currentBuffer.hasRemaining()) { // hasRemaining is only legal when isReady!
 
-                        boolean writeBuffer = writeBufferAvailable;
-                        if (writeBuffer) {
-                            try {
-                                outputStream.write(currentBuffer);
-                            } catch (NoSuchMethodError e) {
-                                writeBuffer = false;
-                                writeBufferAvailable = false;
-                            }
-                        }
-                        if (!writeBuffer) {
-                            outputStream.write(currentBuffer.array(), currentBuffer.arrayOffset() + currentBuffer.position(), currentBuffer.remaining());
-                            currentBuffer.position(currentBuffer.limit());
-                        }
+                        // the buffer wraps an array: written whole, and moved past explicitly. Whether
+                        // write(ByteBuffer) moves the buffer is up to the container, and one that does not would
+                        // have the bytes written again
+                        outputStream.write(currentBuffer.array(), currentBuffer.arrayOffset() + currentBuffer.position(), currentBuffer.remaining());
+                        currentBuffer.position(currentBuffer.limit());
 
                         if (!outputStream.isReady()) {
                             // wait for onWritePossible
-                            return;
+                            return false;
                         }
                     }
 
                     internalBuffer = null;
+                    if (outputStream.isReady()) {
+                        // an element of a body still being produced reaches the client as it is written, not when
+                        // the container's buffer fills up or the body ends
+                        outputStream.flush();
+                        if (!outputStream.isReady()) {
+                            // the flush is still in progress: onWritePossible continues
+                            flushPending = true;
+                            return false;
+                        }
+                    }
+                    return afterWrite();
+                }
+
+                /**
+                 * Completes the response once the body has ended, or tells whether its next element is to be
+                 * requested.
+                 */
+                private boolean afterWrite() {
                     if (closeState.getAndSet(CloseState.IDLE) == CloseState.INPUT_CLOSED) {
                         if (failure == null) {
                             completion.complete(null);
                         } else {
                             completion.completeExceptionally(failure);
                         }
-                    } else {
+                        return false;
+                    }
+                    return true;
+                }
+
+                private Object subscriberLock() {
+                    return this;
+                }
+
+                @Override
+                public void onNext(byte[] bytes) {
+                    boolean request = false;
+                    synchronized (subscriberLock()) {
+                        if (internalBuffer != null) {
+                            throw new IllegalStateException("Still have buffered data");
+                        }
+                        internalBuffer = java.nio.ByteBuffer.wrap(bytes);
+                        closeState.set(CloseState.UNPROCESSED_DATA);
+                        try {
+                            if (outputStream.isReady()) {
+                                request = writeSome();
+                            }
+                            // otherwise onWritePossible writes it
+                        } catch (IOException e) {
+                            failWrite(e);
+                        }
+                    }
+                    if (request) {
                         Objects.requireNonNull(subscription, "Subscription not initialized").request(1);
                     }
                 }
 
                 @Override
-                public void onNext(byte[] bytes) {
-                    if (internalBuffer != null) {
-                        throw new IllegalStateException("Still have buffered data");
-                    }
-                    internalBuffer = java.nio.ByteBuffer.wrap(bytes);
-                    closeState.set(CloseState.UNPROCESSED_DATA);
-                    try {
-                        writeSome();
-                    } catch (IOException e) {
-                        completion.completeExceptionally(e);
-                    }
-                }
-
-                @Override
                 public void onError(Throwable t) {
-                    failure = t;
-                    if (closeState.getAndSet(CloseState.INPUT_CLOSED) == CloseState.IDLE) {
-                        completion.completeExceptionally(t);
+                    // serialized with a write in progress: completing the response lets the container recycle
+                    // the output stream that write is still using
+                    synchronized (subscriberLock()) {
+                        failure = t;
+                        closeState.set(CloseState.INPUT_CLOSED);
+                        // what is still buffered is not written: the response failed, and its connection is dropped
+                        internalBuffer = null;
+                        flushPending = false;
                     }
+                    completion.completeExceptionally(t);
                 }
 
                 @Override
