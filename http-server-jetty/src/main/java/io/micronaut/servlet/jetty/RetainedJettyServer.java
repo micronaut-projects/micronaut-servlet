@@ -46,7 +46,9 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutionException;
@@ -112,6 +114,11 @@ final class RetainedJettyServer {
      * The requests waiting for the next generation.
      */
     private final List<HeldRequest> held = new ArrayList<>();
+    /**
+     * The requests waiting for the batch of changes in progress to be admitted, each by the link its admission reaches
+     * it by.
+     */
+    private final Set<AtomicReference<@Nullable HeldRequest>> admitting = new HashSet<>();
     private @Nullable Server server;
     private @Nullable String connectors;
     private final AtomicReference<@Nullable Generation> current = new AtomicReference<>();
@@ -339,6 +346,13 @@ final class RetainedJettyServer {
             stagedExecutor = null;
             waiting = new ArrayList<>(held);
             held.clear();
+            for (AtomicReference<@Nullable HeldRequest> pending : admitting) {
+                HeldRequest request = pending.getAndSet(null);
+                if (request != null) {
+                    waiting.add(request);
+                }
+            }
+            admitting.clear();
         }
         for (HeldRequest request : waiting) {
             request.unavailable("The application stopped");
@@ -449,33 +463,42 @@ final class RetainedJettyServer {
      */
     private void holdForAdmission(RequestAdmission batch, Request request, Response response, Callback callback) {
         HeldRequest waiting = new HeldRequest(request, response, callback, holdDeadline());
+        // the batch keeps its admission callbacks until it is admitted, which a long compilation delays: the timeout and
+        // the closing of the server clear the link the batch reaches the request by, so that it keeps no exchange
+        // reachable past them. The timeout stays armed once the request is admitted, until a generation takes it:
+        // whichever of the two claims it first completes the exchange
+        AtomicReference<@Nullable HeldRequest> pending = new AtomicReference<>(waiting);
         Server kept;
         synchronized (lock) {
             kept = closed ? null : server;
+            if (kept != null) {
+                admitting.add(pending);
+            }
         }
         if (kept == null) {
             waiting.unavailable(NOT_RUNNING);
             return;
         }
         Duration timeout = holdTimeout();
-        // the batch keeps its admission callbacks until it is admitted, which a long compilation delays: the timeout
-        // clears the link the batch reaches the request by, so that it keeps no exchange reachable past it. The timeout
-        // stays armed once the request is admitted, until a generation takes it: whichever of the two claims it first
-        // completes the exchange
-        AtomicReference<@Nullable HeldRequest> pending = new AtomicReference<>(waiting);
         waiting.arm(kept.getScheduler().schedule(() -> {
             if (waiting.claim()) {
                 pending.set(null);
                 synchronized (lock) {
+                    admitting.remove(pending);
                     held.remove(waiting);
                 }
                 waiting.reject(notFinished(RELOADING, timeout));
             }
         }, remainingNanos(waiting.deadline), TimeUnit.NANOSECONDS));
         batch.whenAdmitted().thenRun(() -> {
-            HeldRequest admittedRequest = pending.getAndSet(null);
+            HeldRequest admittedRequest = pending.get();
             if (admittedRequest != null) {
                 admitted(kept, admittedRequest);
+                // only now: a server that closes meanwhile still finds the request, and the claim decides who answers it
+                synchronized (lock) {
+                    pending.set(null);
+                    admitting.remove(pending);
+                }
             }
         });
     }

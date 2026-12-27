@@ -210,6 +210,7 @@ class RetainedJettyServerSpec extends Specification {
 
         when: 'the next generation cannot start, nor stop cleanly'
         def failing = server(new QueuedThreadPool(), 'failing')
+        def handlerStopped = new AtomicBoolean()
         def log = new RecordingLog()
         failing.requestLog = log
         failing.handler = new Handler.Abstract() {
@@ -220,6 +221,7 @@ class RetainedJettyServerSpec extends Specification {
 
             @Override
             protected void doStop() throws Exception {
+                handlerStopped.set(true)
                 throw new IllegalStateException('cannot stop')
             }
 
@@ -231,9 +233,10 @@ class RetainedJettyServerSpec extends Specification {
         retained.serve(failing, true)
         retained.start()
 
-        then: 'the failure to start is the one reported, and its request log does not stay started'
+        then: 'the failure to start is the one reported, and neither its handlers nor its request log stay started'
         def e = thrown(IllegalStateException)
         e.message == 'cannot start'
+        handlerStopped.get()
         log.stopped
         !log.running
         first.running
@@ -303,6 +306,35 @@ class RetainedJettyServerSpec extends Specification {
         answer.headers().firstValue('Retry-After').orElse(null) == '1'
         first.stopped
         !retained.holds(first)
+    }
+
+    void "a request waiting for a batch of changes as the application stops is answered with a 503"() {
+        given: 'a request held while a batch compiles'
+        def retained = new RetainedJettyServer()
+        def first = server(new QueuedThreadPool(), 'first')
+        retained.serve(first, true)
+        retained.start()
+        def admission = new TestAdmission(HOLD)
+        retained.admission(admission)
+        def response = send(first)
+        admission.awaitWaiting()
+
+        when: 'the application stops before the batch is admitted'
+        retained.close()
+        def answer = response.get(10, TimeUnit.SECONDS)
+
+        then:
+        !admission.admitted
+        answer.statusCode() == 503
+        answer.body() == 'The application stopped'
+        answer.headers().firstValue('Retry-After').orElse(null) == '1'
+
+        when: 'the batch is admitted after all'
+        admission.admit()
+        admission.callback.get(10, TimeUnit.SECONDS)
+
+        then: 'its callback finds nothing left to do'
+        noExceptionThrown()
     }
 
     void "a generation that listens elsewhere replaces the kept server"() {
@@ -585,6 +617,7 @@ class RetainedJettyServerSpec extends Specification {
         private final Duration holdTimeout
         private final CompletableFuture<Void> admitted = new CompletableFuture<>()
         private final CountDownLatch waiting = new CountDownLatch(1)
+        private volatile SignallingFuture signalling
 
         TestAdmission(Duration holdTimeout) {
             this.holdTimeout = holdTimeout
@@ -601,6 +634,13 @@ class RetainedJettyServerSpec extends Specification {
             assert waiting.await(10, TimeUnit.SECONDS)
         }
 
+        /**
+         * The outcome of the callback a waiting request registered.
+         */
+        CompletableFuture<Void> getCallback() {
+            signalling.callback
+        }
+
         @Override
         boolean isAdmitted() {
             admitted.isDone()
@@ -608,9 +648,10 @@ class RetainedJettyServerSpec extends Specification {
 
         @Override
         CompletionStage<Void> whenAdmitted() {
-            def signalling = new SignallingFuture(waiting)
-            admitted.whenComplete { ignored, error -> signalling.complete(null) }
-            return signalling
+            def future = new SignallingFuture(waiting)
+            signalling = future
+            admitted.whenComplete { ignored, error -> future.complete(null) }
+            return future
         }
 
         @Override
@@ -629,6 +670,7 @@ class RetainedJettyServerSpec extends Specification {
      */
     static class SignallingFuture extends CompletableFuture<Void> {
         private final CountDownLatch registered
+        private volatile CompletableFuture<Void> callback
 
         SignallingFuture(CountDownLatch registered) {
             this.registered = registered
@@ -637,6 +679,7 @@ class RetainedJettyServerSpec extends Specification {
         @Override
         CompletableFuture<Void> thenRun(Runnable action) {
             def stage = super.thenRun(action)
+            callback = stage
             registered.countDown()
             return stage
         }
