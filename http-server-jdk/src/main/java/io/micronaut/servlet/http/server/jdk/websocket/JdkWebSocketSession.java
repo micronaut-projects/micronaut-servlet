@@ -40,8 +40,6 @@ import java.io.InputStream;
 import java.io.Reader;
 import java.io.StringReader;
 import java.io.StringWriter;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Type;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.security.Principal;
@@ -113,6 +111,10 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
      */
     private final AtomicReference<@Nullable CloseReason> closeReason = new AtomicReference<>();
     private volatile boolean closeReceived;
+    /**
+     * Whether the endpoint was told of the session: one closed before it ran, e.g. as the server stops, never opens.
+     */
+    private volatile boolean opened;
     private @Nullable Future<?> idleCheck;
     private @Nullable List<Encoder> encoders;
 
@@ -151,8 +153,12 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
     void run() {
         CloseReason reason = null;
         try {
-            scheduleIdleCheck();
-            endpoint.onOpen(this, config);
+            if (!closing.get()) {
+                opened = true;
+                scheduleIdleCheck();
+                endpoint.onOpen(this, config);
+            }
+            // one that is closed already is read, too, for the close of the client that ends the handshake
             reason = read();
         } catch (RuntimeException e) {
             // the endpoint failed to open
@@ -201,15 +207,21 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
             deadline.cancel(false);
         }
         container.removeSession(this);
-        try {
-            endpoint.onClose(this, reason);
-        } catch (RuntimeException e) {
-            LOG.warn("Error closing WebSocket session [{}]: {}", id, e.getMessage(), e);
+        if (opened) {
+            try {
+                endpoint.onClose(this, reason);
+            } catch (RuntimeException e) {
+                LOG.warn("Error closing WebSocket session [{}]: {}", id, e.getMessage(), e);
+            }
         }
         destroyEncoders();
     }
 
     private void onError(Throwable error) {
+        if (!opened) {
+            LOG.debug("Error of WebSocket session [{}], closed before it opened: {}", id, error.getMessage());
+            return;
+        }
         try {
             endpoint.onError(this, error);
         } catch (RuntimeException e) {
@@ -359,34 +371,11 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
      * the {@link MessageHandler.Whole} or {@link MessageHandler.Partial} it implements.
      */
     private static @Nullable Class<?> messageType(Class<?> handlerClass) {
-        for (Class<?> type = handlerClass; type != null && type != Object.class; type = type.getSuperclass()) {
-            for (Type implemented : type.getGenericInterfaces()) {
-                Class<?> messageType = handledType(implemented);
-                if (messageType != null) {
-                    return messageType;
-                }
-            }
+        Class<?>[] arguments = GenericTypeUtils.resolveTypeArguments(handlerClass, MessageHandler.Whole.class);
+        if (arguments.length == 0) {
+            arguments = GenericTypeUtils.resolveTypeArguments(handlerClass, MessageHandler.Partial.class);
         }
-        return null;
-    }
-
-    /**
-     * The type of messages of an interface a handler implements, if it is a {@link MessageHandler.Whole}
-     * or a {@link MessageHandler.Partial} with a type argument.
-     */
-    private static @Nullable Class<?> handledType(Type implemented) {
-        if (!(implemented instanceof ParameterizedType parameterized)
-            || (parameterized.getRawType() != MessageHandler.Whole.class && parameterized.getRawType() != MessageHandler.Partial.class)) {
-            return null;
-        }
-        Type argument = parameterized.getActualTypeArguments()[0];
-        if (argument instanceof Class<?> messageType) {
-            return messageType;
-        }
-        if (argument instanceof ParameterizedType parameterizedArgument && parameterizedArgument.getRawType() instanceof Class<?> raw) {
-            return raw;
-        }
-        return null;
+        return arguments.length == 0 ? null : arguments[0];
     }
 
     @Override
@@ -551,9 +540,10 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
     }
 
     /**
-     * Drops the connection.
+     * Drops the connection: a session dropped before it ran never opens.
      */
     void abort() {
+        closing.set(true);
         connection.abort();
     }
 
@@ -705,9 +695,9 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
         if (encoderInterface == null) {
             return false;
         }
-        Class<?>[] arguments = GenericTypeUtils.resolveInterfaceTypeArguments(encoder.getClass(), encoderInterface);
+        Class<?>[] arguments = GenericTypeUtils.resolveTypeArguments(encoder.getClass(), encoderInterface);
         // an encoder whose type argument cannot be resolved, e.g. a raw one, is taken to encode anything
-        return arguments.length == 0 || arguments[0] == null || arguments[0].isInstance(data);
+        return arguments.length == 0 || arguments[0].isInstance(data);
     }
 
     private synchronized List<Encoder> encoders() {
