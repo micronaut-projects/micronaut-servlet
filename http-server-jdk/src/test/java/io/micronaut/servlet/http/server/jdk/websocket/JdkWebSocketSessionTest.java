@@ -4,7 +4,10 @@ import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpContext;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpPrincipal;
+import io.micronaut.http.HttpStatus;
+import io.micronaut.http.exceptions.HttpStatusException;
 import io.micronaut.http.server.HttpServerConfiguration;
+import io.micronaut.servlet.http.server.jdk.JdkHttpServerConfiguration;
 import jakarta.websocket.CloseReason;
 import jakarta.websocket.EncodeException;
 import jakarta.websocket.Encoder;
@@ -29,6 +32,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -324,6 +328,132 @@ class JdkWebSocketSessionTest {
         assertEquals("true", assertDoesEncode(null, session, true));
     }
 
+    @Test
+    void anEncoderThatInheritsItsTypeTakesOnlyObjectsOfThatType() throws Exception {
+        ServerEndpointConfig config = ServerEndpointConfig.Builder.create(Endpoint.class, "/chat")
+            .encoders(List.of(TextMessageEncoder.class, NumberMessageEncoder.class)).build();
+        JdkWebSocketSession session = session(new byte[0], config, s -> { });
+
+        assertEquals("number:1", session.encode(new NumberMessage(1)));
+        assertEquals("text:a", session.encode(new TextMessage("a")));
+        assertThrows(EncodeException.class, () -> session.encode(new Object()));
+    }
+
+    @Test
+    void aHandlerThatInheritsItsTypeReceivesTheMessagesOfThatType() {
+        session(concat(text("a"), WebSocketFrameDecoderTest.frame(true, 0x2, new byte[] {1, 2}), closeFrame(1000, "")),
+            ServerEndpointConfig.Builder.create(Endpoint.class, "/chat").build(), s -> {
+                s.addMessageHandler(new InheritedTextHandler(events));
+                s.addMessageHandler(new InheritedPartialHandler(events));
+            }).run();
+
+        assertEquals(List.of("open", "message:a", "part:2:true", "close:1000:"), events);
+    }
+
+    @Test
+    void anUpgradeIsRefusedOnceTheContainerStops() {
+        JdkServerContainer upgrading = upgradingContainer();
+        upgrading.close();
+        HandshakeExchange exchange = new HandshakeExchange(out, () -> { });
+
+        HttpStatusException refused = assertThrows(HttpStatusException.class,
+            () -> upgrading.upgradeHttpToWebSocket(exchange, null, upgradeConfig(), Map.of()));
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, refused.getStatus());
+        // it is answered as any other response: neither the 101 nor its headers were sent
+        assertEquals(-1, exchange.getResponseCode());
+        assertTrue(exchange.getResponseHeaders().isEmpty());
+        assertNull(exchange.connection);
+    }
+
+    @Test
+    void aSessionWhoseHandshakeTheStopOvertakesIsDroppedAndNeverOpens() throws Exception {
+        JdkServerContainer upgrading = upgradingContainer();
+        // the whole stop runs after the handshake was accepted, and before the session is added
+        HandshakeExchange exchange = new HandshakeExchange(out, upgrading::close);
+
+        upgrading.upgradeHttpToWebSocket(exchange, null, upgradeConfig(), Map.of());
+        exchange.connection.run();
+
+        assertEquals(101, exchange.getResponseCode());
+        assertEquals(List.of(), events);
+        assertEquals(0, out.size());
+        assertTrue(exchange.closed);
+    }
+
+    @Test
+    void aSessionTheStopClosesBeforeItRunsNeverOpens() throws Exception {
+        JdkServerContainer upgrading = upgradingContainer();
+        HandshakeExchange exchange = new HandshakeExchange(out, () -> { });
+
+        upgrading.upgradeHttpToWebSocket(exchange, null, upgradeConfig(), Map.of());
+        // the session was added, so the stop closes it before the handler of the exchange runs it
+        upgrading.close();
+        exchange.connection.run();
+
+        assertEquals(List.of(), events);
+        assertEquals(List.of(0x8), opcodes().stream().map(f -> f[0]).toList());
+        assertTrue(exchange.closed);
+    }
+
+    @Test
+    void aSessionClosedBeforeItRunsStillReadsTheCloseOfItsPeer() throws IOException {
+        InputStream input = new ByteArrayInputStream(concat(text("late"), closeFrame(1001, "")));
+        JdkWebSocketSession session = session(input, ServerEndpointConfig.Builder.create(Endpoint.class, "/chat").build(), s -> { });
+        container.addSession(session);
+
+        session.goingAway();
+        session.run();
+
+        assertEquals(List.of(), events);
+        assertEquals(0, input.available());
+        assertEquals(List.of(0x8), opcodes().stream().map(f -> f[0]).toList());
+        // nothing dropped the connection before the peer answered
+        assertFalse(aborted.get());
+    }
+
+    @Test
+    void aSessionDroppedBeforeItRunsNeverOpens() {
+        JdkWebSocketSession session = session(new byte[0], ServerEndpointConfig.Builder.create(Endpoint.class, "/chat").build(), s -> { });
+        container.addSession(session);
+
+        // as an interrupted stop does, without the close that goes before
+        session.abort();
+        assertFalse(session.isOpen());
+        session.run();
+
+        assertEquals(List.of(), events);
+        assertTrue(aborted.get());
+        assertEquals(0, out.size());
+    }
+
+    @Test
+    void anUpgradedSessionOpens() throws Exception {
+        JdkServerContainer upgrading = upgradingContainer();
+        HandshakeExchange exchange = new HandshakeExchange(out, () -> { });
+
+        upgrading.upgradeHttpToWebSocket(exchange, null, upgradeConfig(), Map.of());
+        exchange.connection.run();
+        upgrading.close();
+
+        assertEquals(List.of("open", "close:1006:"), events);
+    }
+
+    private static JdkServerContainer upgradingContainer() {
+        return new JdkServerContainer(new JdkWebSocketCapability(JdkHttpServerConfiguration.WebSocketUpgrade.ENABLED, "test"),
+            new HttpServerConfiguration(), null);
+    }
+
+    private ServerEndpointConfig upgradeConfig() {
+        return ServerEndpointConfig.Builder.create(Endpoint.class, "/chat")
+            .configurator(new ServerEndpointConfig.Configurator() {
+                @Override
+                public <T> T getEndpointInstance(Class<T> endpointClass) {
+                    return endpointClass.cast(endpoint(s -> { }));
+                }
+            }).build();
+    }
+
     private static Object assertDoesEncode(String expected, JdkWebSocketSession session, Object data) {
         try {
             Object encoded = session.encode(data);
@@ -338,33 +468,35 @@ class JdkWebSocketSessionTest {
 
     @Test
     void aCloseDeadlineScheduledAsTheSessionEndsIsCancelledAtOnce() throws Exception {
-        JdkWebSocketSession session = session(new byte[0], ServerEndpointConfig.Builder.create(Endpoint.class, "/chat").build(), s -> { });
-        // no idle check, whose scheduling would wait for the scheduler held below
-        session.setMaxIdleTimeout(0);
         Object schedulerLock = field(container, "schedulerLock");
-        Thread closer = Thread.ofPlatform().unstarted(() -> {
-            try {
-                session.close();
-            } catch (IOException e) {
-                throw new IllegalStateException(e);
-            }
-        });
-        // held by this thread until the session ended, so that the close cannot publish its deadline before
-        synchronized (schedulerLock) {
+        AtomicReference<Thread> closer = new AtomicReference<>();
+        JdkWebSocketSession session = session(new byte[0], ServerEndpointConfig.Builder.create(Endpoint.class, "/chat").build(), s -> {
+            Thread thread = Thread.ofPlatform().unstarted(() -> {
+                try {
+                    s.close();
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            closer.set(thread);
             // the close waits in schedule(), before it returns the future of the deadline
-            closer.start();
+            thread.start();
             long waitUntil = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-            while (closer.getState() != Thread.State.BLOCKED) {
+            while (thread.getState() != Thread.State.BLOCKED) {
                 assertTrue(System.nanoTime() < waitUntil, "the close did not reach schedule()");
                 Thread.onSpinWait();
             }
-
-            // meanwhile the session ends, with no deadline yet to cancel
+        });
+        // no idle check, whose scheduling would add another future
+        session.setMaxIdleTimeout(0);
+        // held by this thread until the session ended, so that the close cannot publish its deadline before
+        synchronized (schedulerLock) {
+            // the session opens, is closed by the other thread and ends, with no deadline yet to cancel
             session.run();
-            assertTrue(events.contains("close:1006:"));
+            assertTrue(events.stream().anyMatch(event -> event.startsWith("close:")), events.toString());
         }
 
-        closer.join(TimeUnit.SECONDS.toMillis(10));
+        assertTrue(closer.get().join(Duration.ofSeconds(10)), "the close ended");
         AtomicReference<Future<?>> closeDeadline = field(session, "closeDeadline");
         Future<?> deadline = closeDeadline.get();
         assertNotNull(deadline, "the close scheduled its deadline");
@@ -378,8 +510,8 @@ class JdkWebSocketSessionTest {
         return (T) field.get(owner);
     }
 
-    private JdkWebSocketSession session(byte[] input, ServerEndpointConfig config, Consumer<Session> onOpen) {
-        Endpoint endpoint = new Endpoint() {
+    private Endpoint endpoint(Consumer<Session> onOpen) {
+        return new Endpoint() {
             @Override
             public void onOpen(Session session, EndpointConfig endpointConfig) {
                 events.add("open");
@@ -396,10 +528,18 @@ class JdkWebSocketSessionTest {
                 events.add("error:" + thr.getMessage());
             }
         };
+    }
+
+    private JdkWebSocketSession session(byte[] input, ServerEndpointConfig config, Consumer<Session> onOpen) {
+        return session(new ByteArrayInputStream(input), config, onOpen);
+    }
+
+    private JdkWebSocketSession session(InputStream input, ServerEndpointConfig config, Consumer<Session> onOpen) {
+        Endpoint endpoint = endpoint(onOpen);
         WebSocketConnection connection = new WebSocketConnection(out, Runnable::run, () -> aborted.set(true));
         JdkHandshakeRequest request = new JdkHandshakeRequest(new FakeExchange(), Map.of("id", "1"));
         return new JdkWebSocketSession("1", container, endpoint, config, "key", connection,
-            new ByteArrayInputStream(input), request, "proto");
+            input, request, "proto");
     }
 
     private static byte[] text(String text) {
@@ -493,8 +633,131 @@ class JdkWebSocketSessionTest {
         }
     }
 
-    private static final class FakeExchange extends HttpExchange {
-        private final Headers headers = new Headers(Map.of("Host", List.of("example.com")));
+    record TextMessage(String text) {
+    }
+
+    record NumberMessage(int number) {
+    }
+
+    abstract static class MessageEncoder<T> implements Encoder.Text<T> {
+    }
+
+    public static final class TextMessageEncoder extends MessageEncoder<TextMessage> {
+        @Override
+        public String encode(TextMessage object) {
+            return "text:" + object.text();
+        }
+    }
+
+    public static final class NumberMessageEncoder extends MessageEncoder<NumberMessage> {
+        @Override
+        public String encode(NumberMessage object) {
+            return "number:" + object.number();
+        }
+    }
+
+    abstract static class RecordingHandler<T> implements MessageHandler.Whole<T> {
+        private final List<String> events;
+
+        RecordingHandler(List<String> events) {
+            this.events = events;
+        }
+
+        @Override
+        public void onMessage(T message) {
+            events.add("message:" + message);
+        }
+    }
+
+    static final class InheritedTextHandler extends RecordingHandler<String> {
+        InheritedTextHandler(List<String> events) {
+            super(events);
+        }
+    }
+
+    abstract static class RecordingPartialHandler<T> implements MessageHandler.Partial<T> {
+    }
+
+    static final class InheritedPartialHandler extends RecordingPartialHandler<byte[]> {
+        private final List<String> events;
+
+        InheritedPartialHandler(List<String> events) {
+            this.events = events;
+        }
+
+        @Override
+        public void onMessage(byte[] part, boolean last) {
+            events.add("part:" + part.length + ":" + last);
+        }
+    }
+
+    /**
+     * An exchange with a valid handshake, that runs a task as the {@code 101} is sent.
+     */
+    private static final class HandshakeExchange extends FakeExchange implements UpgradableExchange {
+        private final Headers responseHeaders = new Headers();
+        private final OutputStream out;
+        private final Runnable onSwitch;
+        private int status = -1;
+        private boolean closed;
+        private Runnable connection;
+
+        HandshakeExchange(OutputStream out, Runnable onSwitch) {
+            super(new Headers(Map.of(
+                "Host", List.of("example.com"),
+                "Sec-WebSocket-Version", List.of("13"),
+                "Sec-WebSocket-Key", List.of("dGhlIHNhbXBsZSBub25jZQ=="))));
+            this.out = out;
+            this.onSwitch = onSwitch;
+        }
+
+        @Override
+        public HttpExchange getHttpExchange() {
+            return this;
+        }
+
+        @Override
+        public void upgraded(Runnable connection) {
+            this.connection = connection;
+        }
+
+        @Override
+        public Headers getResponseHeaders() {
+            return responseHeaders;
+        }
+
+        @Override
+        public OutputStream getResponseBody() {
+            return out;
+        }
+
+        @Override
+        public void sendResponseHeaders(int rCode, long responseLength) {
+            status = rCode;
+            onSwitch.run();
+        }
+
+        @Override
+        public int getResponseCode() {
+            return status;
+        }
+
+        @Override
+        public void close() {
+            closed = true;
+        }
+    }
+
+    private static class FakeExchange extends HttpExchange {
+        private final Headers headers;
+
+        FakeExchange() {
+            this(new Headers(Map.of("Host", List.of("example.com"))));
+        }
+
+        FakeExchange(Headers headers) {
+            this.headers = headers;
+        }
 
         @Override
         public Headers getRequestHeaders() {
