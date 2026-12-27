@@ -63,6 +63,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#getHttpVersion()" tabindex="0">getHttpVersion()</a></li>
 <li><a href="#isAsyncSupported()" tabindex="0">isAsyncSupported()</a></li>
 <li><a href="#executeAsync(io.micronaut.servlet.http.ServletHttpRequest.AsyncExecutionCallback)" tabindex="0">executeAsync(ServletHttpRequest.AsyncExecutionCallback)</a></li>
+<li><a href="#isBodyStreamOpened()" tabindex="0">isBodyStreamOpened()</a></li>
 <li><a href="#getBody(io.micronaut.core.type.Argument)" tabindex="0">getBody(Argument)</a></li>
 <li><a href="#getUserPrincipal()" tabindex="0">getUserPrincipal()</a></li>
 <li><a href="#isSecure()" tabindex="0">isSecure()</a></li>
@@ -79,6 +80,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#getNativeRequest()" tabindex="0">getNativeRequest()</a></li>
 <li><a href="#getCookies()" tabindex="0">getCookies()</a></li>
 <li><a href="#getParameters()" tabindex="0">getParameters()</a></li>
+<li><a href="#getFormValues(java.lang.String)" tabindex="0">getFormValues(String)</a></li>
 <li><a href="#mutate()" tabindex="0">mutate()</a></li>
 <li><a href="#getMethod()" tabindex="0">getMethod()</a></li>
 <li><a href="#getMethodName()" tabindex="0">getMethodName()</a></li>
@@ -86,19 +88,26 @@ loadScripts(document, 'script');</script>
 <li><a href="#getHeaders()" tabindex="0">getHeaders()</a></li>
 <li><a href="#getAttributes()" tabindex="0">getAttributes()</a></li>
 <li><a href="#setParsedBody(B)" tabindex="0">setParsedBody(B)</a></li>
+<li><a href="#exchangeOf(io.micronaut.http.HttpRequest)" tabindex="0">exchangeOf(HttpRequest)</a></li>
 <li><a href="#getBody()" tabindex="0">getBody()</a></li>
 <li><a href="#getRequest()" tabindex="0">getRequest()</a></li>
 <li><a href="#getResponse()" tabindex="0">getResponse()</a></li>
 <li><a href="#createResponse()" tabindex="0">createResponse()</a></li>
 <li><a href="#subscribe(org.reactivestreams.Subscriber)" tabindex="0">subscribe(Subscriber)</a></li>
 <li><a href="#byteBody()" tabindex="0">byteBody()</a></li>
+<li><a href="#byteBodyDirect()" tabindex="0">byteBodyDirect()</a></li>
 <li><a href="#byteBodyFactory()" tabindex="0">byteBodyFactory()</a></li>
 <li><a href="#close()" tabindex="0">close()</a></li>
 <li><a href="#getSslSession()" tabindex="0">getSslSession()</a></li>
 <li><a href="#getCertificate()" tabindex="0">getCertificate()</a></li>
 <li><a href="#hasFormBody()" tabindex="0">hasFormBody()</a></li>
 <li><a href="#getRawFormFields()" tabindex="0">getRawFormFields()</a></li>
+<li><a href="#getRawFormFields(io.micronaut.http.body.ByteBody)" tabindex="0">getRawFormFields(ByteBody)</a></li>
+<li><a href="#abortResponse(java.lang.Throwable)" tabindex="0">abortResponse(Throwable)</a></li>
+<li><a href="#discardUnreadBody(java.lang.Runnable)" tabindex="0">discardUnreadBody(Runnable)</a></li>
 <li><a href="#addDisposalResource(java.lang.Runnable)" tabindex="0">addDisposalResource(Runnable)</a></li>
+<li><a href="#setAsyncRequestBodySource(io.micronaut.http.body.AsyncRequestBodySource)" tabindex="0">setAsyncRequestBodySource(AsyncRequestBodySource)</a></li>
+<li><a href="#asyncRequestBody(io.micronaut.http.HttpRequest)" tabindex="0">asyncRequestBody(HttpRequest)</a></li>
 </ol>
 </li>
 </ol>
@@ -118,14 +127,14 @@ loadScripts(document, 'script');</script>
 </dl>
 <dl class="notes">
 <dt>All Implemented Interfaces:</dt>
-<dd><code>io.micronaut.core.attr.AttributeHolder, io.micronaut.core.attr.MutableAttributeHolder, io.micronaut.http.form.FormCapableHttpRequest&lt;B&gt;, io.micronaut.http.HttpMessage&lt;B&gt;, io.micronaut.http.HttpRequest&lt;B&gt;, io.micronaut.http.LifecycleHttpRequest&lt;B&gt;, io.micronaut.http.ServerHttpRequest&lt;B&gt;, <a href="../http/ParsedBodyHolder.html" title="interface in io.micronaut.servlet.http">ParsedBodyHolder</a>&lt;B&gt;, <a href="../http/ServletExchange.html" title="interface in io.micronaut.servlet.http">ServletExchange</a>&lt;jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse&gt;, <a href="../http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a>&lt;jakarta.servlet.http.HttpServletRequest, B&gt;, <a href="../http/StreamedServletMessage.html" title="interface in io.micronaut.servlet.http">StreamedServletMessage</a>&lt;B,<wbr>byte[]&gt;, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/Closeable.html" title="class or interface in java.io" class="external-link">Closeable</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/AutoCloseable.html" title="class or interface in java.lang" class="external-link">AutoCloseable</a>, org.reactivestreams.Publisher&lt;byte[]&gt;</code></dd>
+<dd><code>io.micronaut.core.attr.AttributeHolder, io.micronaut.core.attr.MutableAttributeHolder, io.micronaut.http.body.AsyncRequestBodySource, io.micronaut.http.body.DirectByteBodyAccess, io.micronaut.http.form.FormCapableHttpRequest&lt;B&gt;, io.micronaut.http.HttpMessage&lt;B&gt;, io.micronaut.http.HttpRequest&lt;B&gt;, io.micronaut.http.LifecycleHttpRequest&lt;B&gt;, io.micronaut.http.ServerHttpRequest&lt;B&gt;, <a href="../http/AsyncRequestBodySourceHolder.html" title="interface in io.micronaut.servlet.http">AsyncRequestBodySourceHolder</a>, <a href="../http/ParsedBodyHolder.html" title="interface in io.micronaut.servlet.http">ParsedBodyHolder</a>&lt;B&gt;, <a href="../http/ServletExchange.html" title="interface in io.micronaut.servlet.http">ServletExchange</a>&lt;jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse&gt;, <a href="../http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a>&lt;jakarta.servlet.http.HttpServletRequest, B&gt;, <a href="../http/StreamedServletMessage.html" title="interface in io.micronaut.servlet.http">StreamedServletMessage</a>&lt;B,<wbr>byte[]&gt;, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/Closeable.html" title="class or interface in java.io" class="external-link">Closeable</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/AutoCloseable.html" title="class or interface in java.lang" class="external-link">AutoCloseable</a>, org.reactivestreams.Publisher&lt;byte[]&gt;</code></dd>
 </dl>
 <hr>
 <div class="horizontal-scroll">
 <div class="type-signature"><span class="annotations">@Internal
 </span><span class="modifiers">public final class </span><span class="element-name type-name-label">DefaultServletHttpRequest&lt;B&gt;</span>
 <span class="extends-implements">extends <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>
-implements <a href="../http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a>&lt;jakarta.servlet.http.HttpServletRequest, B&gt;, <a href="../http/ServletExchange.html" title="interface in io.micronaut.servlet.http">ServletExchange</a>&lt;jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse&gt;, <a href="../http/StreamedServletMessage.html" title="interface in io.micronaut.servlet.http">StreamedServletMessage</a>&lt;B,<wbr>byte[]&gt;, io.micronaut.http.ServerHttpRequest&lt;B&gt;, <a href="../http/ParsedBodyHolder.html" title="interface in io.micronaut.servlet.http">ParsedBodyHolder</a>&lt;B&gt;, io.micronaut.http.form.FormCapableHttpRequest&lt;B&gt;</span></div>
+implements <a href="../http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a>&lt;jakarta.servlet.http.HttpServletRequest, B&gt;, <a href="../http/ServletExchange.html" title="interface in io.micronaut.servlet.http">ServletExchange</a>&lt;jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse&gt;, <a href="../http/StreamedServletMessage.html" title="interface in io.micronaut.servlet.http">StreamedServletMessage</a>&lt;B,<wbr>byte[]&gt;, io.micronaut.http.ServerHttpRequest&lt;B&gt;, <a href="../http/ParsedBodyHolder.html" title="interface in io.micronaut.servlet.http">ParsedBodyHolder</a>&lt;B&gt;, io.micronaut.http.form.FormCapableHttpRequest&lt;B&gt;, io.micronaut.http.body.DirectByteBodyAccess, <a href="../http/AsyncRequestBodySourceHolder.html" title="interface in io.micronaut.servlet.http">AsyncRequestBodySourceHolder</a></span></div>
 <div class="block">Implementation of <code>HttpRequest</code> ontop of the Servlet API.</div>
 <dl class="notes">
 <dt>Since:</dt>
@@ -160,66 +169,92 @@ implements <a href="../http/ServletHttpRequest.html" title="interface in io.micr
 <section class="method-summary" id="method-summary">
 <h2>Method Summary</h2>
 <div id="method-summary-table">
-<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">All Methods</button><button id="method-summary-table-tab2" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab2', 3)" class="table-tab">Instance Methods</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">Concrete Methods</button></div>
+<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">All Methods</button><button id="method-summary-table-tab1" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab1', 3)" class="table-tab">Static Methods</button><button id="method-summary-table-tab2" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab2', 3)" class="table-tab">Instance Methods</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">Concrete Methods</button></div>
 <div id="method-summary-table.tabpanel" role="tabpanel" aria-labelledby="method-summary-table-tab0">
 <div class="summary-table three-column-summary">
 <div class="table-header col-first">Modifier and Type</div>
 <div class="table-header col-second">Method</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#addDisposalResource(java.lang.Runnable)" class="member-name-link">addDisposalResource</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Runnable.html" title="class or interface in java.lang" class="external-link">Runnable</a>&nbsp;runnable)</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#abortResponse(java.lang.Throwable)" class="member-name-link">abortResponse</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Throwable.html" title="class or interface in java.lang" class="external-link">Throwable</a>&nbsp;failure)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Drops the connection of a response whose body failed after it was committed, so that the client sees a
+truncated response, not one that looks complete.</div>
+</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#addDisposalResource(java.lang.Runnable)" class="member-name-link">addDisposalResource</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Runnable.html" title="class or interface in java.lang" class="external-link">Runnable</a>&nbsp;runnable)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@Nullable io.micronaut.http.body.AsyncRequestBody</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#asyncRequestBody(io.micronaut.http.HttpRequest)" class="member-name-link">asyncRequestBody</a><wbr>(io.micronaut.http.HttpRequest&lt;?&gt;&nbsp;request)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull io.micronaut.http.body.ByteBody</code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#byteBody()" class="member-name-link">byteBody</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>io.micronaut.http.body.ByteBodyFactory</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#byteBodyFactory()" class="member-name-link">byteBodyFactory</a>()</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>io.micronaut.http.body.ByteBody</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#byteBodyDirect()" class="member-name-link">byteBodyDirect</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#close()" class="member-name-link">close</a>()</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>io.micronaut.http.body.ByteBodyFactory</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#byteBodyFactory()" class="member-name-link">byteBodyFactory</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="../http/ServletHttpResponse.html" title="interface in io.micronaut.servlet.http">ServletHttpResponse</a><wbr>&lt;jakarta.servlet.http.HttpServletResponse, ?&gt;</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#createResponse()" class="member-name-link">createResponse</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#close()" class="member-name-link">close</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="../http/ServletHttpResponse.html" title="interface in io.micronaut.servlet.http">ServletHttpResponse</a><wbr>&lt;jakarta.servlet.http.HttpServletResponse, ?&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#createResponse()" class="member-name-link">createResponse</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Create a new, empty response for this exchange.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#executeAsync(io.micronaut.servlet.http.ServletHttpRequest.AsyncExecutionCallback)" class="member-name-link">executeAsync</a><wbr>(<a href="../http/ServletHttpRequest.AsyncExecutionCallback.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest.AsyncExecutionCallback</a>&nbsp;asyncExecutionCallback)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#discardUnreadBody(java.lang.Runnable)" class="member-name-link">discardUnreadBody</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Runnable.html" title="class or interface in java.lang" class="external-link">Runnable</a>&nbsp;then)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Reads what is left of the body, e.g.</div>
+</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static @Nullable <a href="../http/ServletExchange.html" title="interface in io.micronaut.servlet.http">ServletExchange</a><wbr>&lt;jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#exchangeOf(io.micronaut.http.HttpRequest)" class="member-name-link">exchangeOf</a><wbr>(io.micronaut.http.HttpRequest&lt;?&gt;&nbsp;request)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#executeAsync(io.micronaut.servlet.http.ServletHttpRequest.AsyncExecutionCallback)" class="member-name-link">executeAsync</a><wbr>(<a href="../http/ServletHttpRequest.AsyncExecutionCallback.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest.AsyncExecutionCallback</a>&nbsp;asyncExecutionCallback)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Causes the container to dispatch a thread, possibly from a managed
 thread pool, to run the specified <a href="../http/ServletHttpRequest.AsyncExecutionCallback.html" title="interface in io.micronaut.servlet.http"><code>ServletHttpRequest.AsyncExecutionCallback</code></a>.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull io.micronaut.core.convert.value.MutableConvertibleValues<wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&gt;</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getAttributes()" class="member-name-link">getAttributes</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;<a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getBody()" class="member-name-link">getBody</a>()</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull io.micronaut.core.convert.value.MutableConvertibleValues<wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getAttributes()" class="member-name-link">getAttributes</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>&lt;T&gt;&nbsp;@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;T&gt;</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getBody(io.micronaut.core.type.Argument)" class="member-name-link">getBody</a><wbr>(@NonNull io.micronaut.core.type.Argument&lt;T&gt;&nbsp;arg)</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;<a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getBody()" class="member-name-link">getBody</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/cert/Certificate.html" title="class or interface in java.security.cert" class="external-link">Certificate</a>&gt;</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getCertificate()" class="member-name-link">getCertificate</a>()</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>&lt;T&gt;&nbsp;@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;T&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getBody(io.micronaut.core.type.Argument)" class="member-name-link">getBody</a><wbr>(@NonNull io.micronaut.core.type.Argument&lt;T&gt;&nbsp;arg)</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/charset/Charset.html" title="class or interface in java.nio.charset" class="external-link">Charset</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getCharacterEncoding()" class="member-name-link">getCharacterEncoding</a>()</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/cert/Certificate.html" title="class or interface in java.security.cert" class="external-link">Certificate</a>&gt;</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getCertificate()" class="member-name-link">getCertificate</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>long</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getContentLength()" class="member-name-link">getContentLength</a>()</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/charset/Charset.html" title="class or interface in java.nio.charset" class="external-link">Charset</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getCharacterEncoding()" class="member-name-link">getCharacterEncoding</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;io.micronaut.http.MediaType&gt;</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getContentType()" class="member-name-link">getContentType</a>()</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>long</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getContentLength()" class="member-name-link">getContentLength</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getContextPath()" class="member-name-link">getContextPath</a>()</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;io.micronaut.http.MediaType&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getContentType()" class="member-name-link">getContentType</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>io.micronaut.core.convert.ConversionService</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getConversionService()" class="member-name-link">getConversionService</a>()</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getContextPath()" class="member-name-link">getContextPath</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull io.micronaut.http.cookie.Cookies</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getCookies()" class="member-name-link">getCookies</a>()</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>io.micronaut.core.convert.ConversionService</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getConversionService()" class="member-name-link">getConversionService</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull io.micronaut.http.HttpHeaders</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull io.micronaut.http.cookie.Cookies</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getCookies()" class="member-name-link">getCookies</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getFormValues(java.lang.String)" class="member-name-link">getFormValues</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;name)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">The values of a text field of the form of the body, in their order: neither those of the query, nor those a
+filter added to the parameters.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull io.micronaut.http.MutableHttpHeaders</code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getHeaders()" class="member-name-link">getHeaders</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>io.micronaut.http.HttpVersion</code></div>
@@ -242,51 +277,57 @@ thread pool, to run the specified <a href="../http/ServletHttpRequest.AsyncExecu
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>jakarta.servlet.http.HttpServletRequest</code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getNativeRequest()" class="member-name-link">getNativeRequest</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull io.micronaut.http.HttpParameters</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull io.micronaut.http.MutableHttpParameters</code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getParameters()" class="member-name-link">getParameters</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>org.reactivestreams.Publisher<wbr>&lt;io.micronaut.http.multipart.RawFormField&gt;</code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getRawFormFields()" class="member-name-link">getRawFormFields</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/BufferedReader.html" title="class or interface in java.io" class="external-link">BufferedReader</a></code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getReader()" class="member-name-link">getReader</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>org.reactivestreams.Publisher<wbr>&lt;io.micronaut.http.multipart.RawFormField&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getRawFormFields(io.micronaut.http.body.ByteBody)" class="member-name-link">getRawFormFields</a><wbr>(io.micronaut.http.body.ByteBody&nbsp;byteBody)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/BufferedReader.html" title="class or interface in java.io" class="external-link">BufferedReader</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getReader()" class="member-name-link">getReader</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Returns a <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/BufferedReader.html" title="class or interface in java.io" class="external-link"><code>BufferedReader</code></a> that can be used to read the text body of this HTTP request.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/net/InetSocketAddress.html" title="class or interface in java.net" class="external-link">InetSocketAddress</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getRemoteAddress()" class="member-name-link">getRemoteAddress</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="../http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a><wbr>&lt;jakarta.servlet.http.HttpServletRequest, ? super <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&gt;</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getRequest()" class="member-name-link">getRequest</a>()</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/net/InetSocketAddress.html" title="class or interface in java.net" class="external-link">InetSocketAddress</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getRemoteAddress()" class="member-name-link">getRemoteAddress</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="../http/ServletHttpResponse.html" title="interface in io.micronaut.servlet.http">ServletHttpResponse</a><wbr>&lt;jakarta.servlet.http.HttpServletResponse, ?&gt;</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getResponse()" class="member-name-link">getResponse</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="../http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a><wbr>&lt;jakarta.servlet.http.HttpServletRequest, ? super <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&gt;</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getRequest()" class="member-name-link">getRequest</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="../http/ServletHttpResponse.html" title="interface in io.micronaut.servlet.http">ServletHttpResponse</a><wbr>&lt;jakarta.servlet.http.HttpServletResponse, ?&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getResponse()" class="member-name-link">getResponse</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Get the current response, the last response created by <a href="../http/ServletExchange.html#createResponse()"><code>ServletExchange.createResponse()</code></a>.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/net/InetSocketAddress.html" title="class or interface in java.net" class="external-link">InetSocketAddress</a></code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getServerAddress()" class="member-name-link">getServerAddress</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getServerName()" class="member-name-link">getServerName</a>()</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/net/InetSocketAddress.html" title="class or interface in java.net" class="external-link">InetSocketAddress</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getServerAddress()" class="member-name-link">getServerAddress</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLSession.html" title="class or interface in javax.net.ssl" class="external-link">SSLSession</a>&gt;</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getSslSession()" class="member-name-link">getSslSession</a>()</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getServerName()" class="member-name-link">getServerName</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/net/URI.html" title="class or interface in java.net" class="external-link">URI</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getUri()" class="member-name-link">getUri</a>()</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLSession.html" title="class or interface in javax.net.ssl" class="external-link">SSLSession</a>&gt;</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getSslSession()" class="member-name-link">getSslSession</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/Principal.html" title="class or interface in java.security" class="external-link">Principal</a>&gt;</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getUserPrincipal()" class="member-name-link">getUserPrincipal</a>()</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/net/URI.html" title="class or interface in java.net" class="external-link">URI</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getUri()" class="member-name-link">getUri</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#hasFormBody()" class="member-name-link">hasFormBody</a>()</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/Principal.html" title="class or interface in java.security" class="external-link">Principal</a>&gt;</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getUserPrincipal()" class="member-name-link">getUserPrincipal</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#isAsyncSupported()" class="member-name-link">isAsyncSupported</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#hasFormBody()" class="member-name-link">hasFormBody</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#isAsyncSupported()" class="member-name-link">isAsyncSupported</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Checks if this request supports asynchronous operation.</div>
 </div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#isBodyStreamOpened()" class="member-name-link">isBodyStreamOpened</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#isSecure()" class="member-name-link">isSecure</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
@@ -294,13 +335,16 @@ thread pool, to run the specified <a href="../http/ServletHttpRequest.AsyncExecu
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#mutate()" class="member-name-link">mutate</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#setParsedBody(B)" class="member-name-link">setParsedBody</a><wbr>(<a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&nbsp;body)</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#setAsyncRequestBodySource(io.micronaut.http.body.AsyncRequestBodySource)" class="member-name-link">setAsyncRequestBodySource</a><wbr>(@Nullable io.micronaut.http.body.AsyncRequestBodySource&nbsp;source)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#setParsedBody(B)" class="member-name-link">setParsedBody</a><wbr>(<a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&nbsp;body)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Set the parsed body.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#subscribe(org.reactivestreams.Subscriber)" class="member-name-link">subscribe</a><wbr>(org.reactivestreams.Subscriber&lt;? super byte[]&gt;&nbsp;s)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#subscribe(org.reactivestreams.Subscriber)" class="member-name-link">subscribe</a><wbr>(org.reactivestreams.Subscriber&lt;? super byte[]&gt;&nbsp;s)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 </div>
 </div>
 </div>
@@ -311,6 +355,9 @@ thread pool, to run the specified <a href="../http/ServletHttpRequest.AsyncExecu
 <h3 id="methods-inherited-from-class-io.micronaut.core.attr.AttributeHolder">Methods inherited from interface&nbsp;io.micronaut.core.attr.AttributeHolder</h3>
 <code>getAttribute, getAttribute</code></div>
 <div class="inherited-list">
+<h3 id="methods-inherited-from-class-io.micronaut.http.form.FormCapableHttpRequest">Methods inherited from interface&nbsp;io.micronaut.http.form.FormCapableHttpRequest</h3>
+<code>getEncodedFormFields</code></div>
+<div class="inherited-list">
 <h3 id="methods-inherited-from-class-io.micronaut.http.HttpMessage">Methods inherited from interface&nbsp;io.micronaut.http.HttpMessage</h3>
 <code>getBody, getBody, getBodyWriter</code></div>
 <div class="inherited-list">
@@ -319,6 +366,9 @@ thread pool, to run the specified <a href="../http/ServletHttpRequest.AsyncExecu
 <div class="inherited-list">
 <h3 id="methods-inherited-from-class-io.micronaut.core.attr.MutableAttributeHolder">Methods inherited from interface&nbsp;io.micronaut.core.attr.MutableAttributeHolder</h3>
 <code>removeAttribute</code></div>
+<div class="inherited-list">
+<h3 id="methods-inherited-from-class-io.micronaut.http.ServerHttpRequest">Methods inherited from interface&nbsp;io.micronaut.http.ServerHttpRequest</h3>
+<code>getListenerAddress, whenAbandoned, whenResponseCompleted</code></div>
 </section>
 </li>
 </ul>
@@ -390,6 +440,19 @@ After the execution is complete <a href="../http/ServletHttpRequest.AsyncExecuti
 <dd><code><a href="../http/ServletHttpRequest.html#executeAsync(io.micronaut.servlet.http.ServletHttpRequest.AsyncExecutionCallback)">executeAsync</a></code>&nbsp;in interface&nbsp;<code><a href="../http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a>&lt;jakarta.servlet.http.HttpServletRequest, <a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</code></dd>
 <dt>Parameters:</dt>
 <dd><code>asyncExecutionCallback</code> - The response publisher</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="isBodyStreamOpened()">
+<h3>isBodyStreamOpened</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="annotations">@Internal
+</span><span class="modifiers">public</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">isBodyStreamOpened</span>()</div>
+<dl class="notes">
+<dt>Returns:</dt>
+<dd>Whether the byte body opened the input stream of the container, which cannot parse the form then</dd>
 </dl>
 </div>
 </section>
@@ -600,10 +663,29 @@ This method is typically used to read binary data. If the body is text, the
 <section class="detail" id="getParameters()">
 <h3>getParameters</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">@NonNull io.micronaut.http.HttpParameters</span>&nbsp;<span class="element-name">getParameters</span>()</div>
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">@NonNull io.micronaut.http.MutableHttpParameters</span>&nbsp;<span class="element-name">getParameters</span>()</div>
 <dl class="notes">
 <dt>Specified by:</dt>
 <dd><code>getParameters</code>&nbsp;in interface&nbsp;<code>io.micronaut.http.HttpRequest&lt;<a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</code></dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="getFormValues(java.lang.String)">
+<h3>getFormValues</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">@Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&gt;</span>&nbsp;<span class="element-name">getFormValues</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;name)</span></div>
+<div class="block"><span class="description-from-type-label">Description copied from interface:&nbsp;<code><a href="../http/ServletHttpRequest.html#getFormValues(java.lang.String)">ServletHttpRequest</a></code></span></div>
+<div class="block">The values of a text field of the form of the body, in their order: neither those of the query, nor those a
+filter added to the parameters.</div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code><a href="../http/ServletHttpRequest.html#getFormValues(java.lang.String)">getFormValues</a></code>&nbsp;in interface&nbsp;<code><a href="../http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a>&lt;jakarta.servlet.http.HttpServletRequest, <a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</code></dd>
+<dt>Parameters:</dt>
+<dd><code>name</code> - The name of the field</dd>
+<dt>Returns:</dt>
+<dd>The values, or <code>null</code> if the request does not tell the fields of its form apart</dd>
 </dl>
 </div>
 </section>
@@ -660,7 +742,7 @@ This method is typically used to read binary data. If the body is text, the
 <section class="detail" id="getHeaders()">
 <h3>getHeaders</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">@NonNull io.micronaut.http.HttpHeaders</span>&nbsp;<span class="element-name">getHeaders</span>()</div>
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">@NonNull io.micronaut.http.MutableHttpHeaders</span>&nbsp;<span class="element-name">getHeaders</span>()</div>
 <dl class="notes">
 <dt>Specified by:</dt>
 <dd><code>getHeaders</code>&nbsp;in interface&nbsp;<code>io.micronaut.http.HttpMessage&lt;<a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</code></dd>
@@ -701,10 +783,26 @@ This method is typically used to read binary data. If the body is text, the
 </section>
 </li>
 <li>
+<section class="detail" id="exchangeOf(io.micronaut.http.HttpRequest)">
+<h3>exchangeOf</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="annotations">@Internal
+</span><span class="modifiers">public static</span>&nbsp;<span class="return-type">@Nullable <a href="../http/ServletExchange.html" title="interface in io.micronaut.servlet.http">ServletExchange</a>&lt;jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse&gt;</span>&nbsp;<span class="element-name">exchangeOf</span><wbr><span class="parameters">(io.micronaut.http.HttpRequest&lt;?&gt;&nbsp;request)</span></div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>request</code> - A request a route is bound from</dd>
+<dt>Returns:</dt>
+<dd>The exchange of the servlet request behind it, which is the request itself or, for the mutable view
+a filter continued with, the request it is a view of</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
 <section class="detail" id="getBody()">
 <h3>getBody</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">@NonNull <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a>&lt;<a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</span>&nbsp;<span class="element-name">getBody</span>()</div>
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a>&lt;<a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</span>&nbsp;<span class="element-name">getBody</span>()</div>
 <dl class="notes">
 <dt>Specified by:</dt>
 <dd><code>getBody</code>&nbsp;in interface&nbsp;<code>io.micronaut.http.HttpMessage&lt;<a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</code></dd>
@@ -780,6 +878,18 @@ is fully backed by the servlet container response, meaning it can access
 <dl class="notes">
 <dt>Specified by:</dt>
 <dd><code>byteBody</code>&nbsp;in interface&nbsp;<code>io.micronaut.http.ServerHttpRequest&lt;<a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</code></dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="byteBodyDirect()">
+<h3>byteBodyDirect</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">io.micronaut.http.body.ByteBody</span>&nbsp;<span class="element-name">byteBodyDirect</span>()</div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code>byteBodyDirect</code>&nbsp;in interface&nbsp;<code>io.micronaut.http.body.DirectByteBodyAccess</code></dd>
 </dl>
 </div>
 </section>
@@ -861,6 +971,55 @@ is fully backed by the servlet container response, meaning it can access
 </section>
 </li>
 <li>
+<section class="detail" id="getRawFormFields(io.micronaut.http.body.ByteBody)">
+<h3>getRawFormFields</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">org.reactivestreams.Publisher&lt;io.micronaut.http.multipart.RawFormField&gt;</span>&nbsp;<span class="element-name">getRawFormFields</span><wbr><span class="parameters">(io.micronaut.http.body.ByteBody&nbsp;byteBody)</span></div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code>getRawFormFields</code>&nbsp;in interface&nbsp;<code>io.micronaut.http.form.FormCapableHttpRequest&lt;<a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</code></dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="abortResponse(java.lang.Throwable)">
+<h3>abortResponse</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">abortResponse</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Throwable.html" title="class or interface in java.lang" class="external-link">Throwable</a>&nbsp;failure)</span></div>
+<div class="block"><span class="description-from-type-label">Description copied from interface:&nbsp;<code><a href="../http/ServletHttpRequest.html#abortResponse(java.lang.Throwable)">ServletHttpRequest</a></code></span></div>
+<div class="block">Drops the connection of a response whose body failed after it was committed, so that the client sees a
+truncated response, not one that looks complete.</div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code><a href="../http/ServletHttpRequest.html#abortResponse(java.lang.Throwable)">abortResponse</a></code>&nbsp;in interface&nbsp;<code><a href="../http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a>&lt;jakarta.servlet.http.HttpServletRequest, <a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</code></dd>
+<dt>Parameters:</dt>
+<dd><code>failure</code> - The failure of the body</dd>
+<dt>Returns:</dt>
+<dd>Whether the connection was dropped</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="discardUnreadBody(java.lang.Runnable)">
+<h3>discardUnreadBody</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">discardUnreadBody</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Runnable.html" title="class or interface in java.lang" class="external-link">Runnable</a>&nbsp;then)</span></div>
+<div class="block"><span class="description-from-type-label">Description copied from interface:&nbsp;<code><a href="../http/ServletHttpRequest.html#discardUnreadBody(java.lang.Runnable)">ServletHttpRequest</a></code></span></div>
+<div class="block">Reads what is left of the body, e.g. the body a route did not read, and drops it, then runs the
+callback: the response then completes without the container dropping the connection while the client is
+still sending, like the Netty server.</div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code><a href="../http/ServletHttpRequest.html#discardUnreadBody(java.lang.Runnable)">discardUnreadBody</a></code>&nbsp;in interface&nbsp;<code><a href="../http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a>&lt;jakarta.servlet.http.HttpServletRequest, <a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</code></dd>
+<dt>Parameters:</dt>
+<dd><code>then</code> - Runs once the body is read, at once if there is nothing to read</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
 <section class="detail" id="addDisposalResource(java.lang.Runnable)">
 <h3>addDisposalResource</h3>
 <div class="horizontal-scroll">
@@ -868,6 +1027,32 @@ is fully backed by the servlet container response, meaning it can access
 <dl class="notes">
 <dt>Specified by:</dt>
 <dd><code>addDisposalResource</code>&nbsp;in interface&nbsp;<code>io.micronaut.http.LifecycleHttpRequest&lt;<a href="#type-param-B" title="type parameter in DefaultServletHttpRequest">B</a>&gt;</code></dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="setAsyncRequestBodySource(io.micronaut.http.body.AsyncRequestBodySource)">
+<h3>setAsyncRequestBodySource</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">setAsyncRequestBodySource</span><wbr><span class="parameters">(@Nullable io.micronaut.http.body.AsyncRequestBodySource&nbsp;source)</span></div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code><a href="../http/AsyncRequestBodySourceHolder.html#setAsyncRequestBodySource(io.micronaut.http.body.AsyncRequestBodySource)">setAsyncRequestBodySource</a></code>&nbsp;in interface&nbsp;<code><a href="../http/AsyncRequestBodySourceHolder.html" title="interface in io.micronaut.servlet.http">AsyncRequestBodySourceHolder</a></code></dd>
+<dt>Parameters:</dt>
+<dd><code>source</code> - The source of the bodies of the request</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="asyncRequestBody(io.micronaut.http.HttpRequest)">
+<h3>asyncRequestBody</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">@Nullable io.micronaut.http.body.AsyncRequestBody</span>&nbsp;<span class="element-name">asyncRequestBody</span><wbr><span class="parameters">(io.micronaut.http.HttpRequest&lt;?&gt;&nbsp;request)</span></div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code>asyncRequestBody</code>&nbsp;in interface&nbsp;<code>io.micronaut.http.body.AsyncRequestBodySource</code></dd>
 </dl>
 </div>
 </section>

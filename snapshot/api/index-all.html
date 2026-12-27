@@ -53,6 +53,17 @@ loadScripts(document, 'script');</script>
 <a href="#I:A">A</a>&nbsp;<a href="#I:B">B</a>&nbsp;<a href="#I:C">C</a>&nbsp;<a href="#I:D">D</a>&nbsp;<a href="#I:E">E</a>&nbsp;<a href="#I:F">F</a>&nbsp;<a href="#I:G">G</a>&nbsp;<a href="#I:H">H</a>&nbsp;<a href="#I:I">I</a>&nbsp;<a href="#I:J">J</a>&nbsp;<a href="#I:L">L</a>&nbsp;<a href="#I:M">M</a>&nbsp;<a href="#I:N">N</a>&nbsp;<a href="#I:O">O</a>&nbsp;<a href="#I:P">P</a>&nbsp;<a href="#I:Q">Q</a>&nbsp;<a href="#I:R">R</a>&nbsp;<a href="#I:S">S</a>&nbsp;<a href="#I:T">T</a>&nbsp;<a href="#I:U">U</a>&nbsp;<a href="#I:V">V</a>&nbsp;<a href="#I:W">W</a>&nbsp;<br><a href="allclasses-index.html">All&nbsp;Classes&nbsp;and&nbsp;Interfaces</a><span class="vertical-separator">|</span><a href="allpackages-index.html">All&nbsp;Packages</a><span class="vertical-separator">|</span><a href="constant-values.html">Constant&nbsp;Field&nbsp;Values</a><span class="vertical-separator">|</span><a href="serialized-form.html">Serialized&nbsp;Form</a>
 <h2 class="title" id="I:A">A</h2>
 <dl class="index">
+<dt><a href="io/micronaut/servlet/engine/ServletConnectionAborter.html#abort(jakarta.servlet.http.HttpServletRequest,jakarta.servlet.http.HttpServletResponse,java.lang.Throwable)" class="member-name-link">abort(HttpServletRequest, HttpServletResponse, Throwable)</a> - Method in interface io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletConnectionAborter.html" title="interface in io.micronaut.servlet.engine">ServletConnectionAborter</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html#abortResponse(java.lang.Throwable)" class="member-name-link">abortResponse(Throwable)</a> - Method in class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html" title="class in io.micronaut.http.poja.apache">ApacheServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#abortResponse(java.lang.Throwable)" class="member-name-link">abortResponse(Throwable)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/ServletHttpRequest.html#abortResponse(java.lang.Throwable)" class="member-name-link">abortResponse(Throwable)</a> - Method in interface io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a></dt>
+<dd>
+<div class="block">Drops the connection of a response whose body failed after it was committed, so that the client sees a
+truncated response, not one that looks complete.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/http/encoders/AbstractFileEncoder.html" class="type-name-link" title="class in io.micronaut.servlet.http.encoders">AbstractFileEncoder&lt;T&gt;</a> - Class in <a href="io/micronaut/servlet/http/encoders/package-summary.html">io.micronaut.servlet.http.encoders</a></dt>
 <dd>
 <div class="deprecation-block"><span class="deprecated-label">Deprecated, for removal: This API element is subject to removal in a future version.</span>
@@ -91,6 +102,10 @@ server and the client side.</div>
 <div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
 <div class="block">Default constructor.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketHandshake.html#accept(java.lang.String)" class="member-name-link">accept(String)</a> - Static method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketHandshake.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketHandshake</a></dt>
+<dd>
+<div class="block">The <code>Sec-WebSocket-Accept</code> answering a key.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/jetty/JettyConfiguration.JettyRequestLog.html#ACCESS_LOG" class="member-name-link">ACCESS_LOG</a> - Static variable in class io.micronaut.servlet.jetty.<a href="io/micronaut/servlet/jetty/JettyConfiguration.JettyRequestLog.html" title="class in io.micronaut.servlet.jetty">JettyConfiguration.JettyRequestLog</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/tomcat/TomcatConfiguration.AccessLogConfiguration.html#%3Cinit%3E()" class="member-name-link">AccessLogConfiguration()</a> - Constructor for class io.micronaut.servlet.tomcat.<a href="io/micronaut/servlet/tomcat/TomcatConfiguration.AccessLogConfiguration.html" title="class in io.micronaut.servlet.tomcat">TomcatConfiguration.AccessLogConfiguration</a></dt>
@@ -105,11 +120,22 @@ server and the client side.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/util/MultiValuesQueryParameters.html#add(java.lang.CharSequence,java.util.List)" class="member-name-link">add(CharSequence, List)</a> - Method in record class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/MultiValuesQueryParameters.html" title="class in io.micronaut.http.poja.util">MultiValuesQueryParameters</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#addDisposalResource(java.lang.Runnable)" class="member-name-link">addDisposalResource(Runnable)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#addDisposalResource(java.lang.Runnable)" class="member-name-link">addDisposalResource(Runnable)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#addEndpoint(jakarta.websocket.server.ServerEndpointConfig)" class="member-name-link">addEndpoint(ServerEndpointConfig)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#addEndpoint(java.lang.Class)" class="member-name-link">addEndpoint(Class)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/initializer/MicronautServletInitializer.html#addMicronautServletMapping(java.lang.String)" class="member-name-link">addMicronautServletMapping(String)</a> - Method in class io.micronaut.servlet.engine.initializer.<a href="io/micronaut/servlet/engine/initializer/MicronautServletInitializer.html" title="class in io.micronaut.servlet.engine.initializer">MicronautServletInitializer</a></dt>
 <dd>
 <div class="block">Adds an additional mapping for the micronaut servlet.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/ServletBinderRegistry.html#addUnmatchedRequestArgumentBinder(io.micronaut.http.bind.binders.RequestArgumentBinder)" class="member-name-link">addUnmatchedRequestArgumentBinder(RequestArgumentBinder)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletBinderRegistry.html" title="class in io.micronaut.servlet.http">ServletBinderRegistry</a></dt>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+<div class="block">Adds a binder for the arguments without annotation that no other binder takes.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/annotation/processor/WebFilterMapper.html#annotationType()" class="member-name-link">annotationType()</a> - Method in class io.micronaut.servlet.annotation.processor.<a href="io/micronaut/servlet/annotation/processor/WebFilterMapper.html" title="class in io.micronaut.servlet.annotation.processor">WebFilterMapper</a></dt>
 <dd>&nbsp;</dd>
@@ -167,6 +193,15 @@ server and the client side.</div>
 <dd>
 <div class="block">Create an Apache-based request with the default line and header limits and no body size limit.</div>
 </dd>
+<dt><a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html#%3Cinit%3E(java.io.InputStream,io.micronaut.http.poja.apache.ApacheResponseContext,org.apache.hc.core5.http.io.SessionInputBuffer,io.micronaut.core.convert.ConversionService,io.micronaut.http.body.MessageBodyHandlerRegistry,java.util.concurrent.ExecutorService,io.micronaut.core.io.buffer.ByteBufferFactory,io.micronaut.http.poja.PojaConnection,io.micronaut.http.body.stream.BodySizeLimits)" class="member-name-link">ApacheServletHttpRequest(InputStream, ApacheResponseContext, SessionInputBuffer, ConversionService, MessageBodyHandlerRegistry, ExecutorService, ByteBufferFactory, PojaConnection, BodySizeLimits)</a> - Constructor for class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html" title="class in io.micronaut.http.poja.apache">ApacheServletHttpRequest</a></dt>
+<dd>
+<div class="block">Create an Apache-based request, on a connection whose addresses are known, applying the server's body size limits.</div>
+</dd>
+<dt><a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html#%3Cinit%3E(java.io.InputStream,io.micronaut.http.poja.apache.ApacheResponseContext,org.apache.hc.core5.http.io.SessionInputBuffer,io.micronaut.core.convert.ConversionService,io.micronaut.http.body.MessageBodyHandlerRegistry,java.util.concurrent.ExecutorService,io.micronaut.core.io.buffer.ByteBufferFactory,io.micronaut.http.poja.PojaConnection,io.micronaut.http.body.stream.BodySizeLimits,org.apache.hc.core5.http.config.Http1Config)" class="member-name-link">ApacheServletHttpRequest(InputStream, ApacheResponseContext, SessionInputBuffer, ConversionService, MessageBodyHandlerRegistry, ExecutorService, ByteBufferFactory, PojaConnection, BodySizeLimits, Http1Config)</a> - Constructor for class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html" title="class in io.micronaut.http.poja.apache">ApacheServletHttpRequest</a></dt>
+<dd>
+<div class="block">Create an Apache-based request, on a connection whose addresses are known, applying the server's body size
+and HTTP/1.1 parsing limits.</div>
+</dd>
 <dt><a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html#%3Cinit%3E(java.io.InputStream,io.micronaut.http.poja.apache.ApacheResponseContext,org.apache.hc.core5.http.io.SessionInputBuffer,io.micronaut.core.convert.ConversionService,io.micronaut.http.body.MessageBodyHandlerRegistry,java.util.concurrent.ExecutorService,io.micronaut.core.io.buffer.ByteBufferFactory,org.apache.hc.core5.http.config.Http1Config,long)" class="member-name-link">ApacheServletHttpRequest(InputStream, ApacheResponseContext, SessionInputBuffer, ConversionService, MessageBodyHandlerRegistry, ExecutorService, ByteBufferFactory, Http1Config, long)</a> - Constructor for class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html" title="class in io.micronaut.http.poja.apache">ApacheServletHttpRequest</a></dt>
 <dd>
 <div class="block">Create an Apache-based request.</div>
@@ -198,6 +233,16 @@ declares is left to the container.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html#asNioBuffer(int,int)" class="member-name-link">asNioBuffer(int, int)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#asyncRequestBody(io.micronaut.http.HttpRequest)" class="member-name-link">asyncRequestBody(HttpRequest)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#asyncRequestBody(io.micronaut.http.HttpRequest)" class="member-name-link">asyncRequestBody(HttpRequest)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/AsyncRequestBodySourceHolder.html" class="type-name-link" title="interface in io.micronaut.servlet.http">AsyncRequestBodySourceHolder</a> - Interface in <a href="io/micronaut/servlet/http/package-summary.html">io.micronaut.servlet.http</a></dt>
+<dd>
+<div class="block">A request that gives the <code>AsyncRequestBody</code> of
+<code>AsyncRequestBody.of(io.micronaut.http.HttpRequest)</code>, from the source the
+<a href="io/micronaut/servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http"><code>ServletHttpHandler</code></a> sets when it receives the request.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/api/annotation/ServletBean.html#asyncSupported()" class="member-name-link">asyncSupported()</a> - Element in annotation interface io.micronaut.servlet.api.annotation.<a href="io/micronaut/servlet/api/annotation/ServletBean.html" title="annotation interface in io.micronaut.servlet.api.annotation">ServletBean</a></dt>
 <dd>
 <div class="block">Declares whether the servlet supports asynchronous operation mode.</div>
@@ -208,8 +253,14 @@ declares is left to the container.</div>
 </dd>
 <dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#attributes" class="member-name-link">attributes</a> - Variable in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.WebSocketUpgrade.html#AUTO" class="member-name-link">AUTO</a> - Enum constant in enum class io.micronaut.servlet.http.server.jdk.<a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.WebSocketUpgrade.html" title="enum class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.WebSocketUpgrade</a></dt>
+<dd>
+<div class="block">When the <code>com.sun.net.httpserver</code> provider is known to support it.</div>
+</dd>
 <dt><a href="io/micronaut/http/poja/util/LimitingInputStream.html#available()" class="member-name-link">available()</a> - Method in class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/LimitingInputStream.html" title="class in io.micronaut.http.poja.util">LimitingInputStream</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ServletHttpHandler.html#awaitIdle()" class="member-name-link">awaitIdle()</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a></dt>
 <dd>
 <div class="block">Waits for every active request to terminate.</div>
@@ -230,18 +281,34 @@ declares is left to the container.</div>
 <dt><a href="io/micronaut/servlet/engine/bind/ServletResponseBinder.html#bind(io.micronaut.core.convert.ArgumentConversionContext,io.micronaut.http.HttpRequest)" class="member-name-link">bind(ArgumentConversionContext, HttpRequest)</a> - Method in class io.micronaut.servlet.engine.bind.<a href="io/micronaut/servlet/engine/bind/ServletResponseBinder.html" title="class in io.micronaut.servlet.engine.bind">ServletResponseBinder</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/bind/ServletPartBinder.html#bind(io.micronaut.core.convert.ArgumentConversionContext,io.micronaut.http.HttpRequest)" class="member-name-link">bind(ArgumentConversionContext, HttpRequest)</a> - Method in class io.micronaut.servlet.engine.bind.<a href="io/micronaut/servlet/engine/bind/ServletPartBinder.html" title="class in io.micronaut.servlet.engine.bind">ServletPartBinder</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ServletBodyBinder.html#bind(io.micronaut.core.convert.ArgumentConversionContext,io.micronaut.http.HttpRequest)" class="member-name-link">bind(ArgumentConversionContext, HttpRequest)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletBodyBinder.html" title="class in io.micronaut.servlet.http">ServletBodyBinder</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html#bindBodyPart(io.micronaut.core.convert.ArgumentConversionContext,io.micronaut.http.HttpRequest,java.lang.String)" class="member-name-link">bindBodyPart(ArgumentConversionContext, HttpRequest, String)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html" title="class in io.micronaut.servlet.http">ServletServerBodyAnnotationBinder</a></dt>
+<dd>
+<div class="block">Every value of a field of a form for a collection, e.g.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSupport.html#binderRegistry()" class="member-name-link">binderRegistry()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSupport.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSupport</a></dt>
 <dd>&nbsp;</dd>
-<dt><a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html#body(T)" class="member-name-link">body(T)</a> - Method in class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html" title="class in io.micronaut.http.poja.apache">ApacheServletHttpRequest</a></dt>
+<dt><a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html#bindFullBody(io.micronaut.core.convert.ArgumentConversionContext,io.micronaut.http.HttpRequest)" class="member-name-link">bindFullBody(ArgumentConversionContext, HttpRequest)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html" title="class in io.micronaut.servlet.http">ServletServerBodyAnnotationBinder</a></dt>
+<dd>
+<div class="block">The body of a binding outside the arguments of the route, e.g.</div>
+</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#body(T)" class="member-name-link">body(T)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html#body(T)" class="member-name-link">body(T)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpResponse</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/BodyBuilder.html" class="type-name-link" title="interface in io.micronaut.servlet.http">BodyBuilder</a> - Interface in <a href="io/micronaut/servlet/http/package-summary.html">io.micronaut.servlet.http</a></dt>
 <dd>
 <div class="block">API to Read the Body of an HTTP Request where the body is supplied as an InputStream.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html#bodyOf(io.micronaut.http.HttpRequest)" class="member-name-link">bodyOf(HttpRequest)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html" title="class in io.micronaut.servlet.http">ServletServerBodyAnnotationBinder</a></dt>
+<dd>
+<div class="block">The server request whose bytes are the body, unless a filter set the body.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/http/ServletHttpHandler.html#bodySizeLimits()" class="member-name-link">bodySizeLimits()</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a></dt>
 <dd>
@@ -250,6 +317,14 @@ for runtimes to apply while a request body is read.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketBroadcaster.html#broadcast(T,io.micronaut.http.MediaType,java.util.function.Predicate)" class="member-name-link">broadcast(T, MediaType, Predicate)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketBroadcaster.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketBroadcaster</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/BufferedFormDecoder.html" class="type-name-link" title="class in io.micronaut.servlet.http">BufferedFormDecoder</a> - Class in <a href="io/micronaut/servlet/http/package-summary.html">io.micronaut.servlet.http</a></dt>
+<dd>
+<div class="block">Decodes the fields of a form from bytes that are already buffered, e.g.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html" class="type-name-link" title="class in io.micronaut.servlet.http">BufferedFormDecoder.Field</a> - Record Class in <a href="io/micronaut/servlet/http/package-summary.html">io.micronaut.servlet.http</a></dt>
+<dd>
+<div class="block">A field of the form.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/engine/server/ServletServerFactory.html#build(io.micronaut.http.ssl.SslConfiguration)" class="member-name-link">build(SslConfiguration)</a> - Method in class io.micronaut.servlet.engine.server.<a href="io/micronaut/servlet/engine/server/ServletServerFactory.html" title="class in io.micronaut.servlet.engine.server">ServletServerFactory</a></dt>
 <dd>
 <div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
@@ -273,7 +348,9 @@ for runtimes to apply while a request body is read.</div>
 <dt><a href="io/micronaut/servlet/http/DefaultBodyBuilder.html#buildBody(java.util.concurrent.Callable,io.micronaut.http.HttpRequest)" class="member-name-link">buildBody(Callable, HttpRequest)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/DefaultBodyBuilder.html" title="class in io.micronaut.servlet.http">DefaultBodyBuilder</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ServletBinderRegistry.html#byAnnotation" class="member-name-link">byAnnotation</a> - Variable in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletBinderRegistry.html" title="class in io.micronaut.servlet.http">ServletBinderRegistry</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" class="type-name-link" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer&lt;T&gt;</a> - Class in <a href="io/micronaut/servlet/http/package-summary.html">io.micronaut.servlet.http</a></dt>
 <dd>
 <div class="block">A <code>ByteBuffer</code> implementation that is backed by a byte array.</div>
@@ -292,16 +369,28 @@ for runtimes to apply while a request body is read.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#byteBody()" class="member-name-link">byteBody()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#byteBodyDirect()" class="member-name-link">byteBodyDirect()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#byteBodyDirect()" class="member-name-link">byteBodyDirect()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html#byteBodyFactory()" class="member-name-link">byteBodyFactory()</a> - Method in class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html" title="class in io.micronaut.http.poja.apache">ApacheServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#byteBodyFactory()" class="member-name-link">byteBodyFactory()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ServletBinderRegistry.html#byType" class="member-name-link">byType</a> - Variable in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletBinderRegistry.html" title="class in io.micronaut.servlet.http">ServletBinderRegistry</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</dd>
 </dl>
 <h2 class="title" id="I:C">C</h2>
 <dl class="index">
+<dt><a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html#cacheDecodedBody(io.micronaut.http.HttpRequest,io.micronaut.http.ServerHttpRequest,java.lang.Object)" class="member-name-link">cacheDecodedBody(HttpRequest, ServerHttpRequest, Object)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html" title="class in io.micronaut.servlet.http">ServletServerBodyAnnotationBinder</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html#capacity(int)" class="member-name-link">capacity(int)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/api/ServletAttributes.html#charAt(int)" class="member-name-link">charAt(int)</a> - Method in enum class io.micronaut.servlet.api.<a href="io/micronaut/servlet/api/ServletAttributes.html" title="enum class in io.micronaut.servlet.api">ServletAttributes</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html#checkOrigin(java.lang.String)" class="member-name-link">checkOrigin(String)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerEndpointConfigurator</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/server/ServletStaticResourceConfiguration.html#CLASSPATH_PREFIX" class="member-name-link">CLASSPATH_PREFIX</a> - Static variable in interface io.micronaut.servlet.engine.server.<a href="io/micronaut/servlet/engine/server/ServletStaticResourceConfiguration.html" title="interface in io.micronaut.servlet.engine.server">ServletStaticResourceConfiguration</a></dt>
 <dd>
@@ -316,7 +405,9 @@ for runtimes to apply while a request body is read.</div>
 <dt><a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html#close()" class="member-name-link">close()</a> - Method in class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html" title="class in io.micronaut.http.poja.apache">ApacheServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/util/LimitingInputStream.html#close()" class="member-name-link">close()</a> - Method in class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/LimitingInputStream.html" title="class in io.micronaut.http.poja.util">LimitingInputStream</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#close()" class="member-name-link">close()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ServletExchange.html#close()" class="member-name-link">close()</a> - Method in interface io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletExchange.html" title="interface in io.micronaut.servlet.http">ServletExchange</a></dt>
@@ -327,11 +418,38 @@ for runtimes to apply while a request body is read.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html#close(io.micronaut.websocket.CloseReason)" class="member-name-link">close(CloseReason)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#CLOSE_ABNORMAL" class="member-name-link">CLOSE_ABNORMAL</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">The close code of a connection that ended without a close frame.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#CLOSE_INVALID_PAYLOAD" class="member-name-link">CLOSE_INVALID_PAYLOAD</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">The close code of a text message that is not UTF-8.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#CLOSE_NO_STATUS" class="member-name-link">CLOSE_NO_STATUS</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">The close code a close frame without a payload stands for.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#CLOSE_PROTOCOL_ERROR" class="member-name-link">CLOSE_PROTOCOL_ERROR</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">The close code of a protocol error.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#CLOSE_TOO_BIG" class="member-name-link">CLOSE_TOO_BIG</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">The close code of a message over the size the endpoint accepts.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#closePayload(int,java.lang.String)" class="member-name-link">closePayload(int, String)</a> - Static method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">The payload of a close frame: the code and as much of the reason as fits a control frame,
+cut at a character so that it stays UTF-8.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/websocket/AbstractMicronautEndpoint.html#closeQuietly(jakarta.websocket.Session,io.micronaut.websocket.CloseReason)" class="member-name-link">closeQuietly(Session, CloseReason)</a> - Static method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/AbstractMicronautEndpoint.html" title="class in io.micronaut.servlet.websocket">AbstractMicronautEndpoint</a></dt>
 <dd>
 <div class="block">Closes the container's session, ignoring a failure to do so: the connection is going away
 anyway.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/engine/ServletParts.html#closesConnection(jakarta.servlet.http.HttpServletRequest)" class="member-name-link">closesConnection(HttpServletRequest)</a> - Static method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletParts.html" title="class in io.micronaut.servlet.engine">ServletParts</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html#code()" class="member-name-link">code()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpResponse</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/ServletCookieAdapter.html#compareTo(io.micronaut.http.cookie.Cookie)" class="member-name-link">compareTo(Cookie)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletCookieAdapter.html" title="class in io.micronaut.servlet.engine">ServletCookieAdapter</a></dt>
@@ -378,11 +496,19 @@ anyway.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/jetty/JettyConfiguration.ConnectorConfiguration.html#%3Cinit%3E(java.lang.String,org.eclipse.jetty.server.Server)" class="member-name-link">ConnectorConfiguration(String, Server)</a> - Constructor for class io.micronaut.servlet.jetty.<a href="io/micronaut/servlet/jetty/JettyConfiguration.ConnectorConfiguration.html" title="class in io.micronaut.servlet.jetty">JettyConfiguration.ConnectorConfiguration</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#connectToServer(jakarta.websocket.Endpoint,jakarta.websocket.ClientEndpointConfig,java.net.URI)" class="member-name-link">connectToServer(Endpoint, ClientEndpointConfig, URI)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html#connectToServer(jakarta.websocket.Endpoint,jakarta.websocket.ClientEndpointConfig,java.net.URI)" class="member-name-link">connectToServer(Endpoint, ClientEndpointConfig, URI)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#connectToServer(java.lang.Class,java.net.URI)" class="member-name-link">connectToServer(Class, URI)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html#connectToServer(java.lang.Class,java.net.URI)" class="member-name-link">connectToServer(Class, URI)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#connectToServer(java.lang.Class,jakarta.websocket.ClientEndpointConfig,java.net.URI)" class="member-name-link">connectToServer(Class, ClientEndpointConfig, URI)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html#connectToServer(java.lang.Class,jakarta.websocket.ClientEndpointConfig,java.net.URI)" class="member-name-link">connectToServer(Class, ClientEndpointConfig, URI)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></dt>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#connectToServer(java.lang.Object,java.net.URI)" class="member-name-link">connectToServer(Object, URI)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html#connectToServer(java.lang.Object,java.net.URI)" class="member-name-link">connectToServer(Object, URI)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#consumeBody(java.util.function.Function)" class="member-name-link">consumeBody(Function)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
@@ -393,6 +519,10 @@ anyway.</div>
 <dd>
 <div class="block">The declared encoders the container may instantiate itself, reflectively, for
 <code>RemoteEndpoint#sendObject</code>: those the application has opted into reflection.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html#content()" class="member-name-link">content()</a> - Method in record class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder.Field</a></dt>
+<dd>
+<div class="block">Returns the value of the <a href="./io/micronaut/servlet/http/BufferedFormDecoder.Field.html#param-content"><code>content</code></a> record component.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html#contentLength(long)" class="member-name-link">contentLength(long)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpResponse</a></dt>
 <dd>&nbsp;</dd>
@@ -411,7 +541,9 @@ anyway.</div>
 <dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#conversionService" class="member-name-link">conversionService</a> - Variable in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ServletBodyBinder.html#conversionService" class="member-name-link">conversionService</a> - Variable in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletBodyBinder.html" title="class in io.micronaut.servlet.http">ServletBodyBinder</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSupport.html#conversionService()" class="member-name-link">conversionService()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSupport.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSupport</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#CONVERTIBLE_VALUES_ARGUMENT" class="member-name-link">CONVERTIBLE_VALUES_ARGUMENT</a> - Static variable in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
@@ -439,6 +571,12 @@ anyway.</div>
 </dl>
 <h2 class="title" id="I:D">D</h2>
 <dl class="index">
+<dt><a href="io/micronaut/servlet/http/BufferedFormDecoder.html#decode(io.micronaut.http.MediaType,byte%5B%5D,java.nio.charset.Charset)" class="member-name-link">decode(MediaType, byte[], Charset)</a> - Static method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/BufferedFormDecoder.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder</a></dt>
+<dd>
+<div class="block">Decodes a form without a limit on its fields or files.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/BufferedFormDecoder.html#decode(io.micronaut.http.MediaType,byte%5B%5D,java.nio.charset.Charset,int,long)" class="member-name-link">decode(MediaType, byte[], Charset, int, long)</a> - Static method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/BufferedFormDecoder.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/util/QueryStringDecoder.html#decodeComponent(java.lang.String)" class="member-name-link">decodeComponent(String)</a> - Static method in class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/QueryStringDecoder.html" title="class in io.micronaut.http.poja.util">QueryStringDecoder</a></dt>
 <dd>
 <div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
@@ -448,6 +586,10 @@ anyway.</div>
 <dd>
 <div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
 <div class="block">Decodes a bit of a URL encoded by a browser.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/BufferedFormDecoder.html#decodeComponent(java.lang.String,java.nio.charset.Charset)" class="member-name-link">decodeComponent(String, Charset)</a> - Static method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/BufferedFormDecoder.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder</a></dt>
+<dd>
+<div class="block">Decodes a name or value of a URL-encoded form.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/websocket/JakartaEndpoint.html#decoders()" class="member-name-link">decoders()</a> - Method in record class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/JakartaEndpoint.html" title="class in io.micronaut.servlet.websocket">JakartaEndpoint</a></dt>
 <dd>
@@ -585,9 +727,19 @@ no longer writable.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultMicronautServlet.html#destroy()" class="member-name-link">destroy()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultMicronautServlet.html" title="class in io.micronaut.servlet.engine">DefaultMicronautServlet</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.WebSocketUpgrade.html#DISABLED" class="member-name-link">DISABLED</a> - Enum constant in enum class io.micronaut.servlet.http.server.jdk.<a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.WebSocketUpgrade.html" title="enum class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.WebSocketUpgrade</a></dt>
+<dd>
+<div class="block">Never.</div>
+</dd>
 <dt><a href="io/micronaut/http/poja/apache/ApacheServletConfiguration.html#discardTimeout()" class="member-name-link">discardTimeout()</a> - Method in record class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletConfiguration.html" title="class in io.micronaut.http.poja.apache">ApacheServletConfiguration</a></dt>
 <dd>
 <div class="block">Returns the value of the <a href="./io/micronaut/http/poja/apache/ApacheServletConfiguration.html#param-discardTimeout"><code>discardTimeout</code></a> record component.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#discardUnreadBody(java.lang.Runnable)" class="member-name-link">discardUnreadBody(Runnable)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/ServletHttpRequest.html#discardUnreadBody(java.lang.Runnable)" class="member-name-link">discardUnreadBody(Runnable)</a> - Method in interface io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a></dt>
+<dd>
+<div class="block">Reads what is left of the body, e.g.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/http/server/DiscoveryServerStartedEventPublisher.html" class="type-name-link" title="class in io.micronaut.servlet.http.server">DiscoveryServerStartedEventPublisher</a> - Class in <a href="io/micronaut/servlet/http/server/package-summary.html">io.micronaut.servlet.http.server</a></dt>
 <dd>
@@ -601,9 +753,19 @@ no longer writable.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/engine/ServletCookieAdapter.html#domain(java.lang.String)" class="member-name-link">domain(String)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletCookieAdapter.html" title="class in io.micronaut.servlet.engine">ServletCookieAdapter</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/engine/ServletConnectionAborter.html#dropsUnreadBody(jakarta.servlet.http.HttpServletRequest,jakarta.servlet.http.HttpServletResponse)" class="member-name-link">dropsUnreadBody(HttpServletRequest, HttpServletResponse)</a> - Method in interface io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletConnectionAborter.html" title="interface in io.micronaut.servlet.engine">ServletConnectionAborter</a></dt>
+<dd>
+<div class="block">Whether the container already ended the input of the request and drops what is left of its body itself, e.g.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/engine/ServletConnectionAborter.html#dropsUnreadBody(java.util.List,jakarta.servlet.http.HttpServletRequest,jakarta.servlet.http.HttpServletResponse)" class="member-name-link">dropsUnreadBody(List, HttpServletRequest, HttpServletResponse)</a> - Static method in interface io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletConnectionAborter.html" title="interface in io.micronaut.servlet.engine">ServletConnectionAborter</a></dt>
+<dd>&nbsp;</dd>
 </dl>
 <h2 class="title" id="I:E">E</h2>
 <dl class="index">
+<dt><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.WebSocketUpgrade.html#ENABLED" class="member-name-link">ENABLED</a> - Enum constant in enum class io.micronaut.servlet.http.server.jdk.<a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.WebSocketUpgrade.html" title="enum class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.WebSocketUpgrade</a></dt>
+<dd>
+<div class="block">Whatever the provider.</div>
+</dd>
 <dt><a href="io/micronaut/http/poja/apache/ApacheRuntimeConfiguration.html#ENABLED_PROPERTY" class="member-name-link">ENABLED_PROPERTY</a> - Static variable in class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheRuntimeConfiguration.html" title="class in io.micronaut.http.poja.apache">ApacheRuntimeConfiguration</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.html#ENABLED_PROPERTY" class="member-name-link">ENABLED_PROPERTY</a> - Static variable in class io.micronaut.servlet.http.server.jdk.<a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.html" title="class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration</a></dt>
@@ -669,6 +831,10 @@ implements.</div>
 <dd>
 <div class="block">Indicates whether some other object is "equal to" this one.</div>
 </dd>
+<dt><a href="io/micronaut/http/poja/PojaConnection.html#equals(java.lang.Object)" class="member-name-link">equals(Object)</a> - Method in record class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a></dt>
+<dd>
+<div class="block">Indicates whether some other object is "equal to" this one.</div>
+</dd>
 <dt><a href="io/micronaut/http/poja/util/MultiValueHeaders.html#equals(java.lang.Object)" class="member-name-link">equals(Object)</a> - Method in record class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/MultiValueHeaders.html" title="class in io.micronaut.http.poja.util">MultiValueHeaders</a></dt>
 <dd>
 <div class="block">Indicates whether some other object is "equal to" this one.</div>
@@ -679,6 +845,10 @@ implements.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/engine/ServletCookieAdapter.html#equals(java.lang.Object)" class="member-name-link">equals(Object)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletCookieAdapter.html" title="class in io.micronaut.servlet.engine">ServletCookieAdapter</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html#equals(java.lang.Object)" class="member-name-link">equals(Object)</a> - Method in record class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder.Field</a></dt>
+<dd>
+<div class="block">Indicates whether some other object is "equal to" this one.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/websocket/EncodedMessage.html#equals(java.lang.Object)" class="member-name-link">equals(Object)</a> - Method in record class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/EncodedMessage.html" title="class in io.micronaut.servlet.websocket">EncodedMessage</a></dt>
 <dd>
 <div class="block">Indicates whether some other object is "equal to" this one.</div>
@@ -703,6 +873,8 @@ implements.</div>
 <dd>
 <div class="block">Handle the give native request and response and return the <a href="io/micronaut/servlet/http/ServletExchange.html" title="interface in io.micronaut.servlet.http"><code>ServletExchange</code></a> object.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#exchangeOf(io.micronaut.http.HttpRequest)" class="member-name-link">exchangeOf(HttpRequest)</a> - Static method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#executeAsync(io.micronaut.servlet.http.ServletHttpRequest.AsyncExecutionCallback)" class="member-name-link">executeAsync(ServletHttpRequest.AsyncExecutionCallback)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ServletHttpRequest.html#executeAsync(io.micronaut.servlet.http.ServletHttpRequest.AsyncExecutionCallback)" class="member-name-link">executeAsync(ServletHttpRequest.AsyncExecutionCallback)</a> - Method in interface io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a></dt>
@@ -715,6 +887,10 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 </dl>
 <h2 class="title" id="I:F">F</h2>
 <dl class="index">
+<dt><a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html#%3Cinit%3E(io.micronaut.http.multipart.FormFieldMetadata,byte%5B%5D)" class="member-name-link">Field(FormFieldMetadata, byte[])</a> - Constructor for record class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder.Field</a></dt>
+<dd>
+<div class="block">Creates an instance of a <code>Field</code> record class.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/engine/server/ServletStaticResourceConfiguration.html#FILE_PREFIX" class="member-name-link">FILE_PREFIX</a> - Static variable in interface io.micronaut.servlet.engine.server.<a href="io/micronaut/servlet/engine/server/ServletStaticResourceConfiguration.html" title="interface in io.micronaut.servlet.engine.server">ServletStaticResourceConfiguration</a></dt>
 <dd>
 <div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
@@ -740,9 +916,15 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <div class="block">The name of the filter.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/http/ServletBinderRegistry.html#findArgumentBinder(io.micronaut.core.type.Argument)" class="member-name-link">findArgumentBinder(Argument)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletBinderRegistry.html" title="class in io.micronaut.servlet.http">ServletBinderRegistry</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletCookies.html#findCookie(java.lang.CharSequence)" class="member-name-link">findCookie(CharSequence)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletCookies.html" title="class in io.micronaut.servlet.engine">DefaultServletCookies</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html#formRequest(io.micronaut.http.ServerHttpRequest)" class="member-name-link">formRequest(ServerHttpRequest)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html" title="class in io.micronaut.servlet.http">ServletServerBodyAnnotationBinder</a></dt>
+<dd>
+<div class="block">The servlet request under the views of filters, which decodes the form fields of the bytes given to it, e.g.</div>
+</dd>
 </dl>
 <h2 class="title" id="I:G">G</h2>
 <dl class="index">
@@ -761,6 +943,10 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dt><a href="io/micronaut/servlet/engine/DefaultServletCookies.html#get(java.lang.CharSequence,io.micronaut.core.convert.ArgumentConversionContext)" class="member-name-link">get(CharSequence, ArgumentConversionContext)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletCookies.html" title="class in io.micronaut.servlet.engine">DefaultServletCookies</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html#get(java.lang.CharSequence,io.micronaut.core.convert.ArgumentConversionContext)" class="member-name-link">get(CharSequence, ArgumentConversionContext)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/util/MultiValueHeaders.html#get(java.lang.CharSequence,io.micronaut.core.convert.ArgumentConversionContext,io.micronaut.core.convert.TypeConverter)" class="member-name-link">get(CharSequence, ArgumentConversionContext, TypeConverter)</a> - Method in record class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/MultiValueHeaders.html" title="class in io.micronaut.http.poja.util">MultiValueHeaders</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/util/MultiValuesQueryParameters.html#get(java.lang.CharSequence,io.micronaut.core.convert.ArgumentConversionContext,io.micronaut.core.convert.TypeConverter)" class="member-name-link">get(CharSequence, ArgumentConversionContext, TypeConverter)</a> - Method in record class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/MultiValuesQueryParameters.html" title="class in io.micronaut.http.poja.util">MultiValuesQueryParameters</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletCookies.html#get(java.lang.CharSequence,java.lang.Class)" class="member-name-link">get(CharSequence, Class)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletCookies.html" title="class in io.micronaut.servlet.engine">DefaultServletCookies</a></dt>
 <dd>&nbsp;</dd>
@@ -781,9 +967,13 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dt><a href="io/micronaut/http/poja/util/MultiValuesQueryParameters.html#getAll(java.lang.CharSequence)" class="member-name-link">getAll(CharSequence)</a> - Method in record class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/MultiValuesQueryParameters.html" title="class in io.micronaut.http.poja.util">MultiValuesQueryParameters</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/bind/ServletPartBinder.html#getAnnotationType()" class="member-name-link">getAnnotationType()</a> - Method in class io.micronaut.servlet.engine.bind.<a href="io/micronaut/servlet/engine/bind/ServletPartBinder.html" title="class in io.micronaut.servlet.engine.bind">ServletPartBinder</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ServletBodyBinder.html#getAnnotationType()" class="member-name-link">getAnnotationType()</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletBodyBinder.html" title="class in io.micronaut.servlet.http">ServletBodyBinder</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#getApplicationConfiguration()" class="member-name-link">getApplicationConfiguration()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/test/TestingServerlessEmbeddedApplication.html#getApplicationConfiguration()" class="member-name-link">getApplicationConfiguration()</a> - Method in class io.micronaut.http.poja.test.<a href="io/micronaut/http/poja/test/TestingServerlessEmbeddedApplication.html" title="class in io.micronaut.http.poja.test">TestingServerlessEmbeddedApplication</a></dt>
@@ -826,7 +1016,7 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html#getAttributes()" class="member-name-link">getAttributes()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a></dt>
 <dd>&nbsp;</dd>
-<dt><a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html#getBody()" class="member-name-link">getBody()</a> - Method in class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html" title="class in io.micronaut.http.poja.apache">ApacheServletHttpRequest</a></dt>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#getBody()" class="member-name-link">getBody()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getBody()" class="member-name-link">getBody()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
@@ -852,6 +1042,8 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getCertificate()" class="member-name-link">getCertificate()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getCharacterEncoding()" class="member-name-link">getCharacterEncoding()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketProtocolException.html#getCloseCode()" class="member-name-link">getCloseCode()</a> - Method in exception class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketProtocolException.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketProtocolException</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketConfiguration.html#getCompression()" class="member-name-link">getCompression()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketConfiguration.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketConfiguration</a></dt>
 <dd>&nbsp;</dd>
@@ -887,6 +1079,10 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ServletHttpRequest.html#getContextPath()" class="member-name-link">getContextPath()</a> - Method in interface io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/util/MultiValueHeaders.html#getConversionService()" class="member-name-link">getConversionService()</a> - Method in record class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/MultiValueHeaders.html" title="class in io.micronaut.http.poja.util">MultiValueHeaders</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/util/MultiValuesQueryParameters.html#getConversionService()" class="member-name-link">getConversionService()</a> - Method in record class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/MultiValuesQueryParameters.html" title="class in io.micronaut.http.poja.util">MultiValuesQueryParameters</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getConversionService()" class="member-name-link">getConversionService()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/ServletCookieAdapter.html#getCookie()" class="member-name-link">getCookie()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletCookieAdapter.html" title="class in io.micronaut.servlet.engine">ServletCookieAdapter</a></dt>
@@ -895,15 +1091,27 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getCookies()" class="member-name-link">getCookies()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#getDefaultAsyncSendTimeout()" class="member-name-link">getDefaultAsyncSendTimeout()</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html#getDefaultAsyncSendTimeout()" class="member-name-link">getDefaultAsyncSendTimeout()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#getDefaultMaxBinaryMessageBufferSize()" class="member-name-link">getDefaultMaxBinaryMessageBufferSize()</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html#getDefaultMaxBinaryMessageBufferSize()" class="member-name-link">getDefaultMaxBinaryMessageBufferSize()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#getDefaultMaxSessionIdleTimeout()" class="member-name-link">getDefaultMaxSessionIdleTimeout()</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html#getDefaultMaxSessionIdleTimeout()" class="member-name-link">getDefaultMaxSessionIdleTimeout()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#getDefaultMaxTextMessageBufferSize()" class="member-name-link">getDefaultMaxTextMessageBufferSize()</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html#getDefaultMaxTextMessageBufferSize()" class="member-name-link">getDefaultMaxTextMessageBufferSize()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/AbstractServletServer.html#getDefaultPorts()" class="member-name-link">getDefaultPorts()</a> - Method in class io.micronaut.servlet.http.server.<a href="io/micronaut/servlet/http/server/AbstractServletServer.html" title="class in io.micronaut.servlet.http.server">AbstractServletServer</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/ServletCookieAdapter.html#getDomain()" class="member-name-link">getDomain()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletCookieAdapter.html" title="class in io.micronaut.servlet.engine">ServletCookieAdapter</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html#getEndpointInstance(java.lang.Class)" class="member-name-link">getEndpointInstance(Class)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerEndpointConfigurator</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/server/ServletServerFactory.html#getEnvironment()" class="member-name-link">getEnvironment()</a> - Method in class io.micronaut.servlet.engine.server.<a href="io/micronaut/servlet/engine/server/ServletServerFactory.html" title="class in io.micronaut.servlet.engine.server">ServletServerFactory</a></dt>
 <dd>
@@ -918,6 +1126,15 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#getFormData()" class="member-name-link">getFormData()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
 <dd>
 <div class="block">A method used for retrieving form data.</div>
+</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#getFormValues(java.lang.String)" class="member-name-link">getFormValues(String)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getFormValues(java.lang.String)" class="member-name-link">getFormValues(String)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/ServletHttpRequest.html#getFormValues(java.lang.String)" class="member-name-link">getFormValues(String)</a> - Method in interface io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest</a></dt>
+<dd>
+<div class="block">The values of a text field of the form of the body, in their order: neither those of the query, nor those a
+filter added to the parameters.</div>
 </dd>
 <dt><a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html#getHeaders()" class="member-name-link">getHeaders()</a> - Method in class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html" title="class in io.micronaut.http.poja.apache">ApacheServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
@@ -937,6 +1154,8 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/jetty/JettyConfiguration.html#getHttpConfiguration()" class="member-name-link">getHttpConfiguration()</a> - Method in class io.micronaut.servlet.jetty.<a href="io/micronaut/servlet/jetty/JettyConfiguration.html" title="class in io.micronaut.servlet.jetty">JettyConfiguration</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/UpgradableExchange.html#getHttpExchange()" class="member-name-link">getHttpExchange()</a> - Method in interface io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/UpgradableExchange.html" title="interface in io.micronaut.servlet.http.server.jdk.websocket">UpgradableExchange</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/server/HttpHandlerPath.html#getHttpHandler()" class="member-name-link">getHttpHandler()</a> - Method in interface io.micronaut.servlet.http.server.<a href="io/micronaut/servlet/http/server/HttpHandlerPath.html" title="interface in io.micronaut.servlet.http.server">HttpHandlerPath</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getHttpVersion()" class="member-name-link">getHttpVersion()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
@@ -955,6 +1174,8 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dd>
 <div class="block">Returns an <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link"><code>InputStream</code></a> that can be used to read the body of this HTTP request.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#getInstalledExtensions()" class="member-name-link">getInstalledExtensions()</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html#getInstalledExtensions()" class="member-name-link">getInstalledExtensions()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getLocale()" class="member-name-link">getLocale()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
@@ -989,6 +1210,8 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getMethod()" class="member-name-link">getMethod()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#getMethodName()" class="member-name-link">getMethodName()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getMethodName()" class="member-name-link">getMethodName()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/MicronautServletConfiguration.html#getMinThreads()" class="member-name-link">getMinThreads()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/MicronautServletConfiguration.html" title="class in io.micronaut.servlet.engine">MicronautServletConfiguration</a></dt>
@@ -1021,6 +1244,10 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/ServletCookieAdapter.html#getName()" class="member-name-link">getName()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletCookieAdapter.html" title="class in io.micronaut.servlet.engine">ServletCookieAdapter</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html#getNativeMethodName()" class="member-name-link">getNativeMethodName()</a> - Method in class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html" title="class in io.micronaut.http.poja.apache">ApacheServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#getNativeMethodName()" class="member-name-link">getNativeMethodName()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html#getNativeRequest()" class="member-name-link">getNativeRequest()</a> - Method in class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletHttpRequest.html" title="class in io.micronaut.http.poja.apache">ApacheServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getNativeRequest()" class="member-name-link">getNativeRequest()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
@@ -1032,6 +1259,10 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dt><a href="io/micronaut/servlet/http/ServletHttpResponse.html#getNativeResponse()" class="member-name-link">getNativeResponse()</a> - Method in interface io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletHttpResponse.html" title="interface in io.micronaut.servlet.http">ServletHttpResponse</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html#getNativeSession()" class="member-name-link">getNativeSession()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html#getNegotiatedExtensions(java.util.List,java.util.List)" class="member-name-link">getNegotiatedExtensions(List, List)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerEndpointConfigurator</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html#getNegotiatedSubprotocol(java.util.List,java.util.List)" class="member-name-link">getNegotiatedSubprotocol(List, List)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerEndpointConfigurator</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/jetty/JettySslContextReload.html#getObservedConfigurationPrefixes()" class="member-name-link">getObservedConfigurationPrefixes()</a> - Method in class io.micronaut.servlet.jetty.<a href="io/micronaut/servlet/jetty/JettySslContextReload.html" title="class in io.micronaut.servlet.jetty">JettySslContextReload</a></dt>
 <dd>&nbsp;</dd>
@@ -1081,7 +1312,13 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html#getProtocolVersion()" class="member-name-link">getProtocolVersion()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#getRawFormFields()" class="member-name-link">getRawFormFields()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getRawFormFields()" class="member-name-link">getRawFormFields()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#getRawFormFields(io.micronaut.http.body.ByteBody)" class="member-name-link">getRawFormFields(ByteBody)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getRawFormFields(io.micronaut.http.body.ByteBody)" class="member-name-link">getRawFormFields(ByteBody)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#getReader()" class="member-name-link">getReader()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
 <dd>&nbsp;</dd>
@@ -1091,7 +1328,11 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dd>
 <div class="block">Returns a <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/BufferedReader.html" title="class or interface in java.io" class="external-link"><code>BufferedReader</code></a> that can be used to read the text body of this HTTP request.</div>
 </dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#getRemoteAddress()" class="member-name-link">getRemoteAddress()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getRemoteAddress()" class="member-name-link">getRemoteAddress()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#getReplacedBody()" class="member-name-link">getReplacedBody()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#getRequest()" class="member-name-link">getRequest()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
 <dd>&nbsp;</dd>
@@ -1158,6 +1399,8 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
 &nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/server/AbstractServletServer.html#getServer()" class="member-name-link">getServer()</a> - Method in class io.micronaut.servlet.http.server.<a href="io/micronaut/servlet/http/server/AbstractServletServer.html" title="class in io.micronaut.servlet.http.server">AbstractServletServer</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#getServerAddress()" class="member-name-link">getServerAddress()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#getServerAddress()" class="member-name-link">getServerAddress()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
@@ -1245,6 +1488,10 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/annotation/processor/ServletAnnotationVisitor.html#getVisitorKind()" class="member-name-link">getVisitorKind()</a> - Method in class io.micronaut.servlet.annotation.processor.<a href="io/micronaut/servlet/annotation/processor/ServletAnnotationVisitor.html" title="class in io.micronaut.servlet.annotation.processor">ServletAnnotationVisitor</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.html#getWebsocket()" class="member-name-link">getWebsocket()</a> - Method in class io.micronaut.servlet.http.server.jdk.<a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.html" title="class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration</a></dt>
+<dd>
+<div class="block">Whether a WebSocket handshake is upgraded.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/undertow/UndertowConfiguration.html#getWorkerOptions()" class="member-name-link">getWorkerOptions()</a> - Method in class io.micronaut.servlet.undertow.<a href="io/micronaut/servlet/undertow/UndertowConfiguration.html" title="class in io.micronaut.servlet.undertow">UndertowConfiguration</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html#getWriter()" class="member-name-link">getWriter()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpResponse</a></dt>
@@ -1261,18 +1508,37 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 <div class="block">Match the request to a WebSocket route and run the filter chain against it.</div>
 </dd>
 <dt><a href="io/micronaut/http/poja/apache/ApacheServerlessApplication.html#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)" class="member-name-link">handleSingleRequest(ServletHttpHandler, InputStream, OutputStream)</a> - Method in class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServerlessApplication.html" title="class in io.micronaut.http.poja.apache">ApacheServerlessApplication</a></dt>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated, for removal: This API element is subject to removal in a future version.</span></div>
+</dd>
+<dt><a href="io/micronaut/http/poja/apache/ApacheServerlessApplication.html#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" class="member-name-link">handleSingleRequest(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</a> - Method in class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServerlessApplication.html" title="class in io.micronaut.http.poja.apache">ApacheServerlessApplication</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)" class="member-name-link">handleSingleRequest(ServletHttpHandler, InputStream, OutputStream)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a></dt>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated, for removal: This API element is subject to removal in a future version.</span>
+<div class="deprecation-comment">Override <a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)"><code>PojaHttpServerlessApplication.handleSingleRequest(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</code></a>,
+which also receives the addresses of the connection</div>
+</div>
+</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" class="member-name-link">handleSingleRequest(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a></dt>
 <dd>
 <div class="block">Handle a single request.</div>
 </dd>
 <dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#hasBody()" class="member-name-link">hasBody()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
 <dd>
-<div class="block">Decides whether this request carries a body at all, without reading from it.</div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated, for removal: This API element is subject to removal in a future version.</span>
+<div class="deprecation-comment">No longer used: the runtime gives the body its framing delimits, an empty one when there is none</div>
+</div>
 </dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#hasFormBody()" class="member-name-link">hasFormBody()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#hasFormBody()" class="member-name-link">hasFormBody()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/apache/ApacheServletConfiguration.html#hashCode()" class="member-name-link">hashCode()</a> - Method in record class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletConfiguration.html" title="class in io.micronaut.http.poja.apache">ApacheServletConfiguration</a></dt>
+<dd>
+<div class="block">Returns a hash code value for this object.</div>
+</dd>
+<dt><a href="io/micronaut/http/poja/PojaConnection.html#hashCode()" class="member-name-link">hashCode()</a> - Method in record class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a></dt>
 <dd>
 <div class="block">Returns a hash code value for this object.</div>
 </dd>
@@ -1286,6 +1552,10 @@ thread pool, to run the specified <a href="io/micronaut/servlet/http/ServletHttp
 </dd>
 <dt><a href="io/micronaut/servlet/engine/ServletCookieAdapter.html#hashCode()" class="member-name-link">hashCode()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletCookieAdapter.html" title="class in io.micronaut.servlet.engine">ServletCookieAdapter</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html#hashCode()" class="member-name-link">hashCode()</a> - Method in record class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder.Field</a></dt>
+<dd>
+<div class="block">Returns a hash code value for this object.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/websocket/EncodedMessage.html#hashCode()" class="member-name-link">hashCode()</a> - Method in record class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/EncodedMessage.html" title="class in io.micronaut.servlet.websocket">EncodedMessage</a></dt>
 <dd>
 <div class="block">Returns a hash code value for this object.</div>
@@ -1389,6 +1659,11 @@ of a malformed escape sequence in the query string.</div>
 <dd>
 <div class="block">Built-in JDK HTTP server runtime integration.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/package-summary.html">io.micronaut.servlet.http.server.jdk.websocket</a> - package io.micronaut.servlet.http.server.jdk.websocket</dt>
+<dd>
+<div class="block">WebSocket on the built-in JDK HTTP server runtime, with a <code>com.sun.net.httpserver</code>
+provider that keeps the connection open after a <code>101 Switching Protocols</code>.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/http/websocket/package-summary.html">io.micronaut.servlet.http.websocket</a> - package io.micronaut.servlet.http.websocket</dt>
 <dd>
 <div class="block">Container neutral support for switching a servlet request over to the WebSocket protocol.</div>
@@ -1446,6 +1721,10 @@ implement Jakarta WebSocket 2.1.</div>
 <dd>
 <div class="block">Checks if this request supports asynchronous operation.</div>
 </dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#isBodySet()" class="member-name-link">isBodySet()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#isBodyStreamOpened()" class="member-name-link">isBodyStreamOpened()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html#isCommitted()" class="member-name-link">isCommitted()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpResponse</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ServletHttpResponse.html#isCommitted()" class="member-name-link">isCommitted()</a> - Method in interface io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletHttpResponse.html" title="interface in io.micronaut.servlet.http">ServletHttpResponse</a></dt>
@@ -1487,6 +1766,10 @@ implement Jakarta WebSocket 2.1.</div>
 <dt><a href="io/micronaut/servlet/http/ServletConfiguration.html#isEnableVirtualThreads()" class="member-name-link">isEnableVirtualThreads()</a> - Method in interface io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletConfiguration.html" title="interface in io.micronaut.servlet.http">ServletConfiguration</a></dt>
 <dd>
 <div class="block">Whether to enable virtual thread support if available.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/ServletHttpRequest.AsyncExecution.html#isEndedByContainer()" class="member-name-link">isEndedByContainer()</a> - Method in interface io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletHttpRequest.AsyncExecution.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest.AsyncExecution</a></dt>
+<dd>
+<div class="block">Whether the container ended the asynchronous execution itself, e.g.</div>
 </dd>
 <dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#isFormSubmission()" class="member-name-link">isFormSubmission()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
 <dd>
@@ -1541,8 +1824,18 @@ with the encoders of a <code>ServerEndpointConfig</code>.</div>
 <dd>
 <div class="block">Whether SSL is enabled for the connector.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkWebSocketCapability.html#isSupported()" class="member-name-link">isSupported()</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkWebSocketCapability.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkWebSocketCapability</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/EncodedMessage.html#isText()" class="member-name-link">isText()</a> - Method in record class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/EncodedMessage.html" title="class in io.micronaut.servlet.websocket">EncodedMessage</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#isValidCloseCode(int)" class="member-name-link">isValidCloseCode(int)</a> - Static method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">Whether a close code may be sent in a close frame, or received in one (RFC 6455, 7.4).</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketHandshake.html#isValidKey(java.lang.String)" class="member-name-link">isValidKey(String)</a> - Static method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketHandshake.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketHandshake</a></dt>
+<dd>
+<div class="block">Whether a <code>Sec-WebSocket-Key</code> is the base64 of 16 bytes, as the client must send.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/http/websocket/ServletWebSocketUpgrader.html#isWebSocketUpgrade(io.micronaut.http.HttpRequest)" class="member-name-link">isWebSocketUpgrade(HttpRequest)</a> - Static method in interface io.micronaut.servlet.http.websocket.<a href="io/micronaut/servlet/http/websocket/ServletWebSocketUpgrader.html" title="interface in io.micronaut.servlet.http.websocket">ServletWebSocketUpgrader</a></dt>
 <dd>
 <div class="block">Whether the given request is a WebSocket upgrade request.</div>
@@ -1627,7 +1920,7 @@ and <code>configurator</code>.</div>
 <div class="block">Switches a matched upgrade request over to the servlet container's Jakarta WebSocket
 implementation.</div>
 </dd>
-<dt><a href="io/micronaut/servlet/websocket/JakartaWebSocketUpgrader.html#%3Cinit%3E(io.micronaut.context.BeanContext,io.micronaut.servlet.websocket.ServletWebSocketSupport,io.micronaut.servlet.websocket.ServletWebSocketConfiguration,io.micronaut.http.server.HttpServerConfiguration,io.micronaut.http.server.util.HttpHostResolver)" class="member-name-link">JakartaWebSocketUpgrader(BeanContext, ServletWebSocketSupport, ServletWebSocketConfiguration, HttpServerConfiguration, HttpHostResolver)</a> - Constructor for class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/JakartaWebSocketUpgrader.html" title="class in io.micronaut.servlet.websocket">JakartaWebSocketUpgrader</a></dt>
+<dt><a href="io/micronaut/servlet/websocket/JakartaWebSocketUpgrader.html#%3Cinit%3E(io.micronaut.context.BeanContext,io.micronaut.servlet.websocket.ServletWebSocketSupport,io.micronaut.servlet.websocket.ServletWebSocketConfiguration,io.micronaut.http.server.HttpServerConfiguration,io.micronaut.http.server.util.HttpHostResolver,io.micronaut.context.BeanProvider)" class="member-name-link">JakartaWebSocketUpgrader(BeanContext, ServletWebSocketSupport, ServletWebSocketConfiguration, HttpServerConfiguration, HttpHostResolver, BeanProvider)</a> - Constructor for class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/JakartaWebSocketUpgrader.html" title="class in io.micronaut.servlet.websocket">JakartaWebSocketUpgrader</a></dt>
 <dd>
 <div class="block">Default constructor.</div>
 </dd>
@@ -1650,6 +1943,31 @@ implementation.</div>
 <div class="block">Access log configuration for the built-in server, named as the Netty server's
 <code>micronaut.server.netty.access-logger</code>.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.WebSocketUpgrade.html" class="type-name-link" title="enum class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.WebSocketUpgrade</a> - Enum Class in <a href="io/micronaut/servlet/http/server/jdk/package-summary.html">io.micronaut.servlet.http.server.jdk</a></dt>
+<dd>
+<div class="block">Whether a WebSocket handshake is upgraded, see <a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.html#getWebsocket()"><code>JdkHttpServerConfiguration.getWebsocket()</code></a>.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" class="type-name-link" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a> - Class in <a href="io/micronaut/servlet/http/server/jdk/websocket/package-summary.html">io.micronaut.servlet.http.server.jdk.websocket</a></dt>
+<dd>
+<div class="block">The Jakarta WebSocket <code>ServerContainer</code> of the JDK server, which upgrades a handshake
+the Micronaut filter chain approved: the WebSocket support of micronaut-servlet-websocket
+upgrades through it as it does through the container of Jetty, Tomcat or Undertow, so that
+<code>@ServerWebSocket</code> beans, the WebSocket routes of the route builder and Jakarta endpoints
+work alike.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html" class="type-name-link" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerEndpointConfigurator</a> - Class in <a href="io/micronaut/servlet/http/server/jdk/websocket/package-summary.html">io.micronaut.servlet.http.server.jdk.websocket</a></dt>
+<dd>
+<div class="block">The default configurator of the Jakarta WebSocket API on the JDK server, which a
+<code>ServerEndpointConfig.Configurator</code> delegates to for what it does not override.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html#%3Cinit%3E()" class="member-name-link">JdkServerEndpointConfigurator()</a> - Constructor for class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerEndpointConfigurator</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkWebSocketCapability.html" class="type-name-link" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkWebSocketCapability</a> - Class in <a href="io/micronaut/servlet/http/server/jdk/websocket/package-summary.html">io.micronaut.servlet.http.server.jdk.websocket</a></dt>
+<dd>
+<div class="block">Whether this server can upgrade a WebSocket handshake.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkWebSocketCapability.html#%3Cinit%3E(io.micronaut.http.server.HttpServerConfiguration)" class="member-name-link">JdkWebSocketCapability(HttpServerConfiguration)</a> - Constructor for class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkWebSocketCapability.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkWebSocketCapability</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/jetty/JettyConfiguration.html" class="type-name-link" title="class in io.micronaut.servlet.jetty">JettyConfiguration</a> - Class in <a href="io/micronaut/servlet/jetty/package-summary.html">io.micronaut.servlet.jetty</a></dt>
 <dd>
 <div class="block">Configuration properties for Jetty.</div>
@@ -1737,17 +2055,31 @@ implementation.</div>
 <dl class="index">
 <dt><a href="io/micronaut/servlet/api/ServletAttributes.html#length()" class="member-name-link">length()</a> - Method in enum class io.micronaut.servlet.api.<a href="io/micronaut/servlet/api/ServletAttributes.html" title="enum class in io.micronaut.servlet.api">ServletAttributes</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/LimitedInputStream.html" class="type-name-link" title="class in io.micronaut.servlet.http">LimitedInputStream</a> - Class in <a href="io/micronaut/servlet/http/package-summary.html">io.micronaut.servlet.http</a></dt>
+<dd>
+<div class="block">Enforces <code>micronaut.server.max-request-size</code> on a request body that is read as a stream, so that a
+body without a declared length (chunked) or one that exceeds its declared length cannot grow past the limit.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/LimitedInputStream.html#%3Cinit%3E(java.io.InputStream,long)" class="member-name-link">LimitedInputStream(InputStream, long)</a> - Constructor for class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/LimitedInputStream.html" title="class in io.micronaut.servlet.http">LimitedInputStream</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/util/LimitingInputStream.html" class="type-name-link" title="class in io.micronaut.http.poja.util">LimitingInputStream</a> - Class in <a href="io/micronaut/http/poja/util/package-summary.html">io.micronaut.http.poja.util</a></dt>
 <dd>
-<div class="block">A wrapper around input stream that limits the maximum size to be read.</div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Use <a href="io/micronaut/servlet/http/LimitedInputStream.html" title="class in io.micronaut.servlet.http"><code>LimitedInputStream</code></a>.</div>
+</div>
 </dd>
 <dt><a href="io/micronaut/http/poja/util/LimitingInputStream.html#%3Cinit%3E(java.io.InputStream,long)" class="member-name-link">LimitingInputStream(InputStream, long)</a> - Constructor for class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/LimitingInputStream.html" title="class in io.micronaut.http.poja.util">LimitingInputStream</a></dt>
 <dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
 <div class="block">Create the limiting input stream.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/api/annotation/ServletBean.html#loadOnStartup()" class="member-name-link">loadOnStartup()</a> - Element in annotation interface io.micronaut.servlet.api.annotation.<a href="io/micronaut/servlet/api/annotation/ServletBean.html" title="annotation interface in io.micronaut.servlet.api.annotation">ServletBean</a></dt>
 <dd>
 <div class="block">The load-on-startup order of the servlet.</div>
+</dd>
+<dt><a href="io/micronaut/http/poja/PojaConnection.html#localAddress()" class="member-name-link">localAddress()</a> - Method in record class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a></dt>
+<dd>
+<div class="block">Returns the value of the <a href="./io/micronaut/http/poja/PojaConnection.html#param-localAddress"><code>localAddress</code></a> record component.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html#locale(java.util.Locale)" class="member-name-link">locale(Locale)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpResponse</a></dt>
 <dd>&nbsp;</dd>
@@ -1776,6 +2108,10 @@ implementation.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/annotation/processor/JakartaServerEndpointMapper.html#map(io.micronaut.core.annotation.AnnotationValue,io.micronaut.inject.visitor.VisitorContext)" class="member-name-link">map(AnnotationValue, VisitorContext)</a> - Method in class io.micronaut.servlet.annotation.processor.<a href="io/micronaut/servlet/annotation/processor/JakartaServerEndpointMapper.html" title="class in io.micronaut.servlet.annotation.processor">JakartaServerEndpointMapper</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#MAX_CONTROL_PAYLOAD" class="member-name-link">MAX_CONTROL_PAYLOAD</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">The largest payload of a control frame.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/engine/ServletCookieAdapter.html#maxAge(long)" class="member-name-link">maxAge(long)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletCookieAdapter.html" title="class in io.micronaut.servlet.engine">ServletCookieAdapter</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html#maxCapacity()" class="member-name-link">maxCapacity()</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a></dt>
@@ -1792,6 +2128,10 @@ implementation.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSupport.html#messageBodyHandlerRegistry()" class="member-name-link">messageBodyHandlerRegistry()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSupport.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSupport</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html#metadata()" class="member-name-link">metadata()</a> - Method in record class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder.Field</a></dt>
+<dd>
+<div class="block">Returns the value of the <a href="./io/micronaut/servlet/http/BufferedFormDecoder.Field.html#param-metadata"><code>metadata</code></a> record component.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/info/MicronautHttpPojaApacheModuleInfo.html" class="type-name-link" title="class in io.micronaut.servlet.info">MicronautHttpPojaApacheModuleInfo</a> - Class in <a href="io/micronaut/servlet/info/package-summary.html">io.micronaut.servlet.info</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/info/MicronautHttpPojaApacheModuleInfo.html#%3Cinit%3E()" class="member-name-link">MicronautHttpPojaApacheModuleInfo()</a> - Constructor for class io.micronaut.servlet.info.<a href="io/micronaut/servlet/info/MicronautHttpPojaApacheModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautHttpPojaApacheModuleInfo</a></dt>
@@ -1875,6 +2215,10 @@ instances reflectively rather than through the configurator.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/info/MicronautTestSuiteGroovyModuleInfo.html#%3Cinit%3E()" class="member-name-link">MicronautTestSuiteGroovyModuleInfo()</a> - Constructor for class io.micronaut.servlet.info.<a href="io/micronaut/servlet/info/MicronautTestSuiteGroovyModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautTestSuiteGroovyModuleInfo</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/info/MicronautTestSuiteHttpServerJdkWebsocketModuleInfo.html" class="type-name-link" title="class in io.micronaut.servlet.info">MicronautTestSuiteHttpServerJdkWebsocketModuleInfo</a> - Class in <a href="io/micronaut/servlet/info/package-summary.html">io.micronaut.servlet.info</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/info/MicronautTestSuiteHttpServerJdkWebsocketModuleInfo.html#%3Cinit%3E()" class="member-name-link">MicronautTestSuiteHttpServerJdkWebsocketModuleInfo()</a> - Constructor for class io.micronaut.servlet.info.<a href="io/micronaut/servlet/info/MicronautTestSuiteHttpServerJdkWebsocketModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautTestSuiteHttpServerJdkWebsocketModuleInfo</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/info/MicronautTestSuiteJettyDefaultAccessLogModuleInfo.html" class="type-name-link" title="class in io.micronaut.servlet.info">MicronautTestSuiteJettyDefaultAccessLogModuleInfo</a> - Class in <a href="io/micronaut/servlet/info/package-summary.html">io.micronaut.servlet.info</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/info/MicronautTestSuiteJettyDefaultAccessLogModuleInfo.html#%3Cinit%3E()" class="member-name-link">MicronautTestSuiteJettyDefaultAccessLogModuleInfo()</a> - Constructor for class io.micronaut.servlet.info.<a href="io/micronaut/servlet/info/MicronautTestSuiteJettyDefaultAccessLogModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautTestSuiteJettyDefaultAccessLogModuleInfo</a></dt>
@@ -1900,6 +2244,8 @@ connections.</div>
 <dd>
 <div class="block">Default constructor.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html#modifyHandshake(jakarta.websocket.server.ServerEndpointConfig,jakarta.websocket.server.HandshakeRequest,jakarta.websocket.HandshakeResponse)" class="member-name-link">modifyHandshake(ServerEndpointConfig, HandshakeRequest, HandshakeResponse)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerEndpointConfigurator</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/util/MultiValueHeaders.html" class="type-name-link" title="class in io.micronaut.http.poja.util">MultiValueHeaders</a> - Record Class in <a href="io/micronaut/http/poja/util/package-summary.html">io.micronaut.http.poja.util</a></dt>
 <dd>
 <div class="block">Headers implementation based on a multi-value map.</div>
@@ -1926,6 +2272,8 @@ connections.</div>
 <dd>
 <div class="block">Mutable version of the <a href="io/micronaut/servlet/http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http"><code>ServletHttpRequest</code></a> interface.</div>
 </dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#mutate()" class="member-name-link">mutate()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#mutate()" class="member-name-link">mutate()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 </dl>
@@ -1965,6 +2313,7 @@ connections.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/http/ServletBinderRegistry.html#newServletBodyBinder(io.micronaut.http.body.MessageBodyHandlerRegistry,io.micronaut.core.convert.ConversionService,io.micronaut.http.bind.binders.DefaultBodyAnnotationBinder,io.micronaut.json.JsonMapper)" class="member-name-link">newServletBodyBinder(MessageBodyHandlerRegistry, ConversionService, DefaultBodyAnnotationBinder, JsonMapper)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletBinderRegistry.html" title="class in io.micronaut.servlet.http">ServletBinderRegistry</a></dt>
 <dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
 <div class="block">Creates the servlet body binder.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/tomcat/TomcatFactory.html#newTomcat()" class="member-name-link">newTomcat()</a> - Method in class io.micronaut.servlet.tomcat.<a href="io/micronaut/servlet/tomcat/TomcatFactory.html" title="class in io.micronaut.servlet.tomcat">TomcatFactory</a></dt>
@@ -1990,6 +2339,10 @@ connections.</div>
 <dd>
 <div class="block">Reads the endpoint from its bean definition.</div>
 </dd>
+<dt><a href="io/micronaut/http/poja/PojaConnection.html#of(java.net.Socket)" class="member-name-link">of(Socket)</a> - Static method in record class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaConnection.html#of(java.nio.channels.Channel)" class="member-name-link">of(Channel)</a> - Static method in record class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/EncodedMessage.html#ofBinary(java.nio.ByteBuffer)" class="member-name-link">ofBinary(ByteBuffer)</a> - Static method in record class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/EncodedMessage.html" title="class in io.micronaut.servlet.websocket">EncodedMessage</a></dt>
 <dd>
 <div class="block">Creates a binary message.</div>
@@ -2006,6 +2359,14 @@ connections.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/server/DiscoveryServerStartedEventPublisher.html#onApplicationEvent(io.micronaut.runtime.server.event.ServerStartupEvent)" class="member-name-link">onApplicationEvent(ServerStartupEvent)</a> - Method in class io.micronaut.servlet.http.server.<a href="io/micronaut/servlet/http/server/DiscoveryServerStartedEventPublisher.html" title="class in io.micronaut.servlet.http.server">DiscoveryServerStartedEventPublisher</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.Listener.html#onBinary(byte%5B%5D)" class="member-name-link">onBinary(byte[])</a> - Method in interface io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.Listener.html" title="interface in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrameDecoder.Listener</a></dt>
+<dd>
+<div class="block">A whole binary message.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.Listener.html#onClose(int,java.lang.String)" class="member-name-link">onClose(int, String)</a> - Method in interface io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.Listener.html" title="interface in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrameDecoder.Listener</a></dt>
+<dd>
+<div class="block">The close frame of the client.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/websocket/AbstractMicronautEndpoint.html#onClose(jakarta.websocket.Session,jakarta.websocket.CloseReason)" class="member-name-link">onClose(Session, CloseReason)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/AbstractMicronautEndpoint.html" title="class in io.micronaut.servlet.websocket">AbstractMicronautEndpoint</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/undertow/UndertowWebSocketDeploymentCustomizer.html#onCreated(io.micronaut.context.event.BeanCreatedEvent)" class="member-name-link">onCreated(BeanCreatedEvent)</a> - Method in class io.micronaut.servlet.websocket.undertow.<a href="io/micronaut/servlet/websocket/undertow/UndertowWebSocketDeploymentCustomizer.html" title="class in io.micronaut.servlet.websocket.undertow">UndertowWebSocketDeploymentCustomizer</a></dt>
@@ -2019,12 +2380,48 @@ error, before <a href="io/micronaut/servlet/http/ServletHttpRequest.AsyncExecuti
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautServerEndpoint.html#onOpen(jakarta.websocket.Session,jakarta.websocket.EndpointConfig)" class="member-name-link">onOpen(Session, EndpointConfig)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautServerEndpoint.html" title="class in io.micronaut.servlet.websocket">MicronautServerEndpoint</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.Listener.html#onPing(byte%5B%5D)" class="member-name-link">onPing(byte[])</a> - Method in interface io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.Listener.html" title="interface in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrameDecoder.Listener</a></dt>
+<dd>
+<div class="block">A ping, which is answered with a pong of the same data.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.Listener.html#onPong(byte%5B%5D)" class="member-name-link">onPong(byte[])</a> - Method in interface io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.Listener.html" title="interface in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrameDecoder.Listener</a></dt>
+<dd>
+<div class="block">A pong.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/engine/initializer/MicronautServletInitializer.html#onStartup(java.util.Set,jakarta.servlet.ServletContext)" class="member-name-link">onStartup(Set, ServletContext)</a> - Method in class io.micronaut.servlet.engine.initializer.<a href="io/micronaut/servlet/engine/initializer/MicronautServletInitializer.html" title="class in io.micronaut.servlet.engine.initializer">MicronautServletInitializer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/jetty/JettyWebSocketInitializer.html#onStartup(java.util.Set,jakarta.servlet.ServletContext)" class="member-name-link">onStartup(Set, ServletContext)</a> - Method in class io.micronaut.servlet.websocket.jetty.<a href="io/micronaut/servlet/websocket/jetty/JettyWebSocketInitializer.html" title="class in io.micronaut.servlet.websocket.jetty">JettyWebSocketInitializer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/tomcat/TomcatWebSocketInitializer.html#onStartup(java.util.Set,jakarta.servlet.ServletContext)" class="member-name-link">onStartup(Set, ServletContext)</a> - Method in class io.micronaut.servlet.websocket.tomcat.<a href="io/micronaut/servlet/websocket/tomcat/TomcatWebSocketInitializer.html" title="class in io.micronaut.servlet.websocket.tomcat">TomcatWebSocketInitializer</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.Listener.html#onText(java.lang.String)" class="member-name-link">onText(String)</a> - Method in interface io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.Listener.html" title="interface in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrameDecoder.Listener</a></dt>
+<dd>
+<div class="block">A whole text message.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#OPCODE_BINARY" class="member-name-link">OPCODE_BINARY</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">A binary frame.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#OPCODE_CLOSE" class="member-name-link">OPCODE_CLOSE</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">A close frame.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#OPCODE_CONTINUATION" class="member-name-link">OPCODE_CONTINUATION</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">A continuation frame.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#OPCODE_PING" class="member-name-link">OPCODE_PING</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">A ping frame.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#OPCODE_PONG" class="member-name-link">OPCODE_PONG</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">A pong frame.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#OPCODE_TEXT" class="member-name-link">OPCODE_TEXT</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">A text frame.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/websocket/AbstractMicronautEndpoint.html#open(jakarta.websocket.Session,jakarta.websocket.EndpointConfig,io.micronaut.servlet.websocket.ServletWebSocketSupport,io.micronaut.websocket.context.WebSocketBean,io.micronaut.servlet.websocket.JakartaEndpoint,io.micronaut.http.HttpRequest,io.micronaut.servlet.websocket.ServletWebSocketSession)" class="member-name-link">open(Session, EndpointConfig, ServletWebSocketSupport, WebSocketBean, JakartaEndpoint, HttpRequest, ServletWebSocketSession)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/AbstractMicronautEndpoint.html" title="class in io.micronaut.servlet.websocket">AbstractMicronautEndpoint</a></dt>
 <dd>
 <div class="block">Sets the connection up and invokes <code>@OnOpen</code>.</div>
@@ -2058,6 +2455,10 @@ before the session is closed.</div>
 <dd>
 <div class="block">Interface to allow setting of parsed body on a request.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/engine/ServletParts.html#part(jakarta.servlet.http.HttpServletRequest,jakarta.servlet.http.HttpServletResponse,java.lang.String)" class="member-name-link">part(HttpServletRequest, HttpServletResponse, String)</a> - Static method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletParts.html" title="class in io.micronaut.servlet.engine">ServletParts</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/engine/ServletParts.html#parts(jakarta.servlet.http.HttpServletRequest,jakarta.servlet.http.HttpServletResponse)" class="member-name-link">parts(HttpServletRequest, HttpServletResponse)</a> - Static method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletParts.html" title="class in io.micronaut.servlet.engine">ServletParts</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/util/QueryStringDecoder.html#path()" class="member-name-link">path()</a> - Method in class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/QueryStringDecoder.html" title="class in io.micronaut.http.poja.util">QueryStringDecoder</a></dt>
 <dd>
 <div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
@@ -2065,12 +2466,23 @@ before the session is closed.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/engine/ServletCookieAdapter.html#path(java.lang.String)" class="member-name-link">path(String)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletCookieAdapter.html" title="class in io.micronaut.servlet.engine">ServletCookieAdapter</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaConnection.html" class="type-name-link" title="class in io.micronaut.http.poja">PojaConnection</a> - Record Class in <a href="io/micronaut/http/poja/package-summary.html">io.micronaut.http.poja</a></dt>
+<dd>
+<div class="block">The addresses of the connection the requests arrive on, when the streams come from a socket: the server address
+selects the routes of a port, and the remote address is the client as the server resolves it.</div>
+</dd>
+<dt><a href="io/micronaut/http/poja/PojaConnection.html#%3Cinit%3E(java.net.InetSocketAddress,java.net.InetSocketAddress)" class="member-name-link">PojaConnection(InetSocketAddress, InetSocketAddress)</a> - Constructor for record class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a></dt>
+<dd>
+<div class="block">Creates an instance of a <code>PojaConnection</code> record class.</div>
+</dd>
 <dt><a href="io/micronaut/http/poja/PojaHttpRequest.html" class="type-name-link" title="class in io.micronaut.http.poja">PojaHttpRequest&lt;B,<wbr>REQ,<wbr>RES&gt;</a> - Class in <a href="io/micronaut/http/poja/package-summary.html">io.micronaut.http.poja</a></dt>
 <dd>
 <div class="block">A base class for serverless POJA requests that provides a number of common methods
 to be reused for body and binding.</div>
 </dd>
 <dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#%3Cinit%3E(io.micronaut.core.convert.ConversionService,io.micronaut.http.body.MessageBodyHandlerRegistry)" class="member-name-link">PojaHttpRequest(ConversionService, MessageBodyHandlerRegistry)</a> - Constructor for class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#%3Cinit%3E(io.micronaut.core.convert.ConversionService,io.micronaut.http.body.MessageBodyHandlerRegistry,io.micronaut.http.poja.PojaConnection)" class="member-name-link">PojaHttpRequest(ConversionService, MessageBodyHandlerRegistry, PojaConnection)</a> - Constructor for class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/PojaHttpResponse.html" class="type-name-link" title="class in io.micronaut.http.poja">PojaHttpResponse&lt;T,<wbr>RES&gt;</a> - Class in <a href="io/micronaut/http/poja/package-summary.html">io.micronaut.http.poja</a></dt>
 <dd>
@@ -2131,6 +2543,10 @@ to be reused for body and binding.</div>
 <dd>
 <div class="block">Handlers run with the upgrade request propagated, so that
 <code>ServerRequestContext.currentRequest()</code> resolves inside them.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkWebSocketCapability.html#PROPERTY" class="member-name-link">PROPERTY</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkWebSocketCapability.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkWebSocketCapability</a></dt>
+<dd>
+<div class="block">The property that decides whether a handshake is upgraded.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html#put(java.lang.CharSequence,java.lang.Object)" class="member-name-link">put(CharSequence, Object)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a></dt>
 <dd>&nbsp;</dd>
@@ -2219,16 +2635,26 @@ specified charset.</div>
 <div class="block">Returns raw query string of the URI.</div>
 </dd>
 <dt><a href="io/micronaut/http/poja/util/LimitingInputStream.html#read()" class="member-name-link">read()</a> - Method in class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/LimitingInputStream.html" title="class in io.micronaut.http.poja.util">LimitingInputStream</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html#read()" class="member-name-link">read()</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a></dt>
 <dd>&nbsp;</dd>
-<dt><a href="io/micronaut/http/poja/util/LimitingInputStream.html#read(byte%5B%5D)" class="member-name-link">read(byte[])</a> - Method in class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/LimitingInputStream.html" title="class in io.micronaut.http.poja.util">LimitingInputStream</a></dt>
+<dt><a href="io/micronaut/servlet/http/LimitedInputStream.html#read()" class="member-name-link">read()</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/LimitedInputStream.html" title="class in io.micronaut.servlet.http">LimitedInputStream</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/util/LimitingInputStream.html#read(byte%5B%5D)" class="member-name-link">read(byte[])</a> - Method in class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/LimitingInputStream.html" title="class in io.micronaut.http.poja.util">LimitingInputStream</a></dt>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html#read(byte%5B%5D)" class="member-name-link">read(byte[])</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/util/LimitingInputStream.html#read(byte%5B%5D,int,int)" class="member-name-link">read(byte[], int, int)</a> - Method in class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/LimitingInputStream.html" title="class in io.micronaut.http.poja.util">LimitingInputStream</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html#read(byte%5B%5D,int,int)" class="member-name-link">read(byte[], int, int)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/LimitedInputStream.html#read(byte%5B%5D,int,int)" class="member-name-link">read(byte[], int, int)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/LimitedInputStream.html" title="class in io.micronaut.servlet.http">LimitedInputStream</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html#readableBytes()" class="member-name-link">readableBytes()</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a></dt>
 <dd>&nbsp;</dd>
@@ -2238,6 +2664,10 @@ specified charset.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html#readerIndex(int)" class="member-name-link">readerIndex(int)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.html#readFrame(io.micronaut.servlet.http.server.jdk.websocket.WebSocketFrameDecoder.Listener)" class="member-name-link">readFrame(WebSocketFrameDecoder.Listener)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrameDecoder</a></dt>
+<dd>
+<div class="block">Reads one frame, and hands the message it completes, or the control frame it is, to the listener.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html#reason()" class="member-name-link">reason()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpResponse</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/ReflectiveBeanDefinitions.html" class="type-name-link" title="interface in io.micronaut.servlet.websocket">ReflectiveBeanDefinitions</a> - Interface in <a href="io/micronaut/servlet/websocket/package-summary.html">io.micronaut.servlet.websocket</a></dt>
@@ -2252,6 +2682,10 @@ specified charset.</div>
 <dd>
 <div class="block">Registers a definition for the type, if it is allowed and not registered already.</div>
 </dd>
+<dt><a href="io/micronaut/http/poja/PojaConnection.html#remoteAddress()" class="member-name-link">remoteAddress()</a> - Method in record class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a></dt>
+<dd>
+<div class="block">Returns the value of the <a href="./io/micronaut/http/poja/PojaConnection.html#param-remoteAddress"><code>remoteAddress</code></a> record component.</div>
+</dd>
 <dt><a href="io/micronaut/http/poja/util/MultiValueHeaders.html#remove(java.lang.CharSequence)" class="member-name-link">remove(CharSequence)</a> - Method in record class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/MultiValueHeaders.html" title="class in io.micronaut.http.poja.util">MultiValueHeaders</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html#remove(java.lang.CharSequence)" class="member-name-link">remove(CharSequence)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a></dt>
@@ -2263,6 +2697,16 @@ specified charset.</div>
 <div class="block">Resolves the type argument a class gives to one of its generic interfaces, from the
 class's generic signature.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/websocket/AbstractMicronautEndpoint.html#routeExecutor()" class="member-name-link">routeExecutor()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/AbstractMicronautEndpoint.html" title="class in io.micronaut.servlet.websocket">AbstractMicronautEndpoint</a></dt>
+<dd>
+<div class="block">The executor of a WebSocket route of the route builder, which runs its handlers.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/websocket/MicronautServerEndpoint.html#routeExecutor()" class="member-name-link">routeExecutor()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautServerEndpoint.html" title="class in io.micronaut.servlet.websocket">MicronautServerEndpoint</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/websocket/WebSocketUpgradeContext.html#routeExecutor()" class="member-name-link">routeExecutor()</a> - Method in record class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/WebSocketUpgradeContext.html" title="class in io.micronaut.servlet.websocket">WebSocketUpgradeContext</a></dt>
+<dd>
+<div class="block">Returns the value of the <a href="./io/micronaut/servlet/websocket/WebSocketUpgradeContext.html#param-routeExecutor"><code>routeExecutor</code></a> record component.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/websocket/WebSocketUpgradeContext.html#routeMatch()" class="member-name-link">routeMatch()</a> - Method in record class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/WebSocketUpgradeContext.html" title="class in io.micronaut.servlet.websocket">WebSocketUpgradeContext</a></dt>
 <dd>
 <div class="block">Returns the value of the <a href="./io/micronaut/servlet/websocket/WebSocketUpgradeContext.html#param-routeMatch"><code>routeMatch</code></a> record component.</div>
@@ -2271,9 +2715,15 @@ class's generic signature.</div>
 <dd>
 <div class="block">Do job in the asynchronous way.</div>
 </dd>
-<dt><a href="io/micronaut/http/poja/apache/ApacheServerlessApplication.html#runIndefinitely(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)" class="member-name-link">runIndefinitely(ServletHttpHandler, InputStream, OutputStream)</a> - Method in class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServerlessApplication.html" title="class in io.micronaut.http.poja.apache">ApacheServerlessApplication</a></dt>
-<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#runDisposalResources()" class="member-name-link">runDisposalResources()</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>
+<div class="block">Runs the resources added for disposal, once the request was handled.</div>
+</dd>
 <dt><a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#runIndefinitely(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)" class="member-name-link">runIndefinitely(ServletHttpHandler, InputStream, OutputStream)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a></dt>
+<dd>
+<div class="block">A method to start the application in a loop, on the connection the hook with the connection was called for.</div>
+</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#runIndefinitely(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" class="member-name-link">runIndefinitely(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a></dt>
 <dd>
 <div class="block">A method to start the application in a loop.</div>
 </dd>
@@ -2286,10 +2736,28 @@ class's generic signature.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html#send(T,io.micronaut.http.MediaType)" class="member-name-link">send(T, MediaType)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html#sendAllAsync(org.reactivestreams.Publisher,io.micronaut.http.MediaType)" class="member-name-link">sendAllAsync(Publisher, MediaType)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a></dt>
+<dd>
+<div class="block">Sends the messages of a publisher like <code>WebSocketSession.sendAllAsync(Publisher, MediaType)</code>,
+and stops once the session closes or the peer sent its close: the future then completes
+with <code>false</code> and the publisher is cancelled, e.g.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html#sendAsync(T,io.micronaut.http.MediaType)" class="member-name-link">sendAsync(T, MediaType)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html#sendPingAsync(byte%5B%5D)" class="member-name-link">sendPingAsync(byte[])</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#serve(java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" class="member-name-link">serve(InputStream, OutputStream, PojaConnection)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a></dt>
+<dd>
+<div class="block">Serve the requests of one connection until it ends, without stopping the application: e.g.</div>
+</dd>
+<dt><a href="io/micronaut/http/poja/apache/ApacheServerlessApplication.html#serveConnection(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" class="member-name-link">serveConnection(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</a> - Method in class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServerlessApplication.html" title="class in io.micronaut.http.poja.apache">ApacheServerlessApplication</a></dt>
+<dd>
+<div class="block">Serves the connection with one parser buffer.</div>
+</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#serveConnection(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" class="member-name-link">serveConnection(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a></dt>
+<dd>
+<div class="block">Serves the requests of a connection until it ends.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/websocket/WebSocketContainerHolder.html#SERVER_CONTAINER_ATTRIBUTE" class="member-name-link">SERVER_CONTAINER_ATTRIBUTE</a> - Static variable in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/WebSocketContainerHolder.html" title="class in io.micronaut.servlet.websocket">WebSocketContainerHolder</a></dt>
 <dd>
 <div class="block">The servlet context attribute under which a container publishes its <code>ServerContainer</code>.</div>
@@ -2336,18 +2804,24 @@ class's generic signature.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/http/ServletBinderRegistry.html" class="type-name-link" title="class in io.micronaut.servlet.http">ServletBinderRegistry&lt;T&gt;</a> - Class in <a href="io/micronaut/servlet/http/package-summary.html">io.micronaut.servlet.http</a></dt>
 <dd>
-<div class="block">A <code>RequestBinderRegistry</code> implementation specifically for Serverless functions over HTTP.</div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">The servlet runtimes use the shared binders of the server, see <a href="io/micronaut/servlet/http/ServletServerRequestBinderRegistry.html" title="class in io.micronaut.servlet.http"><code>ServletServerRequestBinderRegistry</code></a>.</div>
+</div>
 </dd>
 <dt><a href="io/micronaut/servlet/http/ServletBinderRegistry.html#%3Cinit%3E(io.micronaut.http.body.MessageBodyHandlerRegistry,io.micronaut.core.convert.ConversionService,java.util.List,io.micronaut.http.bind.binders.DefaultBodyAnnotationBinder,io.micronaut.json.JsonMapper)" class="member-name-link">ServletBinderRegistry(MessageBodyHandlerRegistry, ConversionService, List, DefaultBodyAnnotationBinder, JsonMapper)</a> - Constructor for class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletBinderRegistry.html" title="class in io.micronaut.servlet.http">ServletBinderRegistry</a></dt>
 <dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
 <div class="block">Default constructor.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/http/ServletBodyBinder.html" class="type-name-link" title="class in io.micronaut.servlet.http">ServletBodyBinder&lt;T&gt;</a> - Class in <a href="io/micronaut/servlet/http/package-summary.html">io.micronaut.servlet.http</a></dt>
 <dd>
-<div class="block">Allows binding the body from a <a href="io/micronaut/servlet/http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http"><code>ServletHttpRequest</code></a>.</div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">The servlet runtimes use the shared body binder of the server, see <a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html" title="class in io.micronaut.servlet.http"><code>ServletServerBodyAnnotationBinder</code></a>.</div>
+</div>
 </dd>
 <dt><a href="io/micronaut/servlet/http/ServletBodyBinder.html#%3Cinit%3E(io.micronaut.core.convert.ConversionService,io.micronaut.http.body.MessageBodyHandlerRegistry,io.micronaut.http.bind.binders.DefaultBodyAnnotationBinder,io.micronaut.json.JsonMapper)" class="member-name-link">ServletBodyBinder(ConversionService, MessageBodyHandlerRegistry, DefaultBodyAnnotationBinder, JsonMapper)</a> - Constructor for class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletBodyBinder.html" title="class in io.micronaut.servlet.http">ServletBodyBinder</a></dt>
 <dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
 <div class="block">Default constructor.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/engine/ServletCompressionConfiguration.html" class="type-name-link" title="class in io.micronaut.servlet.engine">ServletCompressionConfiguration</a> - Class in <a href="io/micronaut/servlet/engine/package-summary.html">io.micronaut.servlet.engine</a></dt>
@@ -2359,6 +2833,12 @@ class's generic signature.</div>
 <dt><a href="io/micronaut/servlet/http/ServletConfiguration.html" class="type-name-link" title="interface in io.micronaut.servlet.http">ServletConfiguration</a> - Interface in <a href="io/micronaut/servlet/http/package-summary.html">io.micronaut.servlet.http</a></dt>
 <dd>
 <div class="block">Configuration for the servlet environment.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/engine/ServletConnectionAborter.html" class="type-name-link" title="interface in io.micronaut.servlet.engine">ServletConnectionAborter</a> - Interface in <a href="io/micronaut/servlet/engine/package-summary.html">io.micronaut.servlet.engine</a></dt>
+<dd>
+<div class="block">Drops the connection of a response whose body failed after it was committed, so that the client sees a
+truncated response rather than one that looks complete, like the Netty server does: the Servlet API has no
+way to do so, completing the response writes the end of its body.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/engine/server/ServletContextEmbeddedServer.html" class="type-name-link" title="class in io.micronaut.servlet.engine.server">ServletContextEmbeddedServer</a> - Class in <a href="io/micronaut/servlet/engine/server/package-summary.html">io.micronaut.servlet.engine.server</a></dt>
 <dd>
@@ -2412,7 +2892,19 @@ class's generic signature.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/engine/bind/ServletPartBinder.html" class="type-name-link" title="class in io.micronaut.servlet.engine.bind">ServletPartBinder&lt;T&gt;</a> - Class in <a href="io/micronaut/servlet/engine/bind/package-summary.html">io.micronaut.servlet.engine.bind</a></dt>
 <dd>
-<div class="block">A binder capable of binding servlet multipart requests.</div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated, for removal: This API element is subject to removal in a future version.</span>
+<div class="deprecation-comment">The parts are bound by the shared binders of the server, see
+<code>io.micronaut.http.server.binding.DefaultServerRequestBinderRegistry</code>.</div>
+</div>
+</dd>
+<dt><a href="io/micronaut/servlet/engine/ServletParts.html" class="type-name-link" title="class in io.micronaut.servlet.engine">ServletParts</a> - Class in <a href="io/micronaut/servlet/engine/package-summary.html">io.micronaut.servlet.engine</a></dt>
+<dd>
+<div class="block">Reads the parts of a multipart request from the container, which enforces the limits of its
+<code>MultipartConfigElement</code>: the Servlet specification has <code>HttpServletRequest.getParts()</code>
+and <code>HttpServletRequest.getPart(String)</code> throw an <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/IllegalStateException.html" title="class or interface in java.lang" class="external-link"><code>IllegalStateException</code></a> when the
+request or one of its parts is larger than they allow, which is answered with
+<code>413 Request Entity Too Large</code> like a body over the size limit of the server, and not with
+<code>500</code>.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/engine/bind/ServletRequestBinder.html" class="type-name-link" title="class in io.micronaut.servlet.engine.bind">ServletRequestBinder</a> - Class in <a href="io/micronaut/servlet/engine/bind/package-summary.html">io.micronaut.servlet.engine.bind</a></dt>
 <dd>
@@ -2432,6 +2924,13 @@ class's generic signature.</div>
 <div class="deprecation-comment">Now unused, use a normal <code>ResponseBodyWriter</code></div>
 </div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html" class="type-name-link" title="class in io.micronaut.servlet.http">ServletServerBodyAnnotationBinder&lt;T&gt;</a> - Class in <a href="io/micronaut/servlet/http/package-summary.html">io.micronaut.servlet.http</a></dt>
+<dd>
+<div class="block">The shared body binder of the server, which also keeps the body it decoded on a servlet request, so that
+<code>HttpMessage.getBody()</code> returns it afterwards, e.g.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html#%3Cinit%3E(io.micronaut.core.convert.ConversionService,io.micronaut.http.body.MessageBodyHandlerRegistry,io.micronaut.context.BeanProvider,io.micronaut.context.BeanLocator)" class="member-name-link">ServletServerBodyAnnotationBinder(ConversionService, MessageBodyHandlerRegistry, BeanProvider, BeanLocator)</a> - Constructor for class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html" title="class in io.micronaut.servlet.http">ServletServerBodyAnnotationBinder</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/server/ServletServerFactory.html" class="type-name-link" title="class in io.micronaut.servlet.engine.server">ServletServerFactory</a> - Class in <a href="io/micronaut/servlet/engine/server/package-summary.html">io.micronaut.servlet.engine.server</a></dt>
 <dd>
 <div class="deprecation-block"><span class="deprecated-label">Deprecated, for removal: This API element is subject to removal in a future version.</span>
@@ -2451,6 +2950,14 @@ class's generic signature.</div>
 <dd>
 <div class="block">Default constructor.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/ServletServerRequestBinderRegistry.html" class="type-name-link" title="class in io.micronaut.servlet.http">ServletServerRequestBinderRegistry</a> - Class in <a href="io/micronaut/servlet/http/package-summary.html">io.micronaut.servlet.http</a></dt>
+<dd>
+<div class="block">The binders of the server for the requests of the servlet runtimes: the shared binders of the server, with a
+body <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link"><code>InputStream</code></a> that fails a read past <code>micronaut.server.max-request-size</code> with the
+<code>ContentLengthExceededException</code> itself, answered with <code>413 Request Entity Too Large</code>.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/ServletServerRequestBinderRegistry.html#%3Cinit%3E(io.micronaut.core.convert.ConversionService,java.util.List,io.micronaut.http.server.binding.ServerBodyAnnotationBinder,io.micronaut.context.BeanProvider)" class="member-name-link">ServletServerRequestBinderRegistry(ConversionService, List, ServerBodyAnnotationBinder, BeanProvider)</a> - Constructor for class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ServletServerRequestBinderRegistry.html" title="class in io.micronaut.servlet.http">ServletServerRequestBinderRegistry</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/server/ServletStaticResourceConfiguration.html" class="type-name-link" title="interface in io.micronaut.servlet.engine.server">ServletStaticResourceConfiguration</a> - Interface in <a href="io/micronaut/servlet/engine/server/package-summary.html">io.micronaut.servlet.engine.server</a></dt>
 <dd>
 <div class="deprecation-block"><span class="deprecated-label">Deprecated, for removal: This API element is subject to removal in a future version.</span>
@@ -2545,6 +3052,14 @@ open handler runs.</div>
 <dd>
 <div class="block">Is async file serving enabled.</div>
 </dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#setAsyncRequestBodySource(io.micronaut.http.body.AsyncRequestBodySource)" class="member-name-link">setAsyncRequestBodySource(AsyncRequestBodySource)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#setAsyncRequestBodySource(io.micronaut.http.body.AsyncRequestBodySource)" class="member-name-link">setAsyncRequestBodySource(AsyncRequestBodySource)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/AsyncRequestBodySourceHolder.html#setAsyncRequestBodySource(io.micronaut.http.body.AsyncRequestBodySource)" class="member-name-link">setAsyncRequestBodySource(AsyncRequestBodySource)</a> - Method in interface io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/AsyncRequestBodySourceHolder.html" title="interface in io.micronaut.servlet.http">AsyncRequestBodySourceHolder</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#setAsyncSendTimeout(long)" class="member-name-link">setAsyncSendTimeout(long)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html#setAsyncSendTimeout(long)" class="member-name-link">setAsyncSendTimeout(long)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketConfiguration.html#setAsyncSendTimeout(java.time.Duration)" class="member-name-link">setAsyncSendTimeout(Duration)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketConfiguration.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketConfiguration</a></dt>
@@ -2573,9 +3088,15 @@ open handler runs.</div>
 <dd>
 <div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
 &nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#setDefaultMaxBinaryMessageBufferSize(int)" class="member-name-link">setDefaultMaxBinaryMessageBufferSize(int)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html#setDefaultMaxBinaryMessageBufferSize(int)" class="member-name-link">setDefaultMaxBinaryMessageBufferSize(int)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#setDefaultMaxSessionIdleTimeout(long)" class="member-name-link">setDefaultMaxSessionIdleTimeout(long)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html#setDefaultMaxSessionIdleTimeout(long)" class="member-name-link">setDefaultMaxSessionIdleTimeout(long)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#setDefaultMaxTextMessageBufferSize(int)" class="member-name-link">setDefaultMaxTextMessageBufferSize(int)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html#setDefaultMaxTextMessageBufferSize(int)" class="member-name-link">setDefaultMaxTextMessageBufferSize(int)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></dt>
 <dd>&nbsp;</dd>
@@ -2625,6 +3146,10 @@ open handler runs.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/jetty/JettyConfiguration.JettyRequestLog.html#setFileName(java.lang.String)" class="member-name-link">setFileName(String)</a> - Method in class io.micronaut.servlet.jetty.<a href="io/micronaut/servlet/jetty/JettyConfiguration.JettyRequestLog.html" title="class in io.micronaut.servlet.jetty">JettyConfiguration.JettyRequestLog</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#setFormLimits(int,long)" class="member-name-link">setFormLimits(int, long)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>
+<div class="block">Sets the limits of the forms decoded from the body.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketConfiguration.html#setIdleTimeout(java.time.Duration)" class="member-name-link">setIdleTimeout(Duration)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketConfiguration.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketConfiguration</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/jetty/JettyConfiguration.html#setInitParameters(java.util.Map)" class="member-name-link">setInitParameters(Map)</a> - Method in class io.micronaut.servlet.jetty.<a href="io/micronaut/servlet/jetty/JettyConfiguration.html" title="class in io.micronaut.servlet.jetty">JettyConfiguration</a></dt>
@@ -2654,6 +3179,8 @@ open handler runs.</div>
 <div class="block">Serve static resources with Jetty's own <code>ResourceHandler</code> instead of the Micronaut static resource
 resolver.</div>
 </dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpRequest.html#setParsedBody(B)" class="member-name-link">setParsedBody(B)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#setParsedBody(B)" class="member-name-link">setParsedBody(B)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ParsedBodyHolder.html#setParsedBody(B)" class="member-name-link">setParsedBody(B)</a> - Method in interface io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ParsedBodyHolder.html" title="interface in io.micronaut.servlet.http">ParsedBodyHolder</a></dt>
@@ -2692,6 +3219,10 @@ resolver.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/engine/ServletCompressionConfiguration.html#setThreshold(int)" class="member-name-link">setThreshold(int)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/ServletCompressionConfiguration.html" title="class in io.micronaut.servlet.engine">ServletCompressionConfiguration</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.html#setWebsocket(io.micronaut.servlet.http.server.jdk.JdkHttpServerConfiguration.WebSocketUpgrade)" class="member-name-link">setWebsocket(JdkHttpServerConfiguration.WebSocketUpgrade)</a> - Method in class io.micronaut.servlet.http.server.jdk.<a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.html" title="class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration</a></dt>
+<dd>
+<div class="block">Sets whether a WebSocket handshake is upgraded.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/undertow/UndertowConfiguration.html#setWorkerOptions(java.util.Map)" class="member-name-link">setWorkerOptions(Map)</a> - Method in class io.micronaut.servlet.undertow.<a href="io/micronaut/servlet/undertow/UndertowConfiguration.html" title="class in io.micronaut.servlet.undertow">UndertowConfiguration</a></dt>
 <dd>
 <div class="block">Sets the worker options.</div>
@@ -2710,6 +3241,8 @@ the response has been handed to the container, but Undertow ends an exchange on 
 and stopping the server before that drops a response that was written but not yet flushed (seen with
 <code>Connection: close</code> requests).</div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/LimitedInputStream.html#skip(long)" class="member-name-link">skip(long)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/LimitedInputStream.html" title="class in io.micronaut.servlet.http">LimitedInputStream</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html#slice(int,int)" class="member-name-link">slice(int, int)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/tomcat/TomcatFactory.html#sslConnector(io.micronaut.http.ssl.SslConfiguration)" class="member-name-link">sslConnector(SslConfiguration)</a> - Method in class io.micronaut.servlet.tomcat.<a href="io/micronaut/servlet/tomcat/TomcatFactory.html" title="class in io.micronaut.servlet.tomcat">TomcatFactory</a></dt>
@@ -2737,6 +3270,10 @@ and stopping the server before that drops a response that was written but not ye
 <dt><a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#start(java.io.InputStream,java.io.OutputStream)" class="member-name-link">start(InputStream, OutputStream)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a></dt>
 <dd>
 <div class="block">Run the application using a particular channel.</div>
+</dd>
+<dt><a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#start(java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" class="member-name-link">start(InputStream, OutputStream, PojaConnection)</a> - Method in class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a></dt>
+<dd>
+<div class="block">Run the application using a particular channel, whose addresses are known.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/engine/server/AbstractServletServer.html#startServer()" class="member-name-link">startServer()</a> - Method in class io.micronaut.servlet.engine.server.<a href="io/micronaut/servlet/engine/server/AbstractServletServer.html" title="class in io.micronaut.servlet.engine.server">AbstractServletServer</a></dt>
 <dd>
@@ -2845,6 +3382,10 @@ complete.</div>
 <dd>
 <div class="block">Returns the value of the <a href="./io/micronaut/servlet/websocket/JakartaEndpoint.html#param-subprotocols"><code>subprotocols</code></a> record component.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketHandshake.html#subprotocols(java.util.List)" class="member-name-link">subprotocols(List)</a> - Static method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketHandshake.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketHandshake</a></dt>
+<dd>
+<div class="block">The subprotocols a client asks for, in its order of preference.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html#subscribe(org.reactivestreams.Subscriber)" class="member-name-link">subscribe(Subscriber)</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/api/ServletAttributes.html#subSequence(int,int)" class="member-name-link">subSequence(int, int)</a> - Method in enum class io.micronaut.servlet.api.<a href="io/micronaut/servlet/api/ServletAttributes.html" title="enum class in io.micronaut.servlet.api">ServletAttributes</a></dt>
@@ -2950,9 +3491,15 @@ complete.</div>
 <dd>
 <div class="block">Default constructor.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/BufferedFormDecoder.html#tooManyFields(int)" class="member-name-link">tooManyFields(int)</a> - Static method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/BufferedFormDecoder.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html#toOutputStream()" class="member-name-link">toOutputStream()</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/apache/ApacheServletConfiguration.html#toString()" class="member-name-link">toString()</a> - Method in record class io.micronaut.http.poja.apache.<a href="io/micronaut/http/poja/apache/ApacheServletConfiguration.html" title="class in io.micronaut.http.poja.apache">ApacheServletConfiguration</a></dt>
+<dd>
+<div class="block">Returns a string representation of this record class.</div>
+</dd>
+<dt><a href="io/micronaut/http/poja/PojaConnection.html#toString()" class="member-name-link">toString()</a> - Method in record class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a></dt>
 <dd>
 <div class="block">Returns a string representation of this record class.</div>
 </dd>
@@ -2970,6 +3517,10 @@ complete.</div>
 &nbsp;</dd>
 <dt><a href="io/micronaut/servlet/api/ServletAttributes.html#toString()" class="member-name-link">toString()</a> - Method in enum class io.micronaut.servlet.api.<a href="io/micronaut/servlet/api/ServletAttributes.html" title="enum class in io.micronaut.servlet.api">ServletAttributes</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html#toString()" class="member-name-link">toString()</a> - Method in record class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder.Field</a></dt>
+<dd>
+<div class="block">Returns a string representation of this record class.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/websocket/EncodedMessage.html#toString()" class="member-name-link">toString()</a> - Method in record class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/EncodedMessage.html" title="class in io.micronaut.servlet.websocket">EncodedMessage</a></dt>
 <dd>
 <div class="block">Returns a string representation of this record class.</div>
@@ -3045,11 +3596,27 @@ complete.</div>
 <dd>
 <div class="block">Default constructor.</div>
 </dd>
+<dt><a href="io/micronaut/http/poja/PojaConnection.html#UNKNOWN" class="member-name-link">UNKNOWN</a> - Static variable in record class io.micronaut.http.poja.<a href="io/micronaut/http/poja/PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a></dt>
+<dd>
+<div class="block">A connection whose addresses are not known, e.g.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkWebSocketCapability.html#unsupportedMessage()" class="member-name-link">unsupportedMessage()</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkWebSocketCapability.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkWebSocketCapability</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/UpgradableExchange.html" class="type-name-link" title="interface in io.micronaut.servlet.http.server.jdk.websocket">UpgradableExchange</a> - Interface in <a href="io/micronaut/servlet/http/server/jdk/websocket/package-summary.html">io.micronaut.servlet.http.server.jdk.websocket</a></dt>
+<dd>
+<div class="block">The servlet request of the JDK server, whose exchange a WebSocket upgrade takes over.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/http/websocket/ServletWebSocketUpgrader.html#upgrade(io.micronaut.servlet.http.ServletExchange,io.micronaut.http.HttpRequest,io.micronaut.web.router.UriRouteMatch,io.micronaut.http.HttpResponse)" class="member-name-link">upgrade(ServletExchange, HttpRequest, UriRouteMatch, HttpResponse)</a> - Method in interface io.micronaut.servlet.http.websocket.<a href="io/micronaut/servlet/http/websocket/ServletWebSocketUpgrader.html" title="interface in io.micronaut.servlet.http.websocket">ServletWebSocketUpgrader</a></dt>
 <dd>
 <div class="block">Switch the given exchange over to the WebSocket protocol.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/websocket/JakartaWebSocketUpgrader.html#upgrade(io.micronaut.servlet.http.ServletExchange,io.micronaut.http.HttpRequest,io.micronaut.web.router.UriRouteMatch,io.micronaut.http.HttpResponse)" class="member-name-link">upgrade(ServletExchange, HttpRequest, UriRouteMatch, HttpResponse)</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/JakartaWebSocketUpgrader.html" title="class in io.micronaut.servlet.websocket">JakartaWebSocketUpgrader</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/UpgradableExchange.html#upgraded(java.lang.Runnable)" class="member-name-link">upgraded(Runnable)</a> - Method in interface io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/UpgradableExchange.html" title="interface in io.micronaut.servlet.http.server.jdk.websocket">UpgradableExchange</a></dt>
+<dd>
+<div class="block">Hands the exchange, once switched to another protocol, to what runs that protocol.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html#upgradeHttpToWebSocket(java.lang.Object,java.lang.Object,jakarta.websocket.server.ServerEndpointConfig,java.util.Map)" class="member-name-link">upgradeHttpToWebSocket(Object, Object, ServerEndpointConfig, Map)</a> - Method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/util/QueryStringDecoder.html#uri()" class="member-name-link">uri()</a> - Method in class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/QueryStringDecoder.html" title="class in io.micronaut.http.poja.util">QueryStringDecoder</a></dt>
 <dd>
@@ -3076,6 +3643,10 @@ complete.</div>
 <dd>
 <div class="block">Whether to use the inherited channel by default.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#utf8(java.lang.String)" class="member-name-link">utf8(String)</a> - Static method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">Encodes a text message.</div>
+</dd>
 </dl>
 <h2 class="title" id="I:V">V</h2>
 <dl class="index">
@@ -3093,6 +3664,10 @@ complete.</div>
 <dd>
 <div class="block">Returns the enum constant of this class with the specified name.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.WebSocketUpgrade.html#valueOf(java.lang.String)" class="member-name-link">valueOf(String)</a> - Static method in enum class io.micronaut.servlet.http.server.jdk.<a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.WebSocketUpgrade.html" title="enum class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.WebSocketUpgrade</a></dt>
+<dd>
+<div class="block">Returns the enum constant of this class with the specified name.</div>
+</dd>
 <dt><a href="io/micronaut/http/poja/util/MultiValueHeaders.html#values()" class="member-name-link">values()</a> - Method in record class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/MultiValueHeaders.html" title="class in io.micronaut.http.poja.util">MultiValueHeaders</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/http/poja/util/MultiValuesQueryParameters.html#values()" class="member-name-link">values()</a> - Method in record class io.micronaut.http.poja.util.<a href="io/micronaut/http/poja/util/MultiValuesQueryParameters.html" title="class in io.micronaut.http.poja.util">MultiValuesQueryParameters</a></dt>
@@ -3104,8 +3679,17 @@ the order they are declared.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/engine/DefaultServletCookies.html#values()" class="member-name-link">values()</a> - Method in class io.micronaut.servlet.engine.<a href="io/micronaut/servlet/engine/DefaultServletCookies.html" title="class in io.micronaut.servlet.engine">DefaultServletCookies</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.WebSocketUpgrade.html#values()" class="member-name-link">values()</a> - Static method in enum class io.micronaut.servlet.http.server.jdk.<a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.WebSocketUpgrade.html" title="enum class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.WebSocketUpgrade</a></dt>
+<dd>
+<div class="block">Returns an array containing the constants of this enum class, in
+the order they are declared.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html#values()" class="member-name-link">values()</a> - Method in class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketHandshake.html#VERSION" class="member-name-link">VERSION</a> - Static variable in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketHandshake.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketHandshake</a></dt>
+<dd>
+<div class="block">The one version of the protocol there is.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/annotation/processor/JakartaWebSocketVisitor.html#visitClass(io.micronaut.inject.ast.ClassElement,io.micronaut.inject.visitor.VisitorContext)" class="member-name-link">visitClass(ClassElement, VisitorContext)</a> - Method in class io.micronaut.servlet.annotation.processor.<a href="io/micronaut/servlet/annotation/processor/JakartaWebSocketVisitor.html" title="class in io.micronaut.servlet.annotation.processor">JakartaWebSocketVisitor</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/annotation/processor/ServletAnnotationVisitor.html#visitClass(io.micronaut.inject.ast.ClassElement,io.micronaut.inject.visitor.VisitorContext)" class="member-name-link">visitClass(ClassElement, VisitorContext)</a> - Method in class io.micronaut.servlet.annotation.processor.<a href="io/micronaut/servlet/annotation/processor/ServletAnnotationVisitor.html" title="class in io.micronaut.servlet.annotation.processor">ServletAnnotationVisitor</a></dt>
@@ -3153,6 +3737,33 @@ the order they are declared.</div>
 <dd>
 <div class="block">Default constructor.</div>
 </dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.html" class="type-name-link" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrameDecoder</a> - Class in <a href="io/micronaut/servlet/http/server/jdk/websocket/package-summary.html">io.micronaut.servlet.http.server.jdk.websocket</a></dt>
+<dd>
+<div class="block">Reads the frames a client sends (RFC 6455, 5): every frame masked, no extension, so no
+reserved bit set.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.html#%3Cinit%3E(java.io.InputStream,java.util.function.IntSupplier,java.util.function.IntSupplier)" class="member-name-link">WebSocketFrameDecoder(InputStream, IntSupplier, IntSupplier)</a> - Constructor for class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrameDecoder</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.Listener.html" class="type-name-link" title="interface in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrameDecoder.Listener</a> - Interface in <a href="io/micronaut/servlet/http/server/jdk/websocket/package-summary.html">io.micronaut.servlet.http.server.jdk.websocket</a></dt>
+<dd>
+<div class="block">Receives what the client sends.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" class="type-name-link" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a> - Class in <a href="io/micronaut/servlet/http/server/jdk/websocket/package-summary.html">io.micronaut.servlet.http.server.jdk.websocket</a></dt>
+<dd>
+<div class="block">The frames of RFC 6455 a server writes: never masked, and never compressed, since no
+extension is negotiated.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketHandshake.html" class="type-name-link" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketHandshake</a> - Class in <a href="io/micronaut/servlet/http/server/jdk/websocket/package-summary.html">io.micronaut.servlet.http.server.jdk.websocket</a></dt>
+<dd>
+<div class="block">The opening handshake of RFC 6455, 4.2.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketProtocolException.html" class="type-name-link" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketProtocolException</a> - Exception Class in <a href="io/micronaut/servlet/http/server/jdk/websocket/package-summary.html">io.micronaut.servlet.http.server.jdk.websocket</a></dt>
+<dd>
+<div class="block">The peer broke RFC 6455, or sent more than the session accepts: the connection is closed
+with <a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketProtocolException.html#getCloseCode()"><code>the close code</code></a> that says why.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketProtocolException.html#%3Cinit%3E(int,java.lang.String)" class="member-name-link">WebSocketProtocolException(int, String)</a> - Constructor for exception class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketProtocolException.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketProtocolException</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/websocket/WebSocketUpgradeContext.html" class="type-name-link" title="class in io.micronaut.servlet.websocket">WebSocketUpgradeContext</a> - Record Class in <a href="io/micronaut/servlet/websocket/package-summary.html">io.micronaut.servlet.websocket</a></dt>
 <dd>
 <div class="block">The per-upgrade state a <a href="io/micronaut/servlet/websocket/MicronautServerEndpoint.html" title="class in io.micronaut.servlet.websocket"><code>MicronautServerEndpoint</code></a> needs, passed to the endpoint
@@ -3163,6 +3774,10 @@ through the user properties of the <code>ServerEndpointConfig</code> created for
 <div class="block">Constructor for a Micronaut <code>@ServerWebSocket</code>.</div>
 </dd>
 <dt><a href="io/micronaut/servlet/websocket/WebSocketUpgradeContext.html#%3Cinit%3E(io.micronaut.websocket.context.WebSocketBean,io.micronaut.http.HttpRequest,io.micronaut.web.router.UriRouteMatch,io.micronaut.servlet.websocket.ServletWebSocketSupport,io.micronaut.servlet.websocket.JakartaEndpoint)" class="member-name-link">WebSocketUpgradeContext(WebSocketBean, HttpRequest, UriRouteMatch, ServletWebSocketSupport, JakartaEndpoint)</a> - Constructor for record class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/WebSocketUpgradeContext.html" title="class in io.micronaut.servlet.websocket">WebSocketUpgradeContext</a></dt>
+<dd>
+<div class="block">Constructor for a Micronaut <code>@ServerWebSocket</code> or a Jakarta <code>@ServerEndpoint</code>.</div>
+</dd>
+<dt><a href="io/micronaut/servlet/websocket/WebSocketUpgradeContext.html#%3Cinit%3E(io.micronaut.websocket.context.WebSocketBean,io.micronaut.http.HttpRequest,io.micronaut.web.router.UriRouteMatch,io.micronaut.servlet.websocket.ServletWebSocketSupport,io.micronaut.servlet.websocket.JakartaEndpoint,java.util.concurrent.Executor)" class="member-name-link">WebSocketUpgradeContext(WebSocketBean, HttpRequest, UriRouteMatch, ServletWebSocketSupport, JakartaEndpoint, Executor)</a> - Constructor for record class io.micronaut.servlet.websocket.<a href="io/micronaut/servlet/websocket/WebSocketUpgradeContext.html" title="class in io.micronaut.servlet.websocket">WebSocketUpgradeContext</a></dt>
 <dd>
 <div class="block">Creates an instance of a <code>WebSocketUpgradeContext</code> record class.</div>
 </dd>
@@ -3186,6 +3801,10 @@ WebSocket protocol.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html#write(io.micronaut.core.io.buffer.ByteBuffer...)" class="member-name-link">write(ByteBuffer...)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html#write(java.io.OutputStream,boolean,int,java.nio.ByteBuffer)" class="member-name-link">write(OutputStream, boolean, int, ByteBuffer)</a> - Static method in class io.micronaut.servlet.http.server.jdk.websocket.<a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></dt>
+<dd>
+<div class="block">Writes one frame.</div>
+</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html#write(java.lang.CharSequence,java.nio.charset.Charset)" class="member-name-link">write(CharSequence, Charset)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html#write(java.nio.ByteBuffer...)" class="member-name-link">write(ByteBuffer...)</a> - Method in class io.micronaut.servlet.http.<a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a></dt>

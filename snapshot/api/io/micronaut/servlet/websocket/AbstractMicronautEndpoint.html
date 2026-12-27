@@ -64,6 +64,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#method-detail" tabindex="0">Method Details</a>
 <ol class="toc-list">
 <li><a href="#open(jakarta.websocket.Session,jakarta.websocket.EndpointConfig,io.micronaut.servlet.websocket.ServletWebSocketSupport,io.micronaut.websocket.context.WebSocketBean,io.micronaut.servlet.websocket.JakartaEndpoint,io.micronaut.http.HttpRequest,io.micronaut.servlet.websocket.ServletWebSocketSession)" tabindex="0">open(Session, EndpointConfig, ServletWebSocketSupport, WebSocketBean, JakartaEndpoint, HttpRequest, ServletWebSocketSession)</a></li>
+<li><a href="#routeExecutor()" tabindex="0">routeExecutor()</a></li>
 <li><a href="#propagatedContext()" tabindex="0">propagatedContext()</a></li>
 <li><a href="#sessionOpened(io.micronaut.servlet.websocket.ServletWebSocketSession)" tabindex="0">sessionOpened(ServletWebSocketSession)</a></li>
 <li><a href="#openCompleted()" tabindex="0">openCompleted()</a></li>
@@ -207,26 +208,31 @@ before the session is closed.</div>
 <div class="block">The context handlers run under, on top of which the request is propagated for a
 <code>suspend</code> handler.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected void</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#sessionClosed(io.micronaut.servlet.websocket.ServletWebSocketSession,boolean)" class="member-name-link">sessionClosed</a><wbr>(<a href="ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a>&nbsp;session,
- boolean&nbsp;opened)</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected @Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/Executor.html" title="class or interface in java.util.concurrent" class="external-link">Executor</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#routeExecutor()" class="member-name-link">routeExecutor</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
-<div class="block">Called once the session is closed and its close handler has run.</div>
+<div class="block">The executor of a WebSocket route of the route builder, which runs its handlers.</div>
 </div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected void</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#sessionOpened(io.micronaut.servlet.websocket.ServletWebSocketSession)" class="member-name-link">sessionOpened</a><wbr>(<a href="ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a>&nbsp;session)</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#sessionClosed(io.micronaut.servlet.websocket.ServletWebSocketSession,boolean)" class="member-name-link">sessionClosed</a><wbr>(<a href="ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a>&nbsp;session,
+ boolean&nbsp;opened)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Called once the session is closed and its close handler has run.</div>
+</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected void</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#sessionOpened(io.micronaut.servlet.websocket.ServletWebSocketSession)" class="member-name-link">sessionOpened</a><wbr>(<a href="ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a>&nbsp;session)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Called once the connection is set up, before the message handlers are registered and the
 open handler runs.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected final <a href="ServletWebSocketSupport.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSupport</a></code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#support()" class="member-name-link">support</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected final <a href="ServletWebSocketSupport.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSupport</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#support()" class="member-name-link">support</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">The shared infrastructure.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected final io.micronaut.websocket.context.WebSocketBean<wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&gt;</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#webSocketBean()" class="member-name-link">webSocketBean</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected final io.micronaut.websocket.context.WebSocketBean<wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#webSocketBean()" class="member-name-link">webSocketBean</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">The bean the connection is dispatched to.</div>
 </div>
 </div>
@@ -296,6 +302,19 @@ for.</p></div>
 <dt>Returns:</dt>
 <dd><code>true</code> when the connection is set up, <code>false</code> when it could not be
 and the session was closed</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="routeExecutor()">
+<h3>routeExecutor</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">protected</span>&nbsp;<span class="return-type">@Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/Executor.html" title="class or interface in java.util.concurrent" class="external-link">Executor</a></span>&nbsp;<span class="element-name">routeExecutor</span>()</div>
+<div class="block">The executor of a WebSocket route of the route builder, which runs its handlers.</div>
+<dl class="notes">
+<dt>Returns:</dt>
+<dd>The executor, or <code>null</code> to run them on the thread that delivers what they handle</dd>
 </dl>
 </div>
 </section>

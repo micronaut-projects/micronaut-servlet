@@ -15,6 +15,7 @@ io.micronaut.servlet.http
 io.micronaut.servlet.http.encoders
 io.micronaut.servlet.http.server
 io.micronaut.servlet.http.server.jdk
+io.micronaut.servlet.http.server.jdk.websocket
 io.micronaut.servlet.http.websocket
 io.micronaut.servlet.info
 io.micronaut.servlet.jetty

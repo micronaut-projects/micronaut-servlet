@@ -95,26 +95,33 @@ loadScripts(document, 'script');</script>
 </li>
 <li>
 <div id="class-summary">
-<div class="caption"><span>Classes</span></div>
+<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="class-summary-tab0" role="tab" aria-selected="true" aria-controls="class-summary.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('class-summary', 'class-summary', 2)" class="active-table-tab">All Classes and Interfaces</button><button id="class-summary-tab2" role="tab" aria-selected="false" aria-controls="class-summary.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('class-summary', 'class-summary-tab2', 2)" class="table-tab">Classes</button><button id="class-summary-tab4" role="tab" aria-selected="false" aria-controls="class-summary.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('class-summary', 'class-summary-tab4', 2)" class="table-tab">Record Classes</button></div>
+<div id="class-summary.tabpanel" role="tabpanel" aria-labelledby="class-summary-tab0">
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Class</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color class-summary class-summary-tab2"><a href="PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a>&lt;B,<wbr>REQ,<wbr>RES&gt;</div>
-<div class="col-last even-row-color class-summary class-summary-tab2">
+<div class="col-first even-row-color class-summary class-summary-tab4"><a href="PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab4">
+<div class="block">The addresses of the connection the requests arrive on, when the streams come from a socket: the server address
+selects the routes of a port, and the remote address is the client as the server resolves it.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest</a>&lt;B,<wbr>REQ,<wbr>RES&gt;</div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
 <div class="block">A base class for serverless POJA requests that provides a number of common methods
 to be reused for body and binding.</div>
 </div>
-<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="PojaHttpResponse.html" title="class in io.micronaut.http.poja">PojaHttpResponse</a>&lt;T,<wbr>RES&gt;</div>
-<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="PojaHttpResponse.html" title="class in io.micronaut.http.poja">PojaHttpResponse</a>&lt;T,<wbr>RES&gt;</div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
 <div class="block">A base class for serverless POJA responses.</div>
 </div>
-<div class="col-first even-row-color class-summary class-summary-tab2"><a href="PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a>&lt;REQ,<wbr>RES&gt;</div>
-<div class="col-last even-row-color class-summary class-summary-tab2">
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a>&lt;REQ,<wbr>RES&gt;</div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
 <div class="block">A base class for POJA serverless applications.</div>
 </div>
-<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="PojaHttpServlerlessApplicationContextConfigurer.html" title="class in io.micronaut.http.poja">PojaHttpServlerlessApplicationContextConfigurer</a></div>
-<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="PojaHttpServlerlessApplicationContextConfigurer.html" title="class in io.micronaut.http.poja">PojaHttpServlerlessApplicationContextConfigurer</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
 <div class="block">A class to configure application with POJA serverless specifics.</div>
+</div>
 </div>
 </div>
 </div>

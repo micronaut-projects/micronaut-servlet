@@ -73,6 +73,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#getUserPrincipal()" tabindex="0">getUserPrincipal()</a></li>
 <li><a href="#send(T,io.micronaut.http.MediaType)" tabindex="0">send(T, MediaType)</a></li>
 <li><a href="#sendAsync(T,io.micronaut.http.MediaType)" tabindex="0">sendAsync(T, MediaType)</a></li>
+<li><a href="#sendAllAsync(org.reactivestreams.Publisher,io.micronaut.http.MediaType)" tabindex="0">sendAllAsync(Publisher, MediaType)</a></li>
 <li><a href="#sendPingAsync(byte%5B%5D)" tabindex="0">sendPingAsync(byte[])</a></li>
 <li><a href="#close()" tabindex="0">close()</a></li>
 <li><a href="#close(io.micronaut.websocket.CloseReason)" tabindex="0">close(CloseReason)</a></li>
@@ -208,19 +209,27 @@ thread at any time.</p></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#send(T,io.micronaut.http.MediaType)" class="member-name-link">send</a><wbr>(T&nbsp;message,
  io.micronaut.http.MediaType&nbsp;mediaType)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>&lt;T&gt;&nbsp;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/CompletableFuture.html" title="class or interface in java.util.concurrent" class="external-link">CompletableFuture</a><wbr>&lt;T&gt;</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#sendAsync(T,io.micronaut.http.MediaType)" class="member-name-link">sendAsync</a><wbr>(T&nbsp;message,
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/CompletableFuture.html" title="class or interface in java.util.concurrent" class="external-link">CompletableFuture</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#sendAllAsync(org.reactivestreams.Publisher,io.micronaut.http.MediaType)" class="member-name-link">sendAllAsync</a><wbr>(org.reactivestreams.Publisher&lt;?&gt;&nbsp;messages,
  io.micronaut.http.MediaType&nbsp;mediaType)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/CompletableFuture.html" title="class or interface in java.util.concurrent" class="external-link">CompletableFuture</a><wbr>&lt;?&gt;</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#sendPingAsync(byte%5B%5D)" class="member-name-link">sendPingAsync</a><wbr>(byte[]&nbsp;content)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Sends the messages of a publisher like <code>WebSocketSession.sendAllAsync(Publisher, MediaType)</code>,
+and stops once the session closes or the peer sent its close: the future then completes
+with <code>false</code> and the publisher is cancelled, e.g.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>&lt;T&gt;&nbsp;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/CompletableFuture.html" title="class or interface in java.util.concurrent" class="external-link">CompletableFuture</a><wbr>&lt;T&gt;</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#sendAsync(T,io.micronaut.http.MediaType)" class="member-name-link">sendAsync</a><wbr>(T&nbsp;message,
+ io.micronaut.http.MediaType&nbsp;mediaType)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#toString()" class="member-name-link">toString</a>()</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/CompletableFuture.html" title="class or interface in java.util.concurrent" class="external-link">CompletableFuture</a><wbr>&lt;?&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#sendPingAsync(byte%5B%5D)" class="member-name-link">sendPingAsync</a><wbr>(byte[]&nbsp;content)</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Collection.html" title="class or interface in java.util" class="external-link">Collection</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&gt;</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#values()" class="member-name-link">values</a>()</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#toString()" class="member-name-link">toString</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Collection.html" title="class or interface in java.util" class="external-link">Collection</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#values()" class="member-name-link">values</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 </div>
 </div>
 </div>
@@ -229,7 +238,7 @@ thread at any time.</p></div>
 <code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#clone()" title="class or interface in java.lang" class="external-link">clone</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#equals(java.lang.Object)" title="class or interface in java.lang" class="external-link">equals</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#finalize()" title="class or interface in java.lang" class="external-link">finalize</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#getClass()" title="class or interface in java.lang" class="external-link">getClass</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#hashCode()" title="class or interface in java.lang" class="external-link">hashCode</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#notify()" title="class or interface in java.lang" class="external-link">notify</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#notifyAll()" title="class or interface in java.lang" class="external-link">notifyAll</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#wait()" title="class or interface in java.lang" class="external-link">wait</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#wait(long)" title="class or interface in java.lang" class="external-link">wait</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#wait(long,int)" title="class or interface in java.lang" class="external-link">wait</a></code></div>
 <div class="inherited-list">
 <h3 id="methods-inherited-from-class-io.micronaut.core.convert.value.ConvertibleValues">Methods inherited from interface&nbsp;io.micronaut.core.convert.value.ConvertibleValues</h3>
-<code>asMap, asMap, asProperties, contains, forEach, getConversionService, getValue, getValueType, isEmpty, iterator, subMap, subMap, subMap</code></div>
+<code>asMap, asMap, asProperties, contains, forEach, get, getConversionService, getValue, getValueType, isEmpty, iterator, subMap, subMap, subMap</code></div>
 <div class="inherited-list">
 <h3 id="methods-inherited-from-class-java.lang.Iterable">Methods inherited from interface&nbsp;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Iterable.html#method-summary" title="class or interface in java.lang" class="external-link">Iterable</a></h3>
 <code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Iterable.html#forEach(java.util.function.Consumer)" title="class or interface in java.lang" class="external-link">forEach</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Iterable.html#spliterator()" title="class or interface in java.lang" class="external-link">spliterator</a></code></div>
@@ -241,7 +250,7 @@ thread at any time.</p></div>
 <code>get, get, get</code></div>
 <div class="inherited-list">
 <h3 id="methods-inherited-from-class-io.micronaut.websocket.WebSocketSession">Methods inherited from interface&nbsp;io.micronaut.websocket.WebSocketSession</h3>
-<code>send, sendAsync, sendSync, sendSync</code></div>
+<code>send, sendAllAsync, sendAsync, sendSync, sendSync</code></div>
 </section>
 </li>
 </ul>
@@ -431,6 +440,22 @@ thread at any time.</p></div>
 <dl class="notes">
 <dt>Specified by:</dt>
 <dd><code>sendAsync</code>&nbsp;in interface&nbsp;<code>io.micronaut.websocket.WebSocketSession</code></dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="sendAllAsync(org.reactivestreams.Publisher,io.micronaut.http.MediaType)">
+<h3>sendAllAsync</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/CompletableFuture.html" title="class or interface in java.util.concurrent" class="external-link">CompletableFuture</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Boolean.html" title="class or interface in java.lang" class="external-link">Boolean</a>&gt;</span>&nbsp;<span class="element-name">sendAllAsync</span><wbr><span class="parameters">(org.reactivestreams.Publisher&lt;?&gt;&nbsp;messages,
+ io.micronaut.http.MediaType&nbsp;mediaType)</span></div>
+<div class="block">Sends the messages of a publisher like <code>WebSocketSession.sendAllAsync(Publisher, MediaType)</code>,
+and stops once the session closes or the peer sent its close: the future then completes
+with <code>false</code> and the publisher is cancelled, e.g. a stream that never completes.</div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code>sendAllAsync</code>&nbsp;in interface&nbsp;<code>io.micronaut.websocket.WebSocketSession</code></dd>
 </dl>
 </div>
 </section>

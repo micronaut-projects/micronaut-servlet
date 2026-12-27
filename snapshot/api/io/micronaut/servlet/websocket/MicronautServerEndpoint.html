@@ -71,6 +71,7 @@ loadScripts(document, 'script');</script>
 <ol class="toc-list">
 <li><a href="#onOpen(jakarta.websocket.Session,jakarta.websocket.EndpointConfig)" tabindex="0">onOpen(Session, EndpointConfig)</a></li>
 <li><a href="#propagatedContext()" tabindex="0">propagatedContext()</a></li>
+<li><a href="#routeExecutor()" tabindex="0">routeExecutor()</a></li>
 <li><a href="#sessionOpened(io.micronaut.servlet.websocket.ServletWebSocketSession)" tabindex="0">sessionOpened(ServletWebSocketSession)</a></li>
 <li><a href="#sessionClosed(io.micronaut.servlet.websocket.ServletWebSocketSession,boolean)" tabindex="0">sessionClosed(ServletWebSocketSession, boolean)</a></li>
 <li><a href="#applyLimits(jakarta.websocket.Session,java.lang.Integer,java.lang.Integer)" tabindex="0">applyLimits(Session, Integer, Integer)</a></li>
@@ -177,15 +178,20 @@ instances reflectively rather than through the configurator.</div>
 <div class="block">Handlers run with the upgrade request propagated, so that
 <code>ServerRequestContext.currentRequest()</code> resolves inside them.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected void</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#sessionClosed(io.micronaut.servlet.websocket.ServletWebSocketSession,boolean)" class="member-name-link">sessionClosed</a><wbr>(<a href="ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a>&nbsp;session,
- boolean&nbsp;opened)</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected @Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/Executor.html" title="class or interface in java.util.concurrent" class="external-link">Executor</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#routeExecutor()" class="member-name-link">routeExecutor</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
-<div class="block">Called once the session is closed and its close handler has run.</div>
+<div class="block">The executor of a WebSocket route of the route builder, which runs its handlers.</div>
 </div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected void</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#sessionOpened(io.micronaut.servlet.websocket.ServletWebSocketSession)" class="member-name-link">sessionOpened</a><wbr>(<a href="ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a>&nbsp;session)</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#sessionClosed(io.micronaut.servlet.websocket.ServletWebSocketSession,boolean)" class="member-name-link">sessionClosed</a><wbr>(<a href="ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a>&nbsp;session,
+ boolean&nbsp;opened)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Called once the session is closed and its close handler has run.</div>
+</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected void</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#sessionOpened(io.micronaut.servlet.websocket.ServletWebSocketSession)" class="member-name-link">sessionOpened</a><wbr>(<a href="ServletWebSocketSession.html" title="class in io.micronaut.servlet.websocket">ServletWebSocketSession</a>&nbsp;session)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Called once the connection is set up, before the message handlers are registered and the
 open handler runs.</div>
 </div>
@@ -278,6 +284,22 @@ read from the <code>EndpointConfig</code> user properties instead.</div>
 <dd><code><a href="AbstractMicronautEndpoint.html#propagatedContext()">propagatedContext</a></code>&nbsp;in class&nbsp;<code><a href="AbstractMicronautEndpoint.html" title="class in io.micronaut.servlet.websocket">AbstractMicronautEndpoint</a></code></dd>
 <dt>Returns:</dt>
 <dd>The propagated context</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="routeExecutor()">
+<h3>routeExecutor</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">protected</span>&nbsp;<span class="return-type">@Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/Executor.html" title="class or interface in java.util.concurrent" class="external-link">Executor</a></span>&nbsp;<span class="element-name">routeExecutor</span>()</div>
+<div class="block"><span class="description-from-type-label">Description copied from class:&nbsp;<code><a href="AbstractMicronautEndpoint.html#routeExecutor()">AbstractMicronautEndpoint</a></code></span></div>
+<div class="block">The executor of a WebSocket route of the route builder, which runs its handlers.</div>
+<dl class="notes">
+<dt>Overrides:</dt>
+<dd><code><a href="AbstractMicronautEndpoint.html#routeExecutor()">routeExecutor</a></code>&nbsp;in class&nbsp;<code><a href="AbstractMicronautEndpoint.html" title="class in io.micronaut.servlet.websocket">AbstractMicronautEndpoint</a></code></dd>
+<dt>Returns:</dt>
+<dd>The executor, or <code>null</code> to run them on the thread that delivers what they handle</dd>
 </dl>
 </div>
 </section>

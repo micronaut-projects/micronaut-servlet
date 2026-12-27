@@ -65,9 +65,25 @@ loadScripts(document, 'script');</script>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Element</div>
 <div class="table-header col-last">Description</div>
-<div class="col-summary-item-name even-row-color"><a href="io/micronaut/http/poja/util/QueryStringDecoder.html" title="class in io.micronaut.http.poja.util">io.micronaut.http.poja.util.QueryStringDecoder</a></div>
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/http/poja/apache/ApacheServerlessApplication.html#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)">io.micronaut.http.poja.apache.ApacheServerlessApplication.handleSingleRequest<wbr>(ServletHttpHandler&lt;ApacheServletHttpRequest&lt;?&gt;, ApacheServletHttpResponse&lt;?&gt;&gt;, InputStream, OutputStream)</a></div>
+<div class="col-last even-row-color"></div>
+<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/http/poja/PojaHttpRequest.html#hasBody()">io.micronaut.http.poja.PojaHttpRequest.hasBody()</a></div>
+<div class="col-last odd-row-color">
+<div class="block">No longer used: the runtime gives the body its framing delimits, an empty one when there is none</div>
+</div>
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)">io.micronaut.http.poja.PojaHttpServerlessApplication.handleSingleRequest<wbr>(ServletHttpHandler&lt;REQ, RES&gt;, InputStream, OutputStream)</a></div>
 <div class="col-last even-row-color">
+<div class="block">Override <a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)"><code>PojaHttpServerlessApplication.handleSingleRequest(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</code></a>,
+which also receives the addresses of the connection</div>
+</div>
+<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/http/poja/util/QueryStringDecoder.html" title="class in io.micronaut.http.poja.util">io.micronaut.http.poja.util.QueryStringDecoder</a></div>
+<div class="col-last odd-row-color">
 <div class="block">Use <code>QueryStringDecoder</code> instead.</div>
+</div>
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/servlet/engine/bind/ServletPartBinder.html" title="class in io.micronaut.servlet.engine.bind">io.micronaut.servlet.engine.bind.ServletPartBinder</a></div>
+<div class="col-last even-row-color">
+<div class="block">The parts are bound by the shared binders of the server, see
+<code>io.micronaut.http.server.binding.DefaultServerRequestBinderRegistry</code>.</div>
 </div>
 <div class="col-summary-item-name odd-row-color"><a href="io/micronaut/servlet/engine/MicronautServletConfiguration.html#setTestAsyncSupported(java.lang.Boolean)">io.micronaut.servlet.engine.MicronautServletConfiguration.setTestAsyncSupported<wbr>(Boolean)</a></div>
 <div class="col-last odd-row-color">
@@ -169,9 +185,18 @@ loadScripts(document, 'script');</script>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Class</div>
 <div class="table-header col-last">Description</div>
-<div class="col-summary-item-name even-row-color"><a href="io/micronaut/http/poja/util/QueryStringDecoder.html" title="class in io.micronaut.http.poja.util">io.micronaut.http.poja.util.QueryStringDecoder</a></div>
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/http/poja/util/LimitingInputStream.html" title="class in io.micronaut.http.poja.util">io.micronaut.http.poja.util.LimitingInputStream</a></div>
 <div class="col-last even-row-color">
+<div class="block">Use <a href="io/micronaut/servlet/http/LimitedInputStream.html" title="class in io.micronaut.servlet.http"><code>LimitedInputStream</code></a>.</div>
+</div>
+<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/http/poja/util/QueryStringDecoder.html" title="class in io.micronaut.http.poja.util">io.micronaut.http.poja.util.QueryStringDecoder</a></div>
+<div class="col-last odd-row-color">
 <div class="block">Use <code>QueryStringDecoder</code> instead.</div>
+</div>
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/servlet/engine/bind/ServletPartBinder.html" title="class in io.micronaut.servlet.engine.bind">io.micronaut.servlet.engine.bind.ServletPartBinder</a></div>
+<div class="col-last even-row-color">
+<div class="block">The parts are bound by the shared binders of the server, see
+<code>io.micronaut.http.server.binding.DefaultServerRequestBinderRegistry</code>.</div>
 </div>
 <div class="col-summary-item-name odd-row-color"><a href="io/micronaut/servlet/engine/server/AbstractServletServer.html" title="class in io.micronaut.servlet.engine.server">io.micronaut.servlet.engine.server.AbstractServletServer</a></div>
 <div class="col-last odd-row-color">
@@ -201,6 +226,14 @@ loadScripts(document, 'script');</script>
 <div class="col-last odd-row-color">
 <div class="block">Now unused, use a normal <code>ResponseBodyWriter</code></div>
 </div>
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/servlet/http/ServletBinderRegistry.html" title="class in io.micronaut.servlet.http">io.micronaut.servlet.http.ServletBinderRegistry</a></div>
+<div class="col-last even-row-color">
+<div class="block">The servlet runtimes use the shared binders of the server, see <a href="io/micronaut/servlet/http/ServletServerRequestBinderRegistry.html" title="class in io.micronaut.servlet.http"><code>ServletServerRequestBinderRegistry</code></a>.</div>
+</div>
+<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/servlet/http/ServletBodyBinder.html" title="class in io.micronaut.servlet.http">io.micronaut.servlet.http.ServletBodyBinder</a></div>
+<div class="col-last odd-row-color">
+<div class="block">The servlet runtimes use the shared body binder of the server, see <a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html" title="class in io.micronaut.servlet.http"><code>ServletServerBodyAnnotationBinder</code></a>.</div>
+</div>
 </div>
 </div>
 </li>
@@ -212,16 +245,27 @@ loadScripts(document, 'script');</script>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Method</div>
 <div class="table-header col-last">Description</div>
-<div class="col-summary-item-name even-row-color"><a href="io/micronaut/servlet/engine/MicronautServletConfiguration.html#setTestAsyncSupported(java.lang.Boolean)">io.micronaut.servlet.engine.MicronautServletConfiguration.setTestAsyncSupported<wbr>(Boolean)</a></div>
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/http/poja/apache/ApacheServerlessApplication.html#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)">io.micronaut.http.poja.apache.ApacheServerlessApplication.handleSingleRequest<wbr>(ServletHttpHandler&lt;ApacheServletHttpRequest&lt;?&gt;, ApacheServletHttpResponse&lt;?&gt;&gt;, InputStream, OutputStream)</a></div>
+<div class="col-last even-row-color"></div>
+<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/http/poja/PojaHttpRequest.html#hasBody()">io.micronaut.http.poja.PojaHttpRequest.hasBody()</a></div>
+<div class="col-last odd-row-color">
+<div class="block">No longer used: the runtime gives the body its framing delimits, an empty one when there is none</div>
+</div>
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)">io.micronaut.http.poja.PojaHttpServerlessApplication.handleSingleRequest<wbr>(ServletHttpHandler&lt;REQ, RES&gt;, InputStream, OutputStream)</a></div>
 <div class="col-last even-row-color">
+<div class="block">Override <a href="io/micronaut/http/poja/PojaHttpServerlessApplication.html#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)"><code>PojaHttpServerlessApplication.handleSingleRequest(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</code></a>,
+which also receives the addresses of the connection</div>
+</div>
+<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/servlet/engine/MicronautServletConfiguration.html#setTestAsyncSupported(java.lang.Boolean)">io.micronaut.servlet.engine.MicronautServletConfiguration.setTestAsyncSupported<wbr>(Boolean)</a></div>
+<div class="col-last odd-row-color">
 <div class="block">Use <a href="io/micronaut/servlet/engine/MicronautServletConfiguration.html#setAsyncSupported(boolean)"><code>MicronautServletConfiguration.setAsyncSupported(boolean)</code></a> instead</div>
 </div>
-<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/servlet/http/ServletHttpResponse.html#stream(org.reactivestreams.Publisher)">io.micronaut.servlet.http.ServletHttpResponse.stream<wbr>(Publisher&lt;?&gt;)</a></div>
-<div class="col-last odd-row-color">
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/servlet/http/ServletHttpResponse.html#stream(org.reactivestreams.Publisher)">io.micronaut.servlet.http.ServletHttpResponse.stream<wbr>(Publisher&lt;?&gt;)</a></div>
+<div class="col-last even-row-color">
 <div class="block">Use <a href="io/micronaut/servlet/http/ServletHttpResponse.html#stream(io.micronaut.http.body.CloseableByteBody)"><code>ServletHttpResponse.stream(CloseableByteBody)</code></a></div>
 </div>
-<div class="col-summary-item-name even-row-color"><a href="io/micronaut/servlet/undertow/UndertowFactory.html#deploymentInfo(io.micronaut.servlet.engine.MicronautServletConfiguration)">io.micronaut.servlet.undertow.UndertowFactory.deploymentInfo<wbr>(MicronautServletConfiguration)</a></div>
-<div class="col-last even-row-color">
+<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/servlet/undertow/UndertowFactory.html#deploymentInfo(io.micronaut.servlet.engine.MicronautServletConfiguration)">io.micronaut.servlet.undertow.UndertowFactory.deploymentInfo<wbr>(MicronautServletConfiguration)</a></div>
+<div class="col-last odd-row-color">
 <div class="block">Use <a href="io/micronaut/servlet/undertow/UndertowFactory.html#deploymentInfo(io.micronaut.servlet.engine.MicronautServletConfiguration,java.util.Collection)"><code>UndertowFactory.deploymentInfo(MicronautServletConfiguration, Collection)</code></a></div>
 </div>
 </div>

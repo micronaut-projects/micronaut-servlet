@@ -93,155 +93,195 @@ server and the client side.</div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">An implementation of the POJA Http Request based on Apache.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/BodyBuilder.html" title="interface in io.micronaut.servlet.http">BodyBuilder</a></div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/AsyncRequestBodySourceHolder.html" title="interface in io.micronaut.servlet.http">AsyncRequestBodySourceHolder</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="block">A request that gives the <code>AsyncRequestBody</code> of
+<code>AsyncRequestBody.of(io.micronaut.http.HttpRequest)</code>, from the source the
+<a href="io/micronaut/servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http"><code>ServletHttpHandler</code></a> sets when it receives the request.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/BodyBuilder.html" title="interface in io.micronaut.servlet.http">BodyBuilder</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">API to Read the Body of an HTTP Request where the body is supplied as an InputStream.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer&lt;T&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/BufferedFormDecoder.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="block">Decodes the fields of a form from bytes that are already buffered, e.g.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/servlet/http/BufferedFormDecoder.Field.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder.Field</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab4">
+<div class="block">A field of the form.</div>
+</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer&lt;T&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">A <code>ByteBuffer</code> implementation that is backed by a byte array.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/DefaultBodyBuilder.html" title="class in io.micronaut.servlet.http">DefaultBodyBuilder</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/DefaultBodyBuilder.html" title="class in io.micronaut.servlet.http">DefaultBodyBuilder</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Default implementation of <a href="io/micronaut/servlet/http/BodyBuilder.html" title="interface in io.micronaut.servlet.http"><code>BodyBuilder</code></a>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/DefaultMicronautServlet.html" title="class in io.micronaut.servlet.engine">DefaultMicronautServlet</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/DefaultMicronautServlet.html" title="class in io.micronaut.servlet.engine">DefaultMicronautServlet</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">A servlet that initializes Micronaut and serves requests.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/DefaultServletCookies.html" title="class in io.micronaut.servlet.engine">DefaultServletCookies</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/DefaultServletCookies.html" title="class in io.micronaut.servlet.engine">DefaultServletCookies</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Implementation of <code>Cookies</code> ontop of the Servlet API.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/DefaultServletExchange.html" title="class in io.micronaut.servlet.http">DefaultServletExchange&lt;Req,<wbr>Res&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">Deprecated, for removal: This API element is subject to removal in a future version.
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/DefaultServletExchange.html" title="class in io.micronaut.servlet.http">DefaultServletExchange&lt;Req,<wbr>Res&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">Deprecated, for removal: This API element is subject to removal in a future version.
 <div class="deprecation-comment">Unused</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/DefaultServletHttpHandler.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpHandler</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/DefaultServletHttpHandler.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpHandler</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Default implementation of <a href="io/micronaut/servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http"><code>ServletHttpHandler</code></a> for the Servlet API.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest&lt;B&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/DefaultServletHttpRequest.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpRequest&lt;B&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Implementation of <code>HttpRequest</code> ontop of the Servlet API.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpResponse&lt;B&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/DefaultServletHttpResponse.html" title="class in io.micronaut.servlet.engine">DefaultServletHttpResponse&lt;B&gt;</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Implementation of <a href="io/micronaut/servlet/http/ServletHttpResponse.html" title="interface in io.micronaut.servlet.http"><code>ServletHttpResponse</code></a> for the Servlet API.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/DiscoveryServerStartedEventPublisher.html" title="class in io.micronaut.servlet.http.server">DiscoveryServerStartedEventPublisher</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/DiscoveryServerStartedEventPublisher.html" title="class in io.micronaut.servlet.http.server">DiscoveryServerStartedEventPublisher</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Publishes a <code>ServiceReadyEvent</code> when the server starts if there is an <code>ApplicationConfiguration.getName()</code> set.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/servlet/websocket/EncodedMessage.html" title="class in io.micronaut.servlet.websocket">EncodedMessage</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/servlet/websocket/EncodedMessage.html" title="class in io.micronaut.servlet.websocket">EncodedMessage</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab4">
 <div class="block">A message that has been encoded ready to be written to a Jakarta WebSocket remote
 endpoint, as either a text or a binary frame.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/encoders/FileEncoder.html" title="class in io.micronaut.servlet.http.encoders">FileEncoder</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">Deprecated, for removal: This API element is subject to removal in a future version.
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/encoders/FileEncoder.html" title="class in io.micronaut.servlet.http.encoders">FileEncoder</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">Deprecated, for removal: This API element is subject to removal in a future version.
 <div class="deprecation-comment">Now unused, use a normal <code>ResponseBodyWriter</code></div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/server/HttpHandlerPath.html" title="interface in io.micronaut.servlet.http.server">HttpHandlerPath</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/server/HttpHandlerPath.html" title="interface in io.micronaut.servlet.http.server">HttpHandlerPath</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Beans of type <a href="io/micronaut/servlet/http/server/HttpHandlerPath.html" title="interface in io.micronaut.servlet.http.server"><code>HttpHandlerPath</code></a> are registered to a <a href="https://docs.oracle.com/en/java/javase/25/docs/api/jdk.httpserver/com/sun/net/httpserver/HttpServer.html" title="class or interface in com.sun.net.httpserver" class="external-link"><code>HttpServer</code></a> via <a href="https://docs.oracle.com/en/java/javase/25/docs/api/jdk.httpserver/com/sun/net/httpserver/HttpServer.html#createContext(java.lang.String,com.sun.net.httpserver.HttpHandler)" title="class or interface in com.sun.net.httpserver" class="external-link"><code>HttpServer.createContext(String, HttpHandler)</code></a>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/HttpServerFactory.html" title="class in io.micronaut.servlet.http.server">HttpServerFactory</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/HttpServerFactory.html" title="class in io.micronaut.servlet.http.server">HttpServerFactory</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Factory for creating beans of type <a href="https://docs.oracle.com/en/java/javase/25/docs/api/jdk.httpserver/com/sun/net/httpserver/HttpServer.html" title="class or interface in com.sun.net.httpserver" class="external-link"><code>HttpServer</code></a>.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab5"><a href="io/micronaut/servlet/engine/InvalidRequestUriException.html" title="class in io.micronaut.servlet.engine">InvalidRequestUriException</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab5">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab5"><a href="io/micronaut/servlet/engine/InvalidRequestUriException.html" title="class in io.micronaut.servlet.engine">InvalidRequestUriException</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab5">
 <div class="block">Thrown when the request URI and query string the container passed on do not form a valid URI, for example because
 of a malformed escape sequence in the query string.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/servlet/websocket/JakartaEndpoint.html" title="class in io.micronaut.servlet.websocket">JakartaEndpoint</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab4">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/servlet/websocket/JakartaEndpoint.html" title="class in io.micronaut.servlet.websocket">JakartaEndpoint</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">
 <div class="block">What a <code>@ServerEndpoint</code> or <code>@ClientEndpoint</code> declares, read once from its bean
 definition.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/websocket/JakartaEndpointComponents.html" title="class in io.micronaut.servlet.websocket">JakartaEndpointComponents</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/websocket/JakartaEndpointComponents.html" title="class in io.micronaut.servlet.websocket">JakartaEndpointComponents</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Instantiates the classes a <code>@ServerEndpoint</code> names in <code>decoders</code>, <code>encoders</code>
 and <code>configurator</code>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaOnCloseMapper.html" title="class in io.micronaut.servlet.annotation.processor">JakartaOnCloseMapper</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaOnCloseMapper.html" title="class in io.micronaut.servlet.annotation.processor">JakartaOnCloseMapper</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Maps <code>jakarta.websocket.OnClose</code> to <code>io.micronaut.websocket.annotation.OnClose</code>.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaOnErrorMapper.html" title="class in io.micronaut.servlet.annotation.processor">JakartaOnErrorMapper</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaOnErrorMapper.html" title="class in io.micronaut.servlet.annotation.processor">JakartaOnErrorMapper</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Maps <code>jakarta.websocket.OnError</code> to <code>io.micronaut.websocket.annotation.OnError</code>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaOnMessageMapper.html" title="class in io.micronaut.servlet.annotation.processor">JakartaOnMessageMapper</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaOnMessageMapper.html" title="class in io.micronaut.servlet.annotation.processor">JakartaOnMessageMapper</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Maps <code>jakarta.websocket.OnMessage</code> to <code>io.micronaut.websocket.annotation.OnMessage</code>.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaOnOpenMapper.html" title="class in io.micronaut.servlet.annotation.processor">JakartaOnOpenMapper</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaOnOpenMapper.html" title="class in io.micronaut.servlet.annotation.processor">JakartaOnOpenMapper</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Maps <code>jakarta.websocket.OnOpen</code> to <code>io.micronaut.websocket.annotation.OnOpen</code>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaPathParamMapper.html" title="class in io.micronaut.servlet.annotation.processor">JakartaPathParamMapper</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaPathParamMapper.html" title="class in io.micronaut.servlet.annotation.processor">JakartaPathParamMapper</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Maps <code>jakarta.websocket.server.PathParam</code> to <code>io.micronaut.http.annotation.PathVariable</code>.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaServerEndpointMapper.html" title="class in io.micronaut.servlet.annotation.processor">JakartaServerEndpointMapper</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaServerEndpointMapper.html" title="class in io.micronaut.servlet.annotation.processor">JakartaServerEndpointMapper</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Maps <code>jakarta.websocket.server.ServerEndpoint</code> to <code>io.micronaut.websocket.annotation.ServerWebSocket</code>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/websocket/JakartaWebSocketUpgrader.html" title="class in io.micronaut.servlet.websocket">JakartaWebSocketUpgrader</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/websocket/JakartaWebSocketUpgrader.html" title="class in io.micronaut.servlet.websocket">JakartaWebSocketUpgrader</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Switches a matched upgrade request over to the servlet container's Jakarta WebSocket
 implementation.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaWebSocketVisitor.html" title="class in io.micronaut.servlet.annotation.processor">JakartaWebSocketVisitor</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/JakartaWebSocketVisitor.html" title="class in io.micronaut.servlet.annotation.processor">JakartaWebSocketVisitor</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Validates a Jakarta WebSocket endpoint at compilation time and settles its scope.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.html" title="class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.html" title="class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Configuration for the built-in JDK HTTP server runtime.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.AccessLogger.html" title="class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.AccessLogger</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.AccessLogger.html" title="class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.AccessLogger</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Access log configuration for the built-in server, named as the Netty server's
 <code>micronaut.server.netty.access-logger</code>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettyConfiguration.html" title="class in io.micronaut.servlet.jetty">JettyConfiguration</a></div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.WebSocketUpgrade.html" title="enum class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.WebSocketUpgrade</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab3">
+<div class="block">Whether a WebSocket handshake is upgraded, see <a href="io/micronaut/servlet/http/server/jdk/JdkHttpServerConfiguration.html#getWebsocket()"><code>JdkHttpServerConfiguration.getWebsocket()</code></a>.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerContainer.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerContainer</a></div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="block">The Jakarta WebSocket <code>ServerContainer</code> of the JDK server, which upgrades a handshake
+the Micronaut filter chain approved: the WebSocket support of micronaut-servlet-websocket
+upgrades through it as it does through the container of Jetty, Tomcat or Undertow, so that
+<code>@ServerWebSocket</code> beans, the WebSocket routes of the route builder and Jakarta endpoints
+work alike.</div>
+</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkServerEndpointConfigurator.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkServerEndpointConfigurator</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="block">The default configurator of the Jakarta WebSocket API on the JDK server, which a
+<code>ServerEndpointConfig.Configurator</code> delegates to for what it does not override.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/jdk/websocket/JdkWebSocketCapability.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">JdkWebSocketCapability</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="block">Whether this server can upgrade a WebSocket handshake.</div>
+</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettyConfiguration.html" title="class in io.micronaut.servlet.jetty">JettyConfiguration</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Configuration properties for Jetty.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettyConfiguration.ConnectorConfiguration.html" title="class in io.micronaut.servlet.jetty">JettyConfiguration.ConnectorConfiguration</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettyConfiguration.ConnectorConfiguration.html" title="class in io.micronaut.servlet.jetty">JettyConfiguration.ConnectorConfiguration</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Configuration for additional connectors.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettyConfiguration.JettyRequestLog.html" title="class in io.micronaut.servlet.jetty">JettyConfiguration.JettyRequestLog</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettyConfiguration.JettyRequestLog.html" title="class in io.micronaut.servlet.jetty">JettyConfiguration.JettyRequestLog</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Jetty access log configuration.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettyConfiguration.JettySslConfiguration.html" title="class in io.micronaut.servlet.jetty">JettyConfiguration.JettySslConfiguration</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettyConfiguration.JettySslConfiguration.html" title="class in io.micronaut.servlet.jetty">JettyConfiguration.JettySslConfiguration</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">The default connection pool configuration.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettyFactory.html" title="class in io.micronaut.servlet.jetty">JettyFactory</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettyFactory.html" title="class in io.micronaut.servlet.jetty">JettyFactory</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Factory for the Jetty server.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettyServer.html" title="class in io.micronaut.servlet.jetty">JettyServer</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettyServer.html" title="class in io.micronaut.servlet.jetty">JettyServer</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">An implementation of the <code>EmbeddedServer</code> interface for Jetty.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettySslContextReload.html" title="class in io.micronaut.servlet.jetty">JettySslContextReload</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/jetty/JettySslContextReload.html" title="class in io.micronaut.servlet.jetty">JettySslContextReload</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Listener implementation which reloads ssl context when ssl properties have been changed.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/websocket/jetty/JettyWebSocketInitializer.html" title="class in io.micronaut.servlet.websocket.jetty">JettyWebSocketInitializer</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/websocket/jetty/JettyWebSocketInitializer.html" title="class in io.micronaut.servlet.websocket.jetty">JettyWebSocketInitializer</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Ensures that a Jakarta <code>ServerContainer</code> is available on the Jetty servlet context.</div>
 </div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/LimitedInputStream.html" title="class in io.micronaut.servlet.http">LimitedInputStream</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="block">Enforces <code>micronaut.server.max-request-size</code> on a request body that is read as a stream, so that a
+body without a declared length (chunked) or one that exceeds its declared length cannot grow past the limit.</div>
+</div>
 <div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/http/poja/util/LimitingInputStream.html" title="class in io.micronaut.http.poja.util">LimitingInputStream</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
-<div class="block">A wrapper around input stream that limits the maximum size to be read.</div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">Deprecated.
+<div class="deprecation-comment">Use <a href="io/micronaut/servlet/http/LimitedInputStream.html" title="class in io.micronaut.servlet.http"><code>LimitedInputStream</code></a>.</div>
 </div>
 <div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/info/MicronautHttpPojaApacheModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautHttpPojaApacheModuleInfo</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
@@ -283,38 +323,45 @@ annotation processor mapped onto one.</div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
 <div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/info/MicronautTestSuiteGroovyModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautTestSuiteGroovyModuleInfo</a></div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/info/MicronautTestSuiteJettyDefaultAccessLogModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautTestSuiteJettyDefaultAccessLogModuleInfo</a></div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/info/MicronautTestSuiteHttpServerJdkWebsocketModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautTestSuiteHttpServerJdkWebsocketModuleInfo</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/info/MicronautTestSuiteJettyLogbackAccessLogModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautTestSuiteJettyLogbackAccessLogModuleInfo</a></div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/info/MicronautTestSuiteJettyDefaultAccessLogModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautTestSuiteJettyDefaultAccessLogModuleInfo</a></div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/info/MicronautTestSuiteModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautTestSuiteModuleInfo</a></div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/info/MicronautTestSuiteJettyLogbackAccessLogModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautTestSuiteJettyLogbackAccessLogModuleInfo</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/info/MicronautTestSuitePythonModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautTestSuitePythonModuleInfo</a></div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/info/MicronautTestSuiteModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautTestSuiteModuleInfo</a></div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/info/MicronautTestSuitePythonModuleInfo.html" title="class in io.micronaut.servlet.info">MicronautTestSuitePythonModuleInfo</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/websocket/MicronautWebSocketContainer.html" title="class in io.micronaut.servlet.websocket">MicronautWebSocketContainer</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">The Jakarta <code>WebSocketContainer</code> of a Micronaut servlet application, for opening client
 connections.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/http/poja/util/MultiValueHeaders.html" title="class in io.micronaut.http.poja.util">MultiValueHeaders</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab4">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/http/poja/util/MultiValueHeaders.html" title="class in io.micronaut.http.poja.util">MultiValueHeaders</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">
 <div class="block">Headers implementation based on a multi-value map.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/http/poja/util/MultiValuesQueryParameters.html" title="class in io.micronaut.http.poja.util">MultiValuesQueryParameters</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/http/poja/util/MultiValuesQueryParameters.html" title="class in io.micronaut.http.poja.util">MultiValuesQueryParameters</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab4">
 <div class="block">Query parameters implementation.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/MutableServletHttpRequest.html" title="interface in io.micronaut.servlet.http">MutableServletHttpRequest&lt;N,<wbr>B&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/MutableServletHttpRequest.html" title="interface in io.micronaut.servlet.http">MutableServletHttpRequest&lt;N,<wbr>B&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Mutable version of the <a href="io/micronaut/servlet/http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http"><code>ServletHttpRequest</code></a> interface.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab5"><a href="io/micronaut/http/poja/exception/NoPojaRequestException.html" title="class in io.micronaut.http.poja.exception">NoPojaRequestException</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab5">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab5"><a href="io/micronaut/http/poja/exception/NoPojaRequestException.html" title="class in io.micronaut.http.poja.exception">NoPojaRequestException</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab5">
 <div class="block">An exception to be thrown when no additional requests can be parsed.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/ParsedBodyHolder.html" title="interface in io.micronaut.servlet.http">ParsedBodyHolder&lt;B&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/ParsedBodyHolder.html" title="interface in io.micronaut.servlet.http">ParsedBodyHolder&lt;B&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Interface to allow setting of parsed body on a request.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/http/poja/PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab4">
+<div class="block">The addresses of the connection the requests arrive on, when the streams come from a socket: the server address
+selects the routes of a port, and the remote address is the client as the server resolves it.</div>
 </div>
 <div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/http/poja/PojaHttpRequest.html" title="class in io.micronaut.http.poja">PojaHttpRequest&lt;B,<wbr>REQ,<wbr>RES&gt;</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
@@ -356,12 +403,12 @@ to be reused for body and binding.</div>
 <div class="block">Variant of <code>WebServlet</code> applicable to factory methods.</div>
 </div>
 <div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/ServletBinderRegistry.html" title="class in io.micronaut.servlet.http">ServletBinderRegistry&lt;T&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
-<div class="block">A <code>RequestBinderRegistry</code> implementation specifically for Serverless functions over HTTP.</div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">Deprecated.
+<div class="deprecation-comment">The servlet runtimes use the shared binders of the server, see <a href="io/micronaut/servlet/http/ServletServerRequestBinderRegistry.html" title="class in io.micronaut.servlet.http"><code>ServletServerRequestBinderRegistry</code></a>.</div>
 </div>
 <div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/ServletBodyBinder.html" title="class in io.micronaut.servlet.http">ServletBodyBinder&lt;T&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
-<div class="block">Allows binding the body from a <a href="io/micronaut/servlet/http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http"><code>ServletHttpRequest</code></a>.</div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">Deprecated.
+<div class="deprecation-comment">The servlet runtimes use the shared body binder of the server, see <a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html" title="class in io.micronaut.servlet.http"><code>ServletServerBodyAnnotationBinder</code></a>.</div>
 </div>
 <div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/ServletCompressionConfiguration.html" title="class in io.micronaut.servlet.engine">ServletCompressionConfiguration</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
@@ -371,45 +418,61 @@ to be reused for body and binding.</div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Configuration for the servlet environment.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/server/ServletContextEmbeddedServer.html" title="class in io.micronaut.servlet.engine.server">ServletContextEmbeddedServer</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/engine/ServletConnectionAborter.html" title="interface in io.micronaut.servlet.engine">ServletConnectionAborter</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="block">Drops the connection of a response whose body failed after it was committed, so that the client sees a
+truncated response rather than one that looks complete, like the Netty server does: the Servlet API has no
+way to do so, completing the response writes the end of its body.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/server/ServletContextEmbeddedServer.html" title="class in io.micronaut.servlet.engine.server">ServletContextEmbeddedServer</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block"><code>EmbeddedServer</code> bridge for servlet-container deployments.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/ServletCookieAdapter.html" title="class in io.micronaut.servlet.engine">ServletCookieAdapter</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/ServletCookieAdapter.html" title="class in io.micronaut.servlet.engine">ServletCookieAdapter</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Adapts the Servlet Cookie API to <code>Cookie</code>.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/ServletExchange.html" title="interface in io.micronaut.servlet.http">ServletExchange&lt;Req,<wbr>Res&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/ServletExchange.html" title="interface in io.micronaut.servlet.http">ServletExchange&lt;Req,<wbr>Res&gt;</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Represents an HTTP exchange in a serverless context.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab6"><a href="io/micronaut/servlet/api/annotation/ServletFilterBean.html" title="annotation interface in io.micronaut.servlet.api.annotation">ServletFilterBean</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab6">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab6"><a href="io/micronaut/servlet/api/annotation/ServletFilterBean.html" title="annotation interface in io.micronaut.servlet.api.annotation">ServletFilterBean</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab6">
 <div class="block">Variant of <code>WebFilter</code> applicable to factory methods.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler&lt;REQ,<wbr>RES&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler&lt;REQ,<wbr>RES&gt;</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">An HTTP handler that can deal with Serverless requests.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest&lt;N,<wbr>B&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/ServletHttpRequest.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest&lt;N,<wbr>B&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Interface that models a serverless request which typically support blocking I/O.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/ServletHttpRequest.AsyncExecution.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest.AsyncExecution</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/ServletHttpRequest.AsyncExecution.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest.AsyncExecution</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Async execution.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/ServletHttpRequest.AsyncExecutionCallback.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest.AsyncExecutionCallback</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/ServletHttpRequest.AsyncExecutionCallback.html" title="interface in io.micronaut.servlet.http">ServletHttpRequest.AsyncExecutionCallback</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Async execution callback.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/ServletHttpResponse.html" title="interface in io.micronaut.servlet.http">ServletHttpResponse&lt;N,<wbr>B&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/ServletHttpResponse.html" title="interface in io.micronaut.servlet.http">ServletHttpResponse&lt;N,<wbr>B&gt;</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Models a serverless HTTP response, allowing access to the native response.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/bind/ServletPartBinder.html" title="class in io.micronaut.servlet.engine.bind">ServletPartBinder&lt;T&gt;</a></div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/bind/ServletPartBinder.html" title="class in io.micronaut.servlet.engine.bind">ServletPartBinder&lt;T&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">Deprecated, for removal: This API element is subject to removal in a future version.
+<div class="deprecation-comment">The parts are bound by the shared binders of the server, see
+<code>io.micronaut.http.server.binding.DefaultServerRequestBinderRegistry</code>.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/ServletParts.html" title="class in io.micronaut.servlet.engine">ServletParts</a></div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">
-<div class="block">A binder capable of binding servlet multipart requests.</div>
+<div class="block">Reads the parts of a multipart request from the container, which enforces the limits of its
+<code>MultipartConfigElement</code>: the Servlet specification has <code>HttpServletRequest.getParts()</code>
+and <code>HttpServletRequest.getPart(String)</code> throw an <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/IllegalStateException.html" title="class or interface in java.lang" class="external-link"><code>IllegalStateException</code></a> when the
+request or one of its parts is larger than they allow, which is answered with
+<code>413 Request Entity Too Large</code> like a body over the size limit of the server, and not with
+<code>500</code>.</div>
 </div>
 <div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/bind/ServletRequestBinder.html" title="class in io.micronaut.servlet.engine.bind">ServletRequestBinder</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
@@ -423,13 +486,24 @@ to be reused for body and binding.</div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab1">Deprecated, for removal: This API element is subject to removal in a future version.
 <div class="deprecation-comment">Now unused, use a normal <code>ResponseBodyWriter</code></div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/server/ServletServerFactory.html" title="class in io.micronaut.servlet.engine.server">ServletServerFactory</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">Deprecated, for removal: This API element is subject to removal in a future version.
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/ServletServerBodyAnnotationBinder.html" title="class in io.micronaut.servlet.http">ServletServerBodyAnnotationBinder&lt;T&gt;</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="block">The shared body binder of the server, which also keeps the body it decoded on a servlet request, so that
+<code>HttpMessage.getBody()</code> returns it afterwards, e.g.</div>
+</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/engine/server/ServletServerFactory.html" title="class in io.micronaut.servlet.engine.server">ServletServerFactory</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">Deprecated, for removal: This API element is subject to removal in a future version.
 <div class="deprecation-comment">Use <a href="io/micronaut/servlet/http/server/ServletServerFactory.html" title="class in io.micronaut.servlet.http.server"><code>ServletServerFactory</code></a> instead</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/ServletServerFactory.html" title="class in io.micronaut.servlet.http.server">ServletServerFactory</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/ServletServerFactory.html" title="class in io.micronaut.servlet.http.server">ServletServerFactory</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Parent factory class for servlet-based servers.</div>
+</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/ServletServerRequestBinderRegistry.html" title="class in io.micronaut.servlet.http">ServletServerRequestBinderRegistry</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="block">The binders of the server for the requests of the servlet runtimes: the shared binders of the server, with a
+body <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link"><code>InputStream</code></a> that fails a read past <code>micronaut.server.max-request-size</code> with the
+<code>ContentLengthExceededException</code> itself, answered with <code>413 Request Entity Too Large</code>.</div>
 </div>
 <div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/engine/server/ServletStaticResourceConfiguration.html" title="interface in io.micronaut.servlet.engine.server">ServletStaticResourceConfiguration</a></div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab1">Deprecated, for removal: This API element is subject to removal in a future version.
@@ -536,21 +610,48 @@ implementation once the Micronaut filter chain has approved the handshake.</div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Ensures that a Jakarta <code>ServerContainer</code> is available on the Undertow servlet context.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/WebFilterMapper.html" title="class in io.micronaut.servlet.annotation.processor">WebFilterMapper</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/server/jdk/websocket/UpgradableExchange.html" title="interface in io.micronaut.servlet.http.server.jdk.websocket">UpgradableExchange</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="block">The servlet request of the JDK server, whose exchange a WebSocket upgrade takes over.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/WebFilterMapper.html" title="class in io.micronaut.servlet.annotation.processor">WebFilterMapper</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Allows registering web filters as beans.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/WebListenerMapper.html" title="class in io.micronaut.servlet.annotation.processor">WebListenerMapper</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/WebListenerMapper.html" title="class in io.micronaut.servlet.annotation.processor">WebListenerMapper</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Allows registering web listeners as beans.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/WebServletMapper.html" title="class in io.micronaut.servlet.annotation.processor">WebServletMapper</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/annotation/processor/WebServletMapper.html" title="class in io.micronaut.servlet.annotation.processor">WebServletMapper</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Allows registering web servlets as beans.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/websocket/WebSocketContainerHolder.html" title="class in io.micronaut.servlet.websocket">WebSocketContainerHolder</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/websocket/WebSocketContainerHolder.html" title="class in io.micronaut.servlet.websocket">WebSocketContainerHolder</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">The servlet container's Jakarta WebSocket container, for opening client connections.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrameDecoder</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="block">Reads the frames a client sends (RFC 6455, 5): every frame masked, no extension, so no
+reserved bit set.</div>
+</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrameDecoder.Listener.html" title="interface in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrameDecoder.Listener</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="block">Receives what the client sends.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketFrames.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketFrames</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="block">The frames of RFC 6455 a server writes: never masked, and never compressed, since no
+extension is negotiated.</div>
+</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketHandshake.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketHandshake</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="block">The opening handshake of RFC 6455, 4.2.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab5"><a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketProtocolException.html" title="class in io.micronaut.servlet.http.server.jdk.websocket">WebSocketProtocolException</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab5">
+<div class="block">The peer broke RFC 6455, or sent more than the session accepts: the connection is closed
+with <a href="io/micronaut/servlet/http/server/jdk/websocket/WebSocketProtocolException.html#getCloseCode()"><code>the close code</code></a> that says why.</div>
 </div>
 <div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/servlet/websocket/WebSocketUpgradeContext.html" title="class in io.micronaut.servlet.websocket">WebSocketUpgradeContext</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab4">

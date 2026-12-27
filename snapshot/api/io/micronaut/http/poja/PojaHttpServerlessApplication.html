@@ -67,8 +67,13 @@ loadScripts(document, 'script');</script>
 <li><a href="#getApplicationConfiguration()" tabindex="0">getApplicationConfiguration()</a></li>
 <li><a href="#isRunning()" tabindex="0">isRunning()</a></li>
 <li><a href="#start(java.io.InputStream,java.io.OutputStream)" tabindex="0">start(InputStream, OutputStream)</a></li>
+<li><a href="#start(java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" tabindex="0">start(InputStream, OutputStream, PojaConnection)</a></li>
+<li><a href="#serve(java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" tabindex="0">serve(InputStream, OutputStream, PojaConnection)</a></li>
 <li><a href="#start()" tabindex="0">start()</a></li>
 <li><a href="#runIndefinitely(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)" tabindex="0">runIndefinitely(ServletHttpHandler, InputStream, OutputStream)</a></li>
+<li><a href="#serveConnection(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" tabindex="0">serveConnection(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</a></li>
+<li><a href="#runIndefinitely(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" tabindex="0">runIndefinitely(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</a></li>
+<li><a href="#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" tabindex="0">handleSingleRequest(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</a></li>
 <li><a href="#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)" tabindex="0">handleSingleRequest(ServletHttpHandler, InputStream, OutputStream)</a></li>
 <li><a href="#useInheritedChannel()" tabindex="0">useInheritedChannel()</a></li>
 <li><a href="#stop()" tabindex="0">stop()</a></li>
@@ -137,7 +142,7 @@ It implements <code>EmbeddedApplication</code> for POSIX serverless environments
 <section class="method-summary" id="method-summary">
 <h2>Method Summary</h2>
 <div id="method-summary-table">
-<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">All Methods</button><button id="method-summary-table-tab2" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab2', 3)" class="table-tab">Instance Methods</button><button id="method-summary-table-tab3" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab3', 3)" class="table-tab">Abstract Methods</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">Concrete Methods</button></div>
+<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">All Methods</button><button id="method-summary-table-tab2" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab2', 3)" class="table-tab">Instance Methods</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">Concrete Methods</button><button id="method-summary-table-tab6" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab6', 3)" class="table-tab">Deprecated Methods</button></div>
 <div id="method-summary-table.tabpanel" role="tabpanel" aria-labelledby="method-summary-table-tab0">
 <div class="summary-table three-column-summary">
 <div class="table-header col-first">Modifier and Type</div>
@@ -149,22 +154,56 @@ It implements <code>EmbeddedApplication</code> for POSIX serverless environments
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>io.micronaut.context.ApplicationContext</code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getApplicationContext()" class="member-name-link">getApplicationContext</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code>protected abstract boolean</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code><a href="#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)" class="member-name-link">handleSingleRequest</a><wbr>(<a href="../../servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;&nbsp;servletHttpHandler,
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6"><code>protected boolean</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6"><code><a href="#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)" class="member-name-link">handleSingleRequest</a><wbr>(<a href="../../servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;&nbsp;servletHttpHandler,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;in,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;out)</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3">
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6">
+<div class="block"><span class="deprecated-label">Deprecated, for removal: This API element is subject to removal in a future version.</span>
+<div class="deprecation-comment">Override <a href="#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)"><code>handleSingleRequest(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</code></a>,
+which also receives the addresses of the connection</div>
+</div>
+</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected boolean</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" class="member-name-link">handleSingleRequest</a><wbr>(<a href="../../servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;&nbsp;servletHttpHandler,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;in,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;out,
+ <a href="PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a>&nbsp;connection)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Handle a single request.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#isRunning()" class="member-name-link">isRunning</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected void</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#runIndefinitely(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)" class="member-name-link">runIndefinitely</a><wbr>(<a href="../../servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;&nbsp;servletHttpHandler,
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#isRunning()" class="member-name-link">isRunning</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected void</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#runIndefinitely(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)" class="member-name-link">runIndefinitely</a><wbr>(<a href="../../servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;&nbsp;servletHttpHandler,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;in,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;out)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">A method to start the application in a loop, on the connection the hook with the connection was called for.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected void</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#runIndefinitely(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" class="member-name-link">runIndefinitely</a><wbr>(<a href="../../servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;&nbsp;servletHttpHandler,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;in,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;out,
+ <a href="PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a>&nbsp;connection)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">A method to start the application in a loop.</div>
+</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#serve(java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" class="member-name-link">serve</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;input,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;output,
+ <a href="PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a>&nbsp;connection)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Serve the requests of one connection until it ends, without stopping the application: e.g.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected void</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#serveConnection(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" class="member-name-link">serveConnection</a><wbr>(<a href="../../servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;&nbsp;servletHttpHandler,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;in,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;out,
+ <a href="PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a>&nbsp;connection)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Serves the requests of a connection until it ends.</div>
 </div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a><wbr>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;</code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#start()" class="member-name-link">start</a>()</code></div>
@@ -176,11 +215,18 @@ It implements <code>EmbeddedApplication</code> for POSIX serverless environments
 <div class="block">Run the application using a particular channel.</div>
 </div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a><wbr>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#stop()" class="member-name-link">stop</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected boolean</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#useInheritedChannel()" class="member-name-link">useInheritedChannel</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#start(java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)" class="member-name-link">start</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;input,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;output,
+ <a href="PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a>&nbsp;connection)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Run the application using a particular channel, whose addresses are known.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NonNull <a href="PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a><wbr>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#stop()" class="member-name-link">stop</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected boolean</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#useInheritedChannel()" class="member-name-link">useInheritedChannel</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Whether to use the inherited channel by default.</div>
 </div>
 </div>
@@ -285,6 +331,50 @@ It implements <code>EmbeddedApplication</code> for POSIX serverless environments
 </section>
 </li>
 <li>
+<section class="detail" id="start(java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)">
+<h3>start</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">@NonNull <a href="PojaHttpServerlessApplication.html" title="class in io.micronaut.http.poja">PojaHttpServerlessApplication</a>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;</span>&nbsp;<span class="element-name">start</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;input,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;output,
+ <a href="PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a>&nbsp;connection)</span></div>
+<div class="block">Run the application using a particular channel, whose addresses are known.</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>input</code> - The input stream</dd>
+<dd><code>output</code> - The output stream</dd>
+<dd><code>connection</code> - The addresses of the connection</dd>
+<dt>Returns:</dt>
+<dd>The application</dd>
+<dt>Since:</dt>
+<dd>6.3.0</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="serve(java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)">
+<h3>serve</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">serve</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;input,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;output,
+ <a href="PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a>&nbsp;connection)</span></div>
+<div class="block">Serve the requests of one connection until it ends, without stopping the application: e.g. one of several
+connections a server accepts.</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>input</code> - The input stream</dd>
+<dd><code>output</code> - The output stream</dd>
+<dd><code>connection</code> - The addresses of the connection</dd>
+<dt>Returns:</dt>
+<dd><code>true</code> if the connection is to be closed after a response, <code>false</code> if it ended without
+another request</dd>
+<dt>Since:</dt>
+<dd>6.3.0</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
 <section class="detail" id="start()">
 <h3>start</h3>
 <div class="horizontal-scroll">
@@ -306,7 +396,9 @@ It implements <code>EmbeddedApplication</code> for POSIX serverless environments
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;in,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;out)</span>
                         throws <span class="exceptions"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></span></div>
-<div class="block">A method to start the application in a loop.</div>
+<div class="block">A method to start the application in a loop, on the connection the hook with the connection was called for.
+The default serves the connection, see <a href="#serveConnection(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)"><code>serveConnection(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</code></a>; a runtime written before the connection was
+passed overrides it, and the default hook with the connection calls it.</div>
 <dl class="notes">
 <dt>Parameters:</dt>
 <dd><code>servletHttpHandler</code> - The handler</dd>
@@ -319,13 +411,99 @@ It implements <code>EmbeddedApplication</code> for POSIX serverless environments
 </section>
 </li>
 <li>
+<section class="detail" id="serveConnection(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)">
+<h3>serveConnection</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">protected</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">serveConnection</span><wbr><span class="parameters">(<a href="../../servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;&nbsp;servletHttpHandler,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;in,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;out,
+ <a href="PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a>&nbsp;connection)</span>
+                        throws <span class="exceptions"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></span></div>
+<div class="block">Serves the requests of a connection until it ends. A runtime overrides this rather than the run hooks, which
+stay the ones a runtime written before the connection was passed overrides.</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>servletHttpHandler</code> - The handler</dd>
+<dd><code>in</code> - The input stream</dd>
+<dd><code>out</code> - The output stream</dd>
+<dd><code>connection</code> - The addresses of the connection</dd>
+<dt>Throws:</dt>
+<dd><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></code> - IO exception</dd>
+<dt>Since:</dt>
+<dd>6.3.0</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="runIndefinitely(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)">
+<h3>runIndefinitely</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">protected</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">runIndefinitely</span><wbr><span class="parameters">(<a href="../../servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;&nbsp;servletHttpHandler,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;in,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;out,
+ <a href="PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a>&nbsp;connection)</span>
+                        throws <span class="exceptions"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></span></div>
+<div class="block">A method to start the application in a loop. The default calls
+<a href="#runIndefinitely(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)"><code>runIndefinitely(ServletHttpHandler, InputStream, OutputStream)</code></a> for the connection, so that a runtime
+that overrides that one, written before the connection was passed, still runs every connection.</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>servletHttpHandler</code> - The handler</dd>
+<dd><code>in</code> - The input stream</dd>
+<dd><code>out</code> - The output stream</dd>
+<dd><code>connection</code> - The addresses of the connection</dd>
+<dt>Throws:</dt>
+<dd><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></code> - IO exception</dd>
+<dt>Since:</dt>
+<dd>6.3.0</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)">
+<h3>handleSingleRequest</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">protected</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">handleSingleRequest</span><wbr><span class="parameters">(<a href="../../servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;&nbsp;servletHttpHandler,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;in,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;out,
+ <a href="PojaConnection.html" title="class in io.micronaut.http.poja">PojaConnection</a>&nbsp;connection)</span>
+                               throws <span class="exceptions"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></span></div>
+<div class="block">Handle a single request. A runtime overrides this method; the default calls
+<a href="#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)"><code>handleSingleRequest(ServletHttpHandler, InputStream, OutputStream)</code></a>, which a runtime written
+before the connection was passed overrides instead.</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>servletHttpHandler</code> - The handler</dd>
+<dd><code>in</code> - The input stream</dd>
+<dd><code>out</code> - The output stream</dd>
+<dd><code>connection</code> - The addresses of the connection</dd>
+<dt>Returns:</dt>
+<dd><code>true</code> iff more requests can come in, <code>false</code> when the connection should
+be closed</dd>
+<dt>Throws:</dt>
+<dd><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></code> - IO exception</dd>
+<dt>Since:</dt>
+<dd>6.3.0</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
 <section class="detail" id="handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream)">
 <h3>handleSingleRequest</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">protected abstract</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">handleSingleRequest</span><wbr><span class="parameters">(<a href="../../servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;&nbsp;servletHttpHandler,
+<div class="member-signature"><span class="annotations"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Deprecated.html" title="class or interface in java.lang" class="external-link">@Deprecated</a>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Deprecated.html#since()" title="class or interface in java.lang" class="external-link">since</a>="6.3.0",
+            <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Deprecated.html#forRemoval()" title="class or interface in java.lang" class="external-link">forRemoval</a>=true)
+</span><span class="modifiers">protected</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">handleSingleRequest</span><wbr><span class="parameters">(<a href="../../servlet/http/ServletHttpHandler.html" title="class in io.micronaut.servlet.http">ServletHttpHandler</a>&lt;<a href="#type-param-REQ" title="type parameter in PojaHttpServerlessApplication">REQ</a>,<wbr><a href="#type-param-RES" title="type parameter in PojaHttpServerlessApplication">RES</a>&gt;&nbsp;servletHttpHandler,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;in,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/OutputStream.html" title="class or interface in java.io" class="external-link">OutputStream</a>&nbsp;out)</span>
-                                        throws <span class="exceptions"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></span></div>
+                               throws <span class="exceptions"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></span></div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated, for removal: This API element is subject to removal in a future version.</span>
+<div class="deprecation-comment">Override <a href="#handleSingleRequest(io.micronaut.servlet.http.ServletHttpHandler,java.io.InputStream,java.io.OutputStream,io.micronaut.http.poja.PojaConnection)"><code>handleSingleRequest(ServletHttpHandler, InputStream, OutputStream, PojaConnection)</code></a>,
+which also receives the addresses of the connection</div>
+</div>
 <div class="block">Handle a single request.</div>
 <dl class="notes">
 <dt>Parameters:</dt>

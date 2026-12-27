@@ -86,26 +86,45 @@ loadScripts(document, 'script');</script>
 </li>
 <li>
 <div id="class-summary">
-<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="class-summary-tab0" role="tab" aria-selected="true" aria-controls="class-summary.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('class-summary', 'class-summary', 2)" class="active-table-tab">All Classes and Interfaces</button><button id="class-summary-tab1" role="tab" aria-selected="false" aria-controls="class-summary.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('class-summary', 'class-summary-tab1', 2)" class="table-tab">Interfaces</button><button id="class-summary-tab2" role="tab" aria-selected="false" aria-controls="class-summary.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('class-summary', 'class-summary-tab2', 2)" class="table-tab">Classes</button></div>
+<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="class-summary-tab0" role="tab" aria-selected="true" aria-controls="class-summary.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('class-summary', 'class-summary', 2)" class="active-table-tab">All Classes and Interfaces</button><button id="class-summary-tab1" role="tab" aria-selected="false" aria-controls="class-summary.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('class-summary', 'class-summary-tab1', 2)" class="table-tab">Interfaces</button><button id="class-summary-tab2" role="tab" aria-selected="false" aria-controls="class-summary.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('class-summary', 'class-summary-tab2', 2)" class="table-tab">Classes</button><button id="class-summary-tab4" role="tab" aria-selected="false" aria-controls="class-summary.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('class-summary', 'class-summary-tab4', 2)" class="table-tab">Record Classes</button></div>
 <div id="class-summary.tabpanel" role="tabpanel" aria-labelledby="class-summary-tab0">
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Class</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color class-summary class-summary-tab1"><a href="BodyBuilder.html" title="interface in io.micronaut.servlet.http">BodyBuilder</a></div>
+<div class="col-first even-row-color class-summary class-summary-tab1"><a href="AsyncRequestBodySourceHolder.html" title="interface in io.micronaut.servlet.http">AsyncRequestBodySourceHolder</a></div>
 <div class="col-last even-row-color class-summary class-summary-tab1">
+<div class="block">A request that gives the <code>AsyncRequestBody</code> of
+<code>AsyncRequestBody.of(io.micronaut.http.HttpRequest)</code>, from the source the
+<a href="ServletHttpHandler.html" title="class in io.micronaut.servlet.http"><code>ServletHttpHandler</code></a> sets when it receives the request.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab1"><a href="BodyBuilder.html" title="interface in io.micronaut.servlet.http">BodyBuilder</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab1">
 <div class="block">API to Read the Body of an HTTP Request where the body is supplied as an InputStream.</div>
 </div>
-<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a>&lt;T&gt;</div>
-<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="BufferedFormDecoder.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
+<div class="block">Decodes the fields of a form from bytes that are already buffered, e.g.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab4"><a href="BufferedFormDecoder.Field.html" title="class in io.micronaut.servlet.http">BufferedFormDecoder.Field</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab4">
+<div class="block">A field of the form.</div>
+</div>
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="ByteArrayByteBuffer.html" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a>&lt;T&gt;</div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
 <div class="block">A <code>ByteBuffer</code> implementation that is backed by a byte array.</div>
 </div>
-<div class="col-first even-row-color class-summary class-summary-tab2"><a href="DefaultBodyBuilder.html" title="class in io.micronaut.servlet.http">DefaultBodyBuilder</a></div>
-<div class="col-last even-row-color class-summary class-summary-tab2">
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="DefaultBodyBuilder.html" title="class in io.micronaut.servlet.http">DefaultBodyBuilder</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
 <div class="block">Default implementation of <a href="BodyBuilder.html" title="interface in io.micronaut.servlet.http"><code>BodyBuilder</code></a>.</div>
 </div>
-<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="DefaultServletExchange.html" title="class in io.micronaut.servlet.http">DefaultServletExchange</a>&lt;Req,<wbr>Res&gt;</div>
-<div class="col-last odd-row-color class-summary class-summary-tab2">Deprecated, for removal: This API element is subject to removal in a future version.
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="DefaultServletExchange.html" title="class in io.micronaut.servlet.http">DefaultServletExchange</a>&lt;Req,<wbr>Res&gt;</div>
+<div class="col-last even-row-color class-summary class-summary-tab2">Deprecated, for removal: This API element is subject to removal in a future version.
 <div class="deprecation-comment">Unused</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="LimitedInputStream.html" title="class in io.micronaut.servlet.http">LimitedInputStream</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="block">Enforces <code>micronaut.server.max-request-size</code> on a request body that is read as a stream, so that a
+body without a declared length (chunked) or one that exceeds its declared length cannot grow past the limit.</div>
 </div>
 <div class="col-first even-row-color class-summary class-summary-tab1"><a href="MutableServletHttpRequest.html" title="interface in io.micronaut.servlet.http">MutableServletHttpRequest</a>&lt;N,<wbr>B&gt;</div>
 <div class="col-last even-row-color class-summary class-summary-tab1">
@@ -116,12 +135,12 @@ loadScripts(document, 'script');</script>
 <div class="block">Interface to allow setting of parsed body on a request.</div>
 </div>
 <div class="col-first even-row-color class-summary class-summary-tab2"><a href="ServletBinderRegistry.html" title="class in io.micronaut.servlet.http">ServletBinderRegistry</a>&lt;T&gt;</div>
-<div class="col-last even-row-color class-summary class-summary-tab2">
-<div class="block">A <code>RequestBinderRegistry</code> implementation specifically for Serverless functions over HTTP.</div>
+<div class="col-last even-row-color class-summary class-summary-tab2">Deprecated.
+<div class="deprecation-comment">The servlet runtimes use the shared binders of the server, see <a href="ServletServerRequestBinderRegistry.html" title="class in io.micronaut.servlet.http"><code>ServletServerRequestBinderRegistry</code></a>.</div>
 </div>
 <div class="col-first odd-row-color class-summary class-summary-tab2"><a href="ServletBodyBinder.html" title="class in io.micronaut.servlet.http">ServletBodyBinder</a>&lt;T&gt;</div>
-<div class="col-last odd-row-color class-summary class-summary-tab2">
-<div class="block">Allows binding the body from a <a href="ServletHttpRequest.html" title="interface in io.micronaut.servlet.http"><code>ServletHttpRequest</code></a>.</div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">Deprecated.
+<div class="deprecation-comment">The servlet runtimes use the shared body binder of the server, see <a href="ServletServerBodyAnnotationBinder.html" title="class in io.micronaut.servlet.http"><code>ServletServerBodyAnnotationBinder</code></a>.</div>
 </div>
 <div class="col-first even-row-color class-summary class-summary-tab1"><a href="ServletConfiguration.html" title="interface in io.micronaut.servlet.http">ServletConfiguration</a></div>
 <div class="col-last even-row-color class-summary class-summary-tab1">
@@ -154,6 +173,17 @@ loadScripts(document, 'script');</script>
 <div class="col-first odd-row-color class-summary class-summary-tab1"><a href="ServletResponseEncoder.html" title="interface in io.micronaut.servlet.http">ServletResponseEncoder</a>&lt;T&gt;</div>
 <div class="col-last odd-row-color class-summary class-summary-tab1">Deprecated, for removal: This API element is subject to removal in a future version.
 <div class="deprecation-comment">Now unused, use a normal <code>ResponseBodyWriter</code></div>
+</div>
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="ServletServerBodyAnnotationBinder.html" title="class in io.micronaut.servlet.http">ServletServerBodyAnnotationBinder</a>&lt;T&gt;</div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
+<div class="block">The shared body binder of the server, which also keeps the body it decoded on a servlet request, so that
+<code>HttpMessage.getBody()</code> returns it afterwards, e.g.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="ServletServerRequestBinderRegistry.html" title="class in io.micronaut.servlet.http">ServletServerRequestBinderRegistry</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="block">The binders of the server for the requests of the servlet runtimes: the shared binders of the server, with a
+body <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link"><code>InputStream</code></a> that fails a read past <code>micronaut.server.max-request-size</code> with the
+<code>ContentLengthExceededException</code> itself, answered with <code>413 Request Entity Too Large</code>.</div>
 </div>
 <div class="col-first even-row-color class-summary class-summary-tab1"><a href="SSLSessionProvider.html" title="interface in io.micronaut.servlet.http">SSLSessionProvider</a></div>
 <div class="col-last even-row-color class-summary class-summary-tab1">

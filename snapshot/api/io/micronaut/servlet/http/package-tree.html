@@ -62,9 +62,37 @@ loadScripts(document, 'script');</script>
 <ul>
 <li class="circle">java.lang.<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" class="type-name-link external-link" title="class or interface in java.lang">Object</a>
 <ul>
+<li class="circle">io.micronaut.core.bind.annotation.AbstractArgumentBinder&lt;T&gt;
+<ul>
+<li class="circle">io.micronaut.http.bind.binders.DefaultBodyAnnotationBinder&lt;T&gt; (implements io.micronaut.http.bind.binders.BodyArgumentBinder&lt;T&gt;)
+<ul>
+<li class="circle">io.micronaut.http.server.binding.ServerBodyAnnotationBinder&lt;T&gt;
+<ul>
+<li class="circle">io.micronaut.servlet.http.<a href="ServletServerBodyAnnotationBinder.html" class="type-name-link" title="class in io.micronaut.servlet.http">ServletServerBodyAnnotationBinder</a>&lt;T&gt;</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="circle">io.micronaut.servlet.http.<a href="BufferedFormDecoder.html" class="type-name-link" title="class in io.micronaut.servlet.http">BufferedFormDecoder</a></li>
 <li class="circle">io.micronaut.servlet.http.<a href="ByteArrayByteBuffer.html" class="type-name-link" title="class in io.micronaut.servlet.http">ByteArrayByteBuffer</a>&lt;T&gt; (implements io.micronaut.core.io.buffer.ByteBuffer&lt;T&gt;)</li>
 <li class="circle">io.micronaut.servlet.http.<a href="DefaultBodyBuilder.html" class="type-name-link" title="class in io.micronaut.servlet.http">DefaultBodyBuilder</a> (implements io.micronaut.servlet.http.<a href="BodyBuilder.html" title="interface in io.micronaut.servlet.http">BodyBuilder</a>)</li>
+<li class="circle">io.micronaut.http.server.binding.DefaultServerRequestBinderRegistry (implements io.micronaut.http.bind.ServerRequestBinderRegistry)
+<ul>
+<li class="circle">io.micronaut.servlet.http.<a href="ServletServerRequestBinderRegistry.html" class="type-name-link" title="class in io.micronaut.servlet.http">ServletServerRequestBinderRegistry</a></li>
+</ul>
+</li>
 <li class="circle">io.micronaut.servlet.http.<a href="DefaultServletExchange.html" class="type-name-link" title="class in io.micronaut.servlet.http">DefaultServletExchange</a>&lt;Req,<wbr>Res&gt; (implements io.micronaut.servlet.http.<a href="ServletExchange.html" title="interface in io.micronaut.servlet.http">ServletExchange</a>&lt;Req,<wbr>Res&gt;)</li>
+<li class="circle">java.io.<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" class="type-name-link external-link" title="class or interface in java.io">InputStream</a> (implements java.io.<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/Closeable.html" title="class or interface in java.io" class="external-link">Closeable</a>)
+<ul>
+<li class="circle">java.io.<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/FilterInputStream.html" class="type-name-link external-link" title="class or interface in java.io">FilterInputStream</a>
+<ul>
+<li class="circle">io.micronaut.servlet.http.<a href="LimitedInputStream.html" class="type-name-link" title="class in io.micronaut.servlet.http">LimitedInputStream</a></li>
+</ul>
+</li>
+</ul>
+</li>
 <li class="circle">io.micronaut.servlet.http.<a href="ServletBinderRegistry.html" class="type-name-link" title="class in io.micronaut.servlet.http">ServletBinderRegistry</a>&lt;T&gt; (implements io.micronaut.http.bind.RequestBinderRegistry)</li>
 <li class="circle">io.micronaut.servlet.http.<a href="ServletBodyBinder.html" class="type-name-link" title="class in io.micronaut.servlet.http">ServletBodyBinder</a>&lt;T&gt; (implements io.micronaut.http.bind.binders.AnnotatedRequestArgumentBinder&lt;A,<wbr>T&gt;)</li>
 <li class="circle">io.micronaut.servlet.http.<a href="ServletHttpHandler.html" class="type-name-link" title="class in io.micronaut.servlet.http">ServletHttpHandler</a>&lt;REQ,<wbr>RES&gt; (implements java.lang.<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/AutoCloseable.html" title="class or interface in java.lang" class="external-link">AutoCloseable</a>, io.micronaut.context.LifeCycle&lt;T&gt;)</li>
@@ -75,6 +103,11 @@ loadScripts(document, 'script');</script>
 <section class="hierarchy">
 <h2 title="Interface Hierarchy">Interface Hierarchy</h2>
 <ul>
+<li class="circle">io.micronaut.http.body.AsyncRequestBodySource
+<ul>
+<li class="circle">io.micronaut.servlet.http.<a href="AsyncRequestBodySourceHolder.html" class="type-name-link" title="interface in io.micronaut.servlet.http">AsyncRequestBodySourceHolder</a></li>
+</ul>
+</li>
 <li class="circle">io.micronaut.core.attr.AttributeHolder
 <ul>
 <li class="circle">io.micronaut.core.attr.MutableAttributeHolder
@@ -155,6 +188,20 @@ loadScripts(document, 'script');</script>
 <li class="circle">io.micronaut.servlet.http.<a href="ServletHttpRequest.AsyncExecutionCallback.html" class="type-name-link" title="interface in io.micronaut.servlet.http">ServletHttpRequest.AsyncExecutionCallback</a></li>
 <li class="circle">io.micronaut.servlet.http.<a href="ServletResponseEncoder.html" class="type-name-link" title="interface in io.micronaut.servlet.http">ServletResponseEncoder</a>&lt;T&gt;</li>
 <li class="circle">io.micronaut.servlet.http.<a href="SSLSessionProvider.html" class="type-name-link" title="interface in io.micronaut.servlet.http">SSLSessionProvider</a></li>
+</ul>
+</section>
+<section class="hierarchy">
+<h2 title="Record Class Hierarchy">Record Class Hierarchy</h2>
+<ul>
+<li class="circle">java.lang.<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" class="type-name-link external-link" title="class or interface in java.lang">Object</a>
+<ul>
+<li class="circle">java.lang.<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Record.html" class="type-name-link external-link" title="class or interface in java.lang">Record</a>
+<ul>
+<li class="circle">io.micronaut.servlet.http.<a href="BufferedFormDecoder.Field.html" class="type-name-link" title="class in io.micronaut.servlet.http">BufferedFormDecoder.Field</a></li>
+</ul>
+</li>
+</ul>
+</li>
 </ul>
 </section>
 </main>

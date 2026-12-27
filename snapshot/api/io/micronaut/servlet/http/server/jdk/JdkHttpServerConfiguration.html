@@ -74,6 +74,8 @@ loadScripts(document, 'script');</script>
 <li><a href="#isEnabled()" tabindex="0">isEnabled()</a></li>
 <li><a href="#getAccessLogger()" tabindex="0">getAccessLogger()</a></li>
 <li><a href="#setAccessLogger(io.micronaut.servlet.http.server.jdk.JdkHttpServerConfiguration.AccessLogger)" tabindex="0">setAccessLogger(JdkHttpServerConfiguration.AccessLogger)</a></li>
+<li><a href="#getWebsocket()" tabindex="0">getWebsocket()</a></li>
+<li><a href="#setWebsocket(io.micronaut.servlet.http.server.jdk.JdkHttpServerConfiguration.WebSocketUpgrade)" tabindex="0">setWebsocket(JdkHttpServerConfiguration.WebSocketUpgrade)</a></li>
 <li><a href="#setEnabled(boolean)" tabindex="0">setEnabled(boolean)</a></li>
 </ol>
 </li>
@@ -121,10 +123,15 @@ implements io.micronaut.core.util.Toggleable</span></div>
 <div class="block">Access log configuration for the built-in server, named as the Netty server's
 <code>micronaut.server.netty.access-logger</code>.</div>
 </div>
+<div class="col-first odd-row-color"><code>static enum&nbsp;</code></div>
+<div class="col-second odd-row-color"><code><a href="JdkHttpServerConfiguration.WebSocketUpgrade.html" class="type-name-link" title="enum class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.WebSocketUpgrade</a></code></div>
+<div class="col-last odd-row-color">
+<div class="block">Whether a WebSocket handshake is upgraded, see <a href="#getWebsocket()"><code>getWebsocket()</code></a>.</div>
+</div>
 </div>
 <div class="inherited-list">
 <h3 id="nested-classes-inherited-from-class-io.micronaut.http.server.HttpServerConfiguration">Nested classes/interfaces inherited from class&nbsp;io.micronaut.http.server.HttpServerConfiguration</h3>
-<code>io.micronaut.http.server.HttpServerConfiguration.CorsConfiguration, io.micronaut.http.server.HttpServerConfiguration.ErrorResponseIncludeMessageMode, io.micronaut.http.server.HttpServerConfiguration.FileTypeHandlerConfiguration, io.micronaut.http.server.HttpServerConfiguration.HostResolutionConfiguration, io.micronaut.http.server.HttpServerConfiguration.HttpLocaleResolutionConfigurationProperties, io.micronaut.http.server.HttpServerConfiguration.MultipartConfiguration</code></div>
+<code>io.micronaut.http.server.HttpServerConfiguration.CorsConfiguration, io.micronaut.http.server.HttpServerConfiguration.ErrorResponseIncludeMessageMode, io.micronaut.http.server.HttpServerConfiguration.FileTypeHandlerConfiguration, io.micronaut.http.server.HttpServerConfiguration.HostResolutionConfiguration, io.micronaut.http.server.HttpServerConfiguration.HttpLocaleResolutionConfigurationProperties, io.micronaut.http.server.HttpServerConfiguration.MultipartConfiguration, io.micronaut.http.server.HttpServerConfiguration.ResponseStreamConfiguration</code></div>
 </section>
 </li>
 <!-- =========== FIELD SUMMARY =========== -->
@@ -145,7 +152,7 @@ implements io.micronaut.core.util.Toggleable</span></div>
 </div>
 <div class="inherited-list">
 <h3 id="fields-inherited-from-class-io.micronaut.http.server.HttpServerConfiguration">Fields inherited from class&nbsp;io.micronaut.http.server.HttpServerConfiguration</h3>
-<code>DEFAULT_DATEHEADER, DEFAULT_DISPATCH_OPTIONS_REQUESTS, DEFAULT_DUAL_PROTOCOL, DEFAULT_ERROR_RESPONSE_INCLUDE_MESSAGE, DEFAULT_HTTP_TO_HTTPS_REDIRECT, DEFAULT_IDLE_TIME_MINUTES, DEFAULT_LOG_HANDLED_EXCEPTIONS, DEFAULT_MAX_PARAMS, DEFAULT_MAX_REQUEST_BUFFER_SIZE, DEFAULT_MAX_REQUEST_SIZE, DEFAULT_PORT, DEFAULT_RANDOM_PORT, DEFAULT_READ_IDLE_TIME_MINUTES, DEFAULT_SEMICOLON_IS_NORMAL_CHAR, DEFAULT_WRITE_IDLE_TIME_MINUTES</code></div>
+<code>DEFAULT_DATEHEADER, DEFAULT_DISPATCH_OPTIONS_REQUESTS, DEFAULT_DUAL_PROTOCOL, DEFAULT_ERROR_RESPONSE_INCLUDE_MESSAGE, DEFAULT_HTTP_TO_HTTPS_REDIRECT, DEFAULT_IDLE_TIME_MINUTES, DEFAULT_LOG_HANDLED_EXCEPTIONS, DEFAULT_LOOPBACK_HOST_CHECK, DEFAULT_MAX_PARAMS, DEFAULT_MAX_REQUEST_BUFFER_SIZE, DEFAULT_MAX_REQUEST_SIZE, DEFAULT_PORT, DEFAULT_RANDOM_PORT, DEFAULT_READ_IDLE_TIME_MINUTES, DEFAULT_SEMICOLON_IS_NORMAL_CHAR, DEFAULT_WRITE_IDLE_TIME_MINUTES</code></div>
 </section>
 </li>
 <!-- ======== CONSTRUCTOR SUMMARY ======== -->
@@ -179,25 +186,35 @@ implements io.micronaut.core.util.Toggleable</span></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">The access log configuration.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#isEnabled()" class="member-name-link">isEnabled</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#setAccessLogger(io.micronaut.servlet.http.server.jdk.JdkHttpServerConfiguration.AccessLogger)" class="member-name-link">setAccessLogger</a><wbr>(<a href="JdkHttpServerConfiguration.AccessLogger.html" title="class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.AccessLogger</a>&nbsp;accessLogger)</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="JdkHttpServerConfiguration.WebSocketUpgrade.html" title="enum class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.WebSocketUpgrade</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getWebsocket()" class="member-name-link">getWebsocket</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Whether a WebSocket handshake is upgraded.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#isEnabled()" class="member-name-link">isEnabled</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#setAccessLogger(io.micronaut.servlet.http.server.jdk.JdkHttpServerConfiguration.AccessLogger)" class="member-name-link">setAccessLogger</a><wbr>(<a href="JdkHttpServerConfiguration.AccessLogger.html" title="class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.AccessLogger</a>&nbsp;accessLogger)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Sets the access log configuration.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#setEnabled(boolean)" class="member-name-link">setEnabled</a><wbr>(boolean&nbsp;enabled)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#setEnabled(boolean)" class="member-name-link">setEnabled</a><wbr>(boolean&nbsp;enabled)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Sets whether the JDK HTTP server runtime is enabled.</div>
+</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#setWebsocket(io.micronaut.servlet.http.server.jdk.JdkHttpServerConfiguration.WebSocketUpgrade)" class="member-name-link">setWebsocket</a><wbr>(<a href="JdkHttpServerConfiguration.WebSocketUpgrade.html" title="enum class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.WebSocketUpgrade</a>&nbsp;websocket)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Sets whether a WebSocket handshake is upgraded.</div>
 </div>
 </div>
 </div>
 </div>
 <div class="inherited-list">
 <h3 id="methods-inherited-from-class-io.micronaut.http.server.HttpServerConfiguration">Methods inherited from class&nbsp;io.micronaut.http.server.HttpServerConfiguration</h3>
-<code>getApplicationConfiguration, getClientAddressHeader, getContextPath, getCors, getDefaultCharset, getErrorResponseIncludeMessage, getHost, getHostResolution, getHttpVersion, getIdleTimeout, getLocaleResolution, getMaxParams, getMaxRequestBufferSize, getMaxRequestSize, getMultipart, getPort, getReadIdleTimeout, getReadTimeout, getServerHeader, getThreadSelection, getWriteIdleTimeout, isDateHeader, isDispatchOptionsRequests, isDualProtocol, isEscapeHtmlUrl, isHttpToHttpsRedirect, isLogHandledExceptions, isNotFoundOnMissingBody, isRedispatchNonBlockingOnly, isSemicolonIsNormalChar, isValidateUrl, setClientAddressHeader, setContextPath, setCors, setDateHeader, setDefaultCharset, setDispatchOptionsRequests, setDualProtocol, setErrorResponseIncludeMessage, setEscapeHtmlUrl, setHost, setHostResolution, setHttpToHttpsRedirect, setHttpVersion, setIdleTimeout, setLocaleResolution, setLogHandledExceptions, setMaxParams, setMaxRequestBufferSize, setMaxRequestSize, setMultipart, setNotFoundOnMissingBody, setPort, setReadIdleTimeout, setReadTimeout, setRedispatchNonBlockingOnly, setSemicolonIsNormalChar, setServerHeader, setThreadSelection, setValidateUrl, setWriteIdleTimeout</code></div>
+<code>addLoopbackHostName, getAllowedHostsOnLoopback, getApplicationConfiguration, getClientAddressHeader, getContextPath, getCors, getDefaultCharset, getErrorResponseIncludeMessage, getHost, getHostResolution, getHttpVersion, getIdleTimeout, getLocaleResolution, getLoopbackHostNames, getMaxParams, getMaxRequestBufferSize, getMaxRequestSize, getMultipart, getPort, getReadIdleTimeout, getReadTimeout, getResponseStream, getServerHeader, getThreadSelection, getWriteIdleTimeout, isDateHeader, isDispatchOptionsRequests, isDualProtocol, isEscapeHtmlUrl, isHttp10KeepAlive, isHttpToHttpsRedirect, isLogHandledExceptions, isLoopbackHostCheck, isNotFoundOnMissingBody, isRedispatchNonBlockingOnly, isRejectUnsupportedHttpVersions, isSemicolonIsNormalChar, isValidateUrl, setAllowedHostsOnLoopback, setClientAddressHeader, setContextPath, setCors, setDateHeader, setDefaultCharset, setDispatchOptionsRequests, setDualProtocol, setErrorResponseIncludeMessage, setEscapeHtmlUrl, setHost, setHostResolution, setHttp10KeepAlive, setHttpToHttpsRedirect, setHttpVersion, setIdleTimeout, setLocaleResolution, setLogHandledExceptions, setLoopbackHostCheck, setMaxParams, setMaxRequestBufferSize, setMaxRequestSize, setMultipart, setNotFoundOnMissingBody, setPort, setReadIdleTimeout, setReadTimeout, setRedispatchNonBlockingOnly, setRejectUnsupportedHttpVersions, setResponseStream, setSemicolonIsNormalChar, setServerHeader, setThreadSelection, setValidateUrl, setWriteIdleTimeout</code></div>
 <div class="inherited-list">
 <h3 id="methods-inherited-from-class-java.lang.Object">Methods inherited from class&nbsp;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#method-summary" title="class or interface in java.lang" class="external-link">Object</a></h3>
 <code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#clone()" title="class or interface in java.lang" class="external-link">clone</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#equals(java.lang.Object)" title="class or interface in java.lang" class="external-link">equals</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#finalize()" title="class or interface in java.lang" class="external-link">finalize</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#getClass()" title="class or interface in java.lang" class="external-link">getClass</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#hashCode()" title="class or interface in java.lang" class="external-link">hashCode</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#notify()" title="class or interface in java.lang" class="external-link">notify</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#notifyAll()" title="class or interface in java.lang" class="external-link">notifyAll</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#toString()" title="class or interface in java.lang" class="external-link">toString</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#wait()" title="class or interface in java.lang" class="external-link">wait</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#wait(long)" title="class or interface in java.lang" class="external-link">wait</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#wait(long,int)" title="class or interface in java.lang" class="external-link">wait</a></code></div>
@@ -307,6 +324,40 @@ implements io.micronaut.core.util.Toggleable</span></div>
 <dd><code>accessLogger</code> - The access log configuration</dd>
 <dt>Since:</dt>
 <dd>6.2.0</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="getWebsocket()">
+<h3>getWebsocket</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="JdkHttpServerConfiguration.WebSocketUpgrade.html" title="enum class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.WebSocketUpgrade</a></span>&nbsp;<span class="element-name">getWebsocket</span>()</div>
+<div class="block">Whether a WebSocket handshake is upgraded. <code>auto</code>, the default, upgrades it when the
+<code>com.sun.net.httpserver</code> provider is known to keep the connection open after a
+<code>101 Switching Protocols</code>, which the provider of the JDK does not: today that is
+<code>io.github.robaho:httpserver</code>. <code>enabled</code> upgrades it with any provider, for one
+that supports it but is not known to, and <code>disabled</code> never does.</div>
+<dl class="notes">
+<dt>Returns:</dt>
+<dd>Whether a WebSocket handshake is upgraded</dd>
+<dt>Since:</dt>
+<dd>6.3.0</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="setWebsocket(io.micronaut.servlet.http.server.jdk.JdkHttpServerConfiguration.WebSocketUpgrade)">
+<h3>setWebsocket</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">setWebsocket</span><wbr><span class="parameters">(<a href="JdkHttpServerConfiguration.WebSocketUpgrade.html" title="enum class in io.micronaut.servlet.http.server.jdk">JdkHttpServerConfiguration.WebSocketUpgrade</a>&nbsp;websocket)</span></div>
+<div class="block">Sets whether a WebSocket handshake is upgraded. Default value (<code>auto</code>).</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>websocket</code> - Whether a WebSocket handshake is upgraded</dd>
+<dt>Since:</dt>
+<dd>6.3.0</dd>
 </dl>
 </div>
 </section>

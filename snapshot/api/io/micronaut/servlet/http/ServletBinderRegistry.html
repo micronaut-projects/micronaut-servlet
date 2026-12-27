@@ -71,6 +71,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#method-detail" tabindex="0">Method Details</a>
 <ol class="toc-list">
 <li><a href="#newServletBodyBinder(io.micronaut.http.body.MessageBodyHandlerRegistry,io.micronaut.core.convert.ConversionService,io.micronaut.http.bind.binders.DefaultBodyAnnotationBinder,io.micronaut.json.JsonMapper)" tabindex="0">newServletBodyBinder(MessageBodyHandlerRegistry, ConversionService, DefaultBodyAnnotationBinder, JsonMapper)</a></li>
+<li><a href="#addUnmatchedRequestArgumentBinder(io.micronaut.http.bind.binders.RequestArgumentBinder)" tabindex="0">addUnmatchedRequestArgumentBinder(RequestArgumentBinder)</a></li>
 <li><a href="#findArgumentBinder(io.micronaut.core.type.Argument)" tabindex="0">findArgumentBinder(Argument)</a></li>
 </ol>
 </li>
@@ -95,9 +96,13 @@ loadScripts(document, 'script');</script>
 </dl>
 <hr>
 <div class="horizontal-scroll">
-<div class="type-signature"><span class="modifiers">public abstract class </span><span class="element-name type-name-label">ServletBinderRegistry&lt;T&gt;</span>
+<div class="type-signature"><span class="annotations"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Deprecated.html" title="class or interface in java.lang" class="external-link">@Deprecated</a>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Deprecated.html#since()" title="class or interface in java.lang" class="external-link">since</a>="6.3.0")
+</span><span class="modifiers">public abstract class </span><span class="element-name type-name-label">ServletBinderRegistry&lt;T&gt;</span>
 <span class="extends-implements">extends <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>
 implements io.micronaut.http.bind.RequestBinderRegistry</span></div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">The servlet runtimes use the shared binders of the server, see <a href="ServletServerRequestBinderRegistry.html" title="class in io.micronaut.servlet.http"><code>ServletServerRequestBinderRegistry</code></a>.</div>
+</div>
 <div class="block">A <code>RequestBinderRegistry</code> implementation specifically for Serverless functions over HTTP.</div>
 <dl class="notes">
 <dt>Since:</dt>
@@ -120,10 +125,14 @@ implements io.micronaut.http.bind.RequestBinderRegistry</span></div>
 <div class="table-header col-last">Description</div>
 <div class="col-first even-row-color"><code>protected final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link">Map</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html" title="class or interface in java.lang" class="external-link">Class</a>&lt;? extends <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/annotation/Annotation.html" title="class or interface in java.lang.annotation" class="external-link">Annotation</a>&gt;, io.micronaut.http.bind.binders.RequestArgumentBinder&gt;</code></div>
 <div class="col-second even-row-color"><code><a href="#byAnnotation" class="member-name-link">byAnnotation</a></code></div>
-<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-last even-row-color">
+<div class="block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</div>
 <div class="col-first odd-row-color"><code>protected final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link">Map</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html" title="class or interface in java.lang" class="external-link">Class</a>&lt;?&gt;, io.micronaut.http.bind.binders.RequestArgumentBinder&gt;</code></div>
 <div class="col-second odd-row-color"><code><a href="#byType" class="member-name-link">byType</a></code></div>
-<div class="col-last odd-row-color">&nbsp;</div>
+<div class="col-last odd-row-color">
+<div class="block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</div>
 </div>
 </section>
 </li>
@@ -141,6 +150,7 @@ implements io.micronaut.http.bind.RequestBinderRegistry</span></div>
  io.micronaut.http.bind.binders.DefaultBodyAnnotationBinder&lt;<a href="#type-param-T" title="type parameter in ServletBinderRegistry">T</a>&gt;&nbsp;defaultBodyAnnotationBinder,
  io.micronaut.json.JsonMapper&nbsp;jsonMapper)</code></div>
 <div class="col-last even-row-color">
+<div class="block"><span class="deprecated-label">Deprecated.</span></div>
 <div class="block">Default constructor.</div>
 </div>
 </div>
@@ -151,21 +161,30 @@ implements io.micronaut.http.bind.RequestBinderRegistry</span></div>
 <section class="method-summary" id="method-summary">
 <h2>Method Summary</h2>
 <div id="method-summary-table">
-<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">All Methods</button><button id="method-summary-table-tab2" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab2', 3)" class="table-tab">Instance Methods</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">Concrete Methods</button></div>
+<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">All Methods</button><button id="method-summary-table-tab2" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab2', 3)" class="table-tab">Instance Methods</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">Concrete Methods</button><button id="method-summary-table-tab6" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab6', 3)" class="table-tab">Deprecated Methods</button></div>
 <div id="method-summary-table.tabpanel" role="tabpanel" aria-labelledby="method-summary-table-tab0">
 <div class="summary-table three-column-summary">
 <div class="table-header col-first">Modifier and Type</div>
 <div class="table-header col-second">Method</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>&lt;T&gt;&nbsp;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;io.micronaut.core.bind.ArgumentBinder&lt;T, io.micronaut.http.HttpRequest&lt;?&gt;&gt;&gt;</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#findArgumentBinder(io.micronaut.core.type.Argument)" class="member-name-link">findArgumentBinder</a><wbr>(io.micronaut.core.type.Argument&lt;T&gt;&nbsp;argument)</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected <a href="ServletBodyBinder.html" title="class in io.micronaut.servlet.http">ServletBodyBinder</a><wbr>&lt;<a href="#type-param-T" title="type parameter in ServletBinderRegistry">T</a>&gt;</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#newServletBodyBinder(io.micronaut.http.body.MessageBodyHandlerRegistry,io.micronaut.core.convert.ConversionService,io.micronaut.http.bind.binders.DefaultBodyAnnotationBinder,io.micronaut.json.JsonMapper)" class="member-name-link">newServletBodyBinder</a><wbr>(io.micronaut.http.body.MessageBodyHandlerRegistry&nbsp;messageBodyHandlerRegistry,
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6"><code>void</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6"><code><a href="#addUnmatchedRequestArgumentBinder(io.micronaut.http.bind.binders.RequestArgumentBinder)" class="member-name-link">addUnmatchedRequestArgumentBinder</a><wbr>(io.micronaut.http.bind.binders.RequestArgumentBinder&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&gt;&nbsp;binder)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6">
+<div class="block"><span class="deprecated-label">Deprecated.</span></div>
+<div class="block">Adds a binder for the arguments without annotation that no other binder takes.</div>
+</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6"><code>&lt;T&gt;&nbsp;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;io.micronaut.core.bind.ArgumentBinder&lt;T, io.micronaut.http.HttpRequest&lt;?&gt;&gt;&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6"><code><a href="#findArgumentBinder(io.micronaut.core.type.Argument)" class="member-name-link">findArgumentBinder</a><wbr>(io.micronaut.core.type.Argument&lt;T&gt;&nbsp;argument)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6">
+<div class="block"><span class="deprecated-label">Deprecated.</span></div>
+&nbsp;</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6"><code>protected <a href="ServletBodyBinder.html" title="class in io.micronaut.servlet.http">ServletBodyBinder</a><wbr>&lt;<a href="#type-param-T" title="type parameter in ServletBinderRegistry">T</a>&gt;</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6"><code><a href="#newServletBodyBinder(io.micronaut.http.body.MessageBodyHandlerRegistry,io.micronaut.core.convert.ConversionService,io.micronaut.http.bind.binders.DefaultBodyAnnotationBinder,io.micronaut.json.JsonMapper)" class="member-name-link">newServletBodyBinder</a><wbr>(io.micronaut.http.body.MessageBodyHandlerRegistry&nbsp;messageBodyHandlerRegistry,
  io.micronaut.core.convert.ConversionService&nbsp;conversionService,
  io.micronaut.http.bind.binders.DefaultBodyAnnotationBinder&lt;<a href="#type-param-T" title="type parameter in ServletBinderRegistry">T</a>&gt;&nbsp;defaultBodyAnnotationBinder,
  io.micronaut.json.JsonMapper&nbsp;jsonMapper)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6">
+<div class="block"><span class="deprecated-label">Deprecated.</span></div>
 <div class="block">Creates the servlet body binder.</div>
 </div>
 </div>
@@ -179,7 +198,7 @@ implements io.micronaut.http.bind.RequestBinderRegistry</span></div>
 <code>addArgumentBinder, addRequestArgumentBinder, findArgumentBinder</code></div>
 <div class="inherited-list">
 <h3 id="methods-inherited-from-class-io.micronaut.http.bind.RequestBinderRegistry">Methods inherited from interface&nbsp;io.micronaut.http.bind.RequestBinderRegistry</h3>
-<code>addUnmatchedRequestArgumentBinder</code></div>
+<code>bindsRequestAsIs</code></div>
 </section>
 </li>
 </ul>
@@ -196,6 +215,7 @@ implements io.micronaut.http.bind.RequestBinderRegistry</span></div>
 <h3>byAnnotation</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">protected final</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link">Map</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html" title="class or interface in java.lang" class="external-link">Class</a>&lt;? extends <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/annotation/Annotation.html" title="class or interface in java.lang.annotation" class="external-link">Annotation</a>&gt;, io.micronaut.http.bind.binders.RequestArgumentBinder&gt;</span>&nbsp;<span class="element-name">byAnnotation</span></div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
 </div>
 </section>
 </li>
@@ -204,6 +224,7 @@ implements io.micronaut.http.bind.RequestBinderRegistry</span></div>
 <h3>byType</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">protected final</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link">Map</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html" title="class or interface in java.lang" class="external-link">Class</a>&lt;?&gt;, io.micronaut.http.bind.binders.RequestArgumentBinder&gt;</span>&nbsp;<span class="element-name">byType</span></div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
 </div>
 </section>
 </li>
@@ -224,6 +245,7 @@ implements io.micronaut.http.bind.RequestBinderRegistry</span></div>
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;io.micronaut.http.bind.binders.RequestArgumentBinder&gt;&nbsp;binders,
  io.micronaut.http.bind.binders.DefaultBodyAnnotationBinder&lt;<a href="#type-param-T" title="type parameter in ServletBinderRegistry">T</a>&gt;&nbsp;defaultBodyAnnotationBinder,
  io.micronaut.json.JsonMapper&nbsp;jsonMapper)</span></div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
 <div class="block">Default constructor.</div>
 <dl class="notes">
 <dt>Parameters:</dt>
@@ -252,6 +274,7 @@ implements io.micronaut.http.bind.RequestBinderRegistry</span></div>
  io.micronaut.core.convert.ConversionService&nbsp;conversionService,
  io.micronaut.http.bind.binders.DefaultBodyAnnotationBinder&lt;<a href="#type-param-T" title="type parameter in ServletBinderRegistry">T</a>&gt;&nbsp;defaultBodyAnnotationBinder,
  io.micronaut.json.JsonMapper&nbsp;jsonMapper)</span></div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
 <div class="block">Creates the servlet body binder.</div>
 <dl class="notes">
 <dt>Parameters:</dt>
@@ -266,11 +289,28 @@ implements io.micronaut.http.bind.RequestBinderRegistry</span></div>
 </section>
 </li>
 <li>
+<section class="detail" id="addUnmatchedRequestArgumentBinder(io.micronaut.http.bind.binders.RequestArgumentBinder)">
+<h3>addUnmatchedRequestArgumentBinder</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">addUnmatchedRequestArgumentBinder</span><wbr><span class="parameters">(io.micronaut.http.bind.binders.RequestArgumentBinder&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&gt;&nbsp;binder)</span></div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+<div class="block">Adds a binder for the arguments without annotation that no other binder takes.</div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code>addUnmatchedRequestArgumentBinder</code>&nbsp;in interface&nbsp;<code>io.micronaut.http.bind.RequestBinderRegistry</code></dd>
+<dt>Parameters:</dt>
+<dd><code>binder</code> - The binder</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
 <section class="detail" id="findArgumentBinder(io.micronaut.core.type.Argument)">
 <h3>findArgumentBinder</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="type-parameters">&lt;T&gt;</span>
 <span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a>&lt;io.micronaut.core.bind.ArgumentBinder&lt;T, io.micronaut.http.HttpRequest&lt;?&gt;&gt;&gt;</span>&nbsp;<span class="element-name">findArgumentBinder</span><wbr><span class="parameters">(io.micronaut.core.type.Argument&lt;T&gt;&nbsp;argument)</span></div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
 <dl class="notes">
 <dt>Specified by:</dt>
 <dd><code>findArgumentBinder</code>&nbsp;in interface&nbsp;<code>io.micronaut.core.bind.ArgumentBinderRegistry&lt;<a href="#type-param-T" title="type parameter in ServletBinderRegistry">T</a>&gt;</code></dd>
