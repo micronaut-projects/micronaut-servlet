@@ -38,6 +38,7 @@ class SimpleServerSpec extends Specification {
         HTTP/1.1 200 Ok\r
         Content-Length: 32\r
         Content-Type: text/plain\r
+        Connection: close\r
         \r
         Hello, Micronaut Without Netty!
         """)
@@ -57,6 +58,7 @@ class SimpleServerSpec extends Specification {
         HTTP/1.1 404 Not Found\r
         Content-Length: 140\r
         Content-Type: application/json\r
+        Connection: close\r
         \r
         {"_links":{"self":[{"href":"/invalid-test","templated":false}]},"_embedded":{"errors":[{"message":"Page Not Found"}]},"message":"Not Found"}""")
     }
@@ -74,6 +76,7 @@ class SimpleServerSpec extends Specification {
         response == unindent("""
         HTTP/1.1 200 Ok\r
         Content-Length: 0\r
+        Connection: close\r
         \r
         """)
     }
@@ -92,6 +95,7 @@ class SimpleServerSpec extends Specification {
         HTTP/1.1 201 Created\r
         Content-Length: 13\r
         Content-Type: text/plain\r
+        Connection: close\r
         \r
         Hello, Dream
         """)
@@ -111,6 +115,7 @@ class SimpleServerSpec extends Specification {
         HTTP/1.1 200 Ok\r
         Content-Length: 15\r
         Content-Type: text/plain\r
+        Connection: close\r
         \r
         Hello, Dream1!
         """)

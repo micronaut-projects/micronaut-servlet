@@ -42,6 +42,11 @@ final class ApacheRequestBodyInputStream extends FilterInputStream {
 
     // the buffer size used to read and throw away input
     static final int DISCARD_BUFFER_SIZE = 8192;
+    /**
+     * How much of a body over the limit is read before the connection is closed, as Tomcat's
+     * {@code maxSwallowSize}: enough for a client to read the response while it is still sending.
+     */
+    static final long LINGER_SIZE = 2 * 1024 * 1024L;
 
     private final long maxBodySize;
     private final byte[] single = new byte[1];
@@ -49,7 +54,7 @@ final class ApacheRequestBodyInputStream extends FilterInputStream {
     private final ReentrantLock lock = new ReentrantLock();
     private final @Nullable ContinueHandler continueHandler;
     private long consumed;
-    private boolean exceeded;
+    private volatile boolean exceeded;
     private boolean failed;
     private volatile boolean finished;
     private boolean discarding;
@@ -167,6 +172,48 @@ final class ApacheRequestBodyInputStream extends FilterInputStream {
         try {
             discarding = true;
             return true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * @return Whether more of the body was read than the size limit allows
+     */
+    boolean isExceeded() {
+        // without the lock: an application thread may hold it while blocked in a read
+        return exceeded;
+    }
+
+    /**
+     * Read and throw away at most {@link #LINGER_SIZE} more bytes of a body that is not consumed, whatever the size
+     * limit, once the response has been sent and before the connection is closed: closing a connection with unread
+     * input resets it, which can discard the response before the client has read it. Reads by the application fail
+     * from here on.
+     */
+    void linger() {
+        if (!lock.tryLock()) {
+            // an application read is in progress and owns the connection input
+            return;
+        }
+        try {
+            discarding = true;
+            if (finished || failed || continueHandler != null && !continueSent) {
+                // nothing more is coming: the body ended, broke, or is held back by a client waiting for 100 Continue
+                return;
+            }
+            byte[] buffer = new byte[DISCARD_BUFFER_SIZE];
+            long read = 0;
+            while (read < LINGER_SIZE) {
+                int n = in.read(buffer, 0, (int) Math.min(buffer.length, LINGER_SIZE - read));
+                if (n < 0) {
+                    finished = true;
+                    return;
+                }
+                read += n;
+            }
+        } catch (IOException | RuntimeException e) {
+            // the connection is closed anyway
         } finally {
             lock.unlock();
         }
