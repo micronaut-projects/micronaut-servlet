@@ -134,7 +134,6 @@ final class RetainedJettyServer {
             return built;
         }
         String signature = signature(built);
-        Server released = null;
         synchronized (lock) {
             Server kept = server;
             if (kept != null && kept.isStarted() && signature.equals(connectors)) {
@@ -144,8 +143,11 @@ final class RetainedJettyServer {
             }
             if (kept != null) {
                 LOG.debug("The Jetty server listens on {} rather than {}: the one kept is stopped", signature, connectors);
-                released = kept;
             }
+        }
+        // the gate is the handler of one server at a time: the kept one stops before the generation's own takes it
+        release();
+        synchronized (lock) {
             stage(built);
             if (built.getThreadPool() instanceof QueuedThreadPool pool && pool.getVirtualThreadsExecutor() != null) {
                 // the requests run on virtual threads of the generation's executor, which the kept pool must not keep
@@ -156,10 +158,6 @@ final class RetainedJettyServer {
             built.setRequestLog(requestLog);
             server = built;
             connectors = signature;
-        }
-        if (released != null) {
-            closeGate();
-            stop(released);
         }
         gate.open();
         return built;
