@@ -43,17 +43,22 @@ public final class JettyExcludedTestsFilter implements PostDiscoveryFilter {
     // weakening it
     private static final String GZIP_ETAG = "Jetty's GzipHandler marks an on-the-fly compressed response with a --gzip suffixed strong entity tag, the test expects a weak one";
 
-    private static final Map<String, String> EXCLUDED = Map.of(
-        PRE_COMPRESSED + "theResourceItselfIsCompressedOnTheFlyUnderAWeakEntityTag", GZIP_ETAG,
-        STATIC + "aPathThatLeavesTheBaseIsNotFound", AMBIGUOUS,
-        STATIC + "anotherSpellingOfAPathIsNotFound", AMBIGUOUS,
-        STATIC + "anEncodedSlashOfAResourceVariableWithASuffixIsNotFound", AMBIGUOUS,
-        UNCONSUMED + "streamingUploadUnsatisfied", WHOLE_FORM,
-        UNCONSUMED + "streamingUploadValidationError", WHOLE_FORM,
-        UNCONSUMED + "streamingUploadRouteThrows", WHOLE_FORM,
-        UNCONSUMED + "rawFieldUnsatisfied", WHOLE_FORM,
-        UNCONSUMED + "partPublisherUnsatisfied", WHOLE_FORM,
-        UNCONSUMED + "partPublisherValidationError", WHOLE_FORM
+    // Jetty runs a request on a thread of its pool or on a virtual thread of its executor, request by request, so two
+    // routes without an executor do not always run on the same kind of thread
+    private static final String ROUTE_THREADS = "Jetty runs a route without an executor on a pool thread or on a virtual thread depending on the request, the test expects one kind";
+
+    private static final Map<String, String> EXCLUDED = Map.ofEntries(
+        Map.entry(PRE_COMPRESSED + "theResourceItselfIsCompressedOnTheFlyUnderAWeakEntityTag", GZIP_ETAG),
+        Map.entry(STATIC + "aPathThatLeavesTheBaseIsNotFound", AMBIGUOUS),
+        Map.entry(STATIC + "anotherSpellingOfAPathIsNotFound", AMBIGUOUS),
+        Map.entry(STATIC + "anEncodedSlashOfAResourceVariableWithASuffixIsNotFound", AMBIGUOUS),
+        Map.entry(UNCONSUMED + "streamingUploadUnsatisfied", WHOLE_FORM),
+        Map.entry(UNCONSUMED + "streamingUploadValidationError", WHOLE_FORM),
+        Map.entry(UNCONSUMED + "streamingUploadRouteThrows", WHOLE_FORM),
+        Map.entry(UNCONSUMED + "rawFieldUnsatisfied", WHOLE_FORM),
+        Map.entry(UNCONSUMED + "partPublisherUnsatisfied", WHOLE_FORM),
+        Map.entry(UNCONSUMED + "partPublisherValidationError", WHOLE_FORM),
+        Map.entry("io.micronaut.http.server.tck.tests.routing.HandlerRouteGroupSettingsTest#theRoutesOfAGroupRunOnItsExecutorUnlessTheyChooseTheirThread", ROUTE_THREADS)
     );
 
     @Override

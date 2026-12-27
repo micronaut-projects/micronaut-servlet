@@ -61,12 +61,34 @@ final class TomcatConnectionAborter implements ServletConnectionAborter {
 
     /**
      * Tomcat closes the response once it wrote its whole declared length, and the input of the request with it:
-     * it then drops the rest of the body itself, up to its {@code maxSwallowSize}.
+     * it then drops the rest of the body itself, up to its {@code maxSwallowSize}. Not for a status after which
+     * Tomcat closes the connection, e.g. a 500: it then closes it as soon as the response is written, without
+     * reading the rest of the body, and a client still sending it sees the connection reset instead of the
+     * response. That body is drained as for any other container, so that the connection closes only once read.
      */
     @Override
     public boolean dropsUnreadBody(HttpServletRequest request, HttpServletResponse response) {
         Response connectorResponse = connectorResponse(response);
-        return connectorResponse != null && connectorResponse.isClosed();
+        return connectorResponse != null && connectorResponse.isClosed() && !statusDropsConnection(connectorResponse.getStatus());
+    }
+
+    /**
+     * @param status The status of the response
+     * @return Whether Tomcat closes the connection after a response of this status without reading the rest of the
+     * body of the request: the statuses of {@code Http11Processor.statusDropsConnection}
+     */
+    static boolean statusDropsConnection(int status) {
+        return switch (status) {
+            case HttpServletResponse.SC_BAD_REQUEST,
+                 HttpServletResponse.SC_REQUEST_TIMEOUT,
+                 HttpServletResponse.SC_LENGTH_REQUIRED,
+                 HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE,
+                 HttpServletResponse.SC_REQUEST_URI_TOO_LONG,
+                 HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                 HttpServletResponse.SC_NOT_IMPLEMENTED,
+                 HttpServletResponse.SC_SERVICE_UNAVAILABLE -> true;
+            default -> false;
+        };
     }
 
     /**
