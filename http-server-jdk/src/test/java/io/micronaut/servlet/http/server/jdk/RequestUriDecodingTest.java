@@ -139,7 +139,8 @@ class RequestUriDecodingTest {
     @Controller("/probe")
     static class ProbeController {
 
-        @Get(value = "/echo/{name}", produces = MediaType.TEXT_PLAIN)
+        // takes a slash: a plain variable does not match a value that decodes to one
+        @Get(value = "/echo/{name:.+}", produces = MediaType.TEXT_PLAIN)
         String echo(String name) {
             return "echo=" + name;
         }
