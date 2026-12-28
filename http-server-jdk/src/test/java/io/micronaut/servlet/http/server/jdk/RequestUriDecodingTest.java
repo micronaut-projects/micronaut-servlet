@@ -67,6 +67,7 @@ class RequestUriDecodingTest {
     @Test
     void anEncodedSlashDoesNotSplitThePath() throws IOException {
         assertResponse("/probe/echo/a%2Fb", 200, "echo=a/b");
+        assertResponse("/probe/echo/a/b", 200, "two segments");
     }
 
     @Test
@@ -143,6 +144,12 @@ class RequestUriDecodingTest {
         @Get(value = "/echo/{name:.+}", produces = MediaType.TEXT_PLAIN)
         String echo(String name) {
             return "echo=" + name;
+        }
+
+        // what the encoded slash would reach if it was decoded before the routes are matched
+        @Get(value = "/echo/a/b", produces = MediaType.TEXT_PLAIN)
+        String twoSegments() {
+            return "two segments";
         }
 
         @Get(value = "/path", produces = MediaType.TEXT_PLAIN)
