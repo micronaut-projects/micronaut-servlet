@@ -146,6 +146,30 @@ class TomcatStaticResourceResolutionSpec extends Specification implements TestPr
         embeddedServer.stop()
     }
 
+    @Issue("https://github.com/micronaut-projects/micronaut-servlet/issues/1128")
+    void "test resources with configured mapping and a context path"() {
+        given:
+        EmbeddedServer embeddedServer = ApplicationContext.run(EmbeddedServer, [
+                'micronaut.server.context-path': '/app',
+                'micronaut.router.static-resources.default.paths': ['classpath:public'],
+                'micronaut.router.static-resources.default.mapping': '/static/**'])
+        HttpClient rxClient = embeddedServer.applicationContext.createBean(HttpClient, new URL("http://localhost:${embeddedServer.port}"))
+
+        when:
+        HttpResponse<String> response = rxClient.toBlocking().exchange(
+                HttpRequest.GET("/app/static/index.html"), String
+        )
+
+        then:
+        response.code() == HttpStatus.OK.code
+        response.header(CONTENT_TYPE) == "text/html"
+        response.body() == "<html><head></head><body>HTML Page from resources</body></html>"
+
+        cleanup:
+        rxClient.close()
+        embeddedServer.stop()
+    }
+
     void "test resources with multiple configured mappings and one is disabled"() {
         given:
         EmbeddedServer embeddedServer = ApplicationContext.run(EmbeddedServer, [
