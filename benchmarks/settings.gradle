@@ -1,1 +1,9 @@
 rootProject.name = 'servlet-bench'
+
+dependencyResolutionManagement {
+    versionCatalogs {
+        libs {
+            from(files('../gradle/libs.versions.toml'))
+        }
+    }
+}
