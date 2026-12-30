@@ -124,12 +124,96 @@ final class UndertowApp {
             @Override
             protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
                 HttpSession session = req.getSession(true);
+                res.setContentType("text/plain");
+                if (req.getParameter("created") != null) {
+                    res.getWriter().write(String.valueOf(session.getCreationTime()));
+                    return;
+                }
+                if (req.getParameter("id") != null) {
+                    res.getWriter().write(session.getId());
+                    return;
+                }
+                if (req.getParameter("interval") != null) {
+                    res.getWriter().write(String.valueOf(session.getMaxInactiveInterval()));
+                    return;
+                }
                 String set = req.getParameter("set");
                 if (set != null) {
                     session.setAttribute("value", set);
+                    session.setAttribute("cart", new Cart(set));
+                    // not serializable
+                    session.setAttribute("opaque", new Object());
+                    session.setAttribute("counter", new Counter());
                 }
-                res.setContentType("text/plain");
-                res.getWriter().write("%s " + (session.isNew() ? "new" : "existing") + " " + session.getAttribute("value"));
+                if (req.getParameter("slow") != null) {
+                    session.setAttribute("slow", new Slow());
+                }
+                String ttl = req.getParameter("ttl");
+                if (ttl != null) {
+                    session.setMaxInactiveInterval(Integer.parseInt(ttl));
+                }
+                Object cart = session.getAttribute("cart");
+                res.getWriter().write("%s " + (session.isNew() ? "new" : "existing")
+                    + " value=" + session.getAttribute("value")
+                    + " cart=" + (cart == null ? "null" : cart + (cart.getClass() == Cart.class ? "/current" : "/stale"))
+                    + " opaque=" + (session.getAttribute("opaque") == null ? "null" : "set")
+                    + " counter=" + session.getAttribute("counter"));
+            }
+        }
+        """;
+
+    static final String SESSION_CART = """
+        package example;
+
+        import java.io.Serializable;
+
+        public class Cart implements Serializable {
+            private final String item;
+
+            public Cart(String item) {
+                this.item = item;
+            }
+
+            @Override
+            public String toString() {
+                return item;
+            }
+        }
+        """;
+
+    static final String SESSION_COUNTER = """
+        package example;
+
+        import java.io.Serializable;
+
+        public class Counter implements Serializable {
+            private static final long serialVersionUID = %dL;
+
+            @Override
+            public String toString() {
+                return String.valueOf(serialVersionUID);
+            }
+        }
+        """;
+
+    /**
+     * An attribute that takes a second to deserialize, so that a request arrives while another restores its session.
+     */
+    static final String SESSION_SLOW = """
+        package example;
+
+        import java.io.IOException;
+        import java.io.ObjectInputStream;
+        import java.io.Serializable;
+
+        public class Slow implements Serializable {
+            private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+                in.defaultReadObject();
+                try {
+                    Thread.sleep(1_000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
         }
         """;

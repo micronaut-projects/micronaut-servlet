@@ -34,7 +34,7 @@ Requests to any mapping, Micronaut's or a servlet mounted beside it, behave as f
 * Requests already in flight on the stopping generation finish on it, for `micronaut.dev.requests.drain-timeout` at most (10 seconds without a launcher), before its deployment stops.
 * A request that waits for longer than `micronaut.dev.requests.hold-timeout` in all (30 seconds without a launcher), across both waits, is answered with a `503 Service Unavailable` and a `Retry-After: 1` header.
 
-Each generation's deployment has its own servlet context and session manager, so the HTTP sessions of the stopping generation are not carried over to the next one. Its open WebSocket connections are closed with the status `1001` (Going Away) as its deployment stops, and a client that reconnects is served by the next generation.
+Each generation's deployment has its own servlet context and session manager; its HTTP sessions are saved as it stops and restored by the next one, as <<undertowDevSessions,Development Mode Sessions>> describes. Its open WebSocket connections are closed with the status `1001` (Going Away) as its deployment stops, and a client that reconnects is served by the next generation.
 
 Asynchronous WebSocket sends have no timeout in development mode, rather than Undertow's default of 30 seconds, whose timer would keep the stopped generation in memory until it is due: a send to a client that reads nothing waits until the connection closes. Set `micronaut.servlet.websocket.async-send-timeout` to bound it.
 
@@ -55,3 +55,19 @@ micronaut.server.undertow.access-log.enabled: true,
 micronaut.server.undertow.access-log.pattern: combined
 micronaut.server.undertow.access-log.output-directory: /var/logs
 ----
+
+[[undertowDevSessions]]
+=== Development Mode Sessions
+
+When the application runs in development mode and restarts after a change, the HTTP sessions of the Undertow deployments survive the restart: as a generation stops, each deployment saves its sessions in memory, with the serialized form of each attribute, and the deployment of the next generation restores each session on the first request that asks for it, under the same session id, so the session cookies of the clients keep working. A restored session keeps its maximum inactive interval, its attributes are deserialized with the classes of the new generation, and it is new to the request that restores it, with a new creation time; another request for the same session waits until it is restored, for at most ten seconds, and is then answered with a 503 that has a `Retry-After`. Attributes that implement `HttpSessionActivationListener` are told the session was passivated and activated. A session that expired is not restored, nor is one that was invalidated before the restart, and one that no request asks for before the next restart stays saved for the generation after.
+
+An attribute that is not `Serializable`, or fails to serialize, is not kept, and one that no longer deserializes, for example because its class was removed or changed incompatibly (such as a new `serialVersionUID`), is not restored: each is dropped on its own, and the rest of the session is kept. The logger `io.micronaut.servlet.http.server.DevelopmentSessionStore` names each dropped attribute at debug level.
+
+This is on by default in development mode, and only there: a production server never saves its sessions. It applies to the deployments that have no `SessionPersistenceManager` of their own. To turn it off, so that each restart starts with no sessions:
+
+[configuration]
+----
+micronaut.servlet.dev.sessions.persist: false
+----
+
+Changing this property discards the sessions saved so far.
