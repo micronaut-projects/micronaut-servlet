@@ -2,6 +2,11 @@ To use the https://jakarta.ee/specifications/servlet/5.0/apidocs/jakarta/servlet
 
 dependency:io.micronaut.servlet:micronaut-servlet-processor[scope="annotationProcessor"]
 
+[.multi-language-text.lang-scala]
+--
+NOTE: In a Scala project, declare the processor in the `compileOnly` configuration instead. The Micronaut compiler plugin for Scala runs the processors that it finds on the compile classpath.
+--
+
 The following annotations can then be used from the Servlet API to add additional servlets, filters and listeners as beans:
 
 * https://jakarta.ee/specifications/servlet/5.0/apidocs/jakarta/servlet/annotation/webfilter[@WebFilter] - Applicable to types that implement the `jakarta.servlet.Filter` interface.
