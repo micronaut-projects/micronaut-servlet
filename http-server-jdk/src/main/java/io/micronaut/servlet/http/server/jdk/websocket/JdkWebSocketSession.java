@@ -502,6 +502,10 @@ final class JdkWebSocketSession implements Session, WebSocketFrameDecoder.Listen
             }
         }, CLOSE_TIMEOUT_MILLIS);
         closeDeadline.set(deadline);
+        if (deadline != null && finished.get()) {
+            // the session ended as the deadline was scheduled, before it could cancel it
+            deadline.cancel(false);
+        }
         try {
             connection.sendClose(WebSocketFrames.closePayload(code, closeReason.getReasonPhrase()));
         } catch (IOException e) {
