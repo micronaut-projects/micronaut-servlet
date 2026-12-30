@@ -20,7 +20,7 @@ import io.micronaut.core.convert.ConversionService;
 import io.micronaut.core.convert.value.ConvertibleMultiValues;
 import io.micronaut.core.convert.value.MutableConvertibleMultiValuesMap;
 import io.micronaut.core.io.buffer.ByteBufferFactory;
-import io.micronaut.core.util.SupplierUtil;
+import io.micronaut.http.uri.QueryStringDecoder;
 import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpMethod;
 import io.micronaut.http.HttpStatus;
@@ -35,7 +35,11 @@ import io.micronaut.http.body.stream.InputStreamByteBody;
 import io.micronaut.http.body.MessageBodyHandlerRegistry;
 import io.micronaut.http.cookie.Cookie;
 import io.micronaut.http.cookie.Cookies;
+import io.micronaut.http.poja.PojaConnection;
 import io.micronaut.http.poja.PojaHttpRequest;
+import io.micronaut.http.body.stream.BodySizeLimits;
+import io.micronaut.http.exceptions.ContentLengthExceededException;
+import reactor.core.publisher.Flux;
 import io.micronaut.http.poja.apache.exception.ApacheServletBadRequestException;
 import io.micronaut.http.poja.exception.NoPojaRequestException;
 import io.micronaut.http.poja.util.MultiValueHeaders;
@@ -54,7 +58,6 @@ import org.apache.hc.core5.http.impl.io.ChunkedInputStream;
 import org.apache.hc.core5.http.impl.io.ContentLengthInputStream;
 import org.apache.hc.core5.http.impl.io.DefaultHttpRequestParser;
 import org.apache.hc.core5.http.io.SessionInputBuffer;
-import org.apache.hc.core5.http.io.entity.EmptyInputStream;
 import org.apache.hc.core5.net.URIBuilder;
 
 import java.io.IOException;
@@ -66,7 +69,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.ExecutorService;
 import java.util.stream.Collectors;
@@ -85,7 +87,6 @@ import org.jspecify.annotations.Nullable;
 public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, ClassicHttpRequest, ClassicHttpResponse> {
 
     private static final String TRANSFER_ENCODING_CHUNKED = "chunked";
-    private static final String CONNECTION_CLOSE = "close";
     private static final String EXPECT_CONTINUE = "100-continue";
 
     private final ClassicHttpRequest request;
@@ -95,11 +96,38 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
     private URI uri;
     private final MultiValueHeaders headers;
     private final MultiValuesQueryParameters queryParameters;
-    private final SimpleCookies cookies;
+    /**
+     * The parameters, resolved when first asked for: those of a form are read from the body.
+     */
+    private @Nullable MultiValuesQueryParameters parameters;
+    private Supplier<MultiValuesQueryParameters> parametersSource;
+    /**
+     * The cookies of the {@code Cookie} headers they were parsed from, parsed again once the headers change, e.g.
+     * when a filter adds a cookie to a request wrapper.
+     */
+    private SimpleCookies cookies;
+    private List<String> cookieHeaders;
+    /**
+     * The cookies added with {@link #cookie(Cookie)}, which stay whatever the headers.
+     */
+    private final Map<String, Cookie> addedCookies = new LinkedHashMap<>();
 
-    private final CloseableByteBody byteBody;
-    private final Supplier<MultiValuesQueryParameters> formParameters;
+    /**
+     * The body, created when first asked for: a small body is then read whole, like on the servlet engine.
+     */
+    private final Supplier<CloseableByteBody> byteBodySource;
+    private final Object byteBodyLock = new Object();
+    /**
+     * The byte body once created, which the cleanup of the request closes, whatever split of it was consumed.
+     */
+    private @Nullable CloseableByteBody byteBody;
+    private boolean closed;
+    private final ByteBodyFactory byteBodyFactory;
+    private @Nullable ContentLengthExceededException bodyTooLarge;
 
+    /**
+     * The body as the framing delimits it, which has to be consumed before the next request on the connection.
+     */
     private final @Nullable ApacheRequestBodyInputStream bodyStream;
 
     private ApacheServletHttpResponse<?> primaryResponse;
@@ -124,8 +152,8 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
         ExecutorService ioExecutor,
         ByteBufferFactory<?, ?> byteBufferFactory
     ) {
-        this(inputStream, responseContext, sessionInputBuffer, conversionService, messageBodyHandlerRegistry,
-            ioExecutor, byteBufferFactory, Http1Config.DEFAULT, -1);
+        this(inputStream, responseContext, sessionInputBuffer, conversionService, messageBodyHandlerRegistry, ioExecutor,
+            byteBufferFactory, PojaConnection.UNKNOWN, BodySizeLimits.UNLIMITED, Http1Config.DEFAULT);
     }
 
     /**
@@ -141,6 +169,7 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
      * @param http1Config The HTTP/1.1 parsing limits
      * @param maxBodySize The maximum body size ({@code micronaut.server.max-request-size}), negative for no limit
      */
+    @SuppressWarnings("java:S107")
     public ApacheServletHttpRequest(
         InputStream inputStream,
         ApacheResponseContext responseContext,
@@ -152,7 +181,75 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
         Http1Config http1Config,
         long maxBodySize
     ) {
-        super(conversionService, messageBodyHandlerRegistry);
+        this(inputStream, responseContext, sessionInputBuffer, conversionService, messageBodyHandlerRegistry, ioExecutor,
+            byteBufferFactory, PojaConnection.UNKNOWN,
+            maxBodySize < 0 ? BodySizeLimits.UNLIMITED : new BodySizeLimits(maxBodySize, BodySizeLimits.UNLIMITED.maxBufferSize()),
+            http1Config);
+    }
+
+    /**
+     * Create an Apache-based request, on a connection whose addresses are known, applying the server's body size limits.
+     *
+     * @param inputStream The input stream
+     * @param responseContext The response context
+     * @param sessionInputBuffer Input buffer for parsing
+     * @param conversionService The conversion service
+     * @param messageBodyHandlerRegistry The message body handler registry
+     * @param ioExecutor The executor service
+     * @param byteBufferFactory The byte buffer factory
+     * @param connection The addresses of the connection
+     * @param bodySizeLimits The limits from {@code micronaut.server.max-request-size} and
+     *                       {@code micronaut.server.max-request-buffer-size}
+     * @since 6.3.0
+     */
+    @SuppressWarnings("java:S107")
+    public ApacheServletHttpRequest(
+        InputStream inputStream,
+        ApacheResponseContext responseContext,
+        SessionInputBuffer sessionInputBuffer,
+        ConversionService conversionService,
+        MessageBodyHandlerRegistry messageBodyHandlerRegistry,
+        ExecutorService ioExecutor,
+        ByteBufferFactory<?, ?> byteBufferFactory,
+        PojaConnection connection,
+        BodySizeLimits bodySizeLimits
+    ) {
+        this(inputStream, responseContext, sessionInputBuffer, conversionService, messageBodyHandlerRegistry, ioExecutor,
+            byteBufferFactory, connection, bodySizeLimits, Http1Config.DEFAULT);
+    }
+
+    /**
+     * Create an Apache-based request, on a connection whose addresses are known, applying the server's body size
+     * and HTTP/1.1 parsing limits.
+     *
+     * @param inputStream The input stream
+     * @param responseContext The response context
+     * @param sessionInputBuffer Input buffer for parsing
+     * @param conversionService The conversion service
+     * @param messageBodyHandlerRegistry The message body handler registry
+     * @param ioExecutor The executor service
+     * @param byteBufferFactory The byte buffer factory
+     * @param connection The addresses of the connection
+     * @param bodySizeLimits The limits from {@code micronaut.server.max-request-size} and
+     *                       {@code micronaut.server.max-request-buffer-size}
+     * @param http1Config The HTTP/1.1 parsing limits
+     * @since 6.3.0
+     */
+    @SuppressWarnings("java:S107")
+    public ApacheServletHttpRequest(
+        InputStream inputStream,
+        ApacheResponseContext responseContext,
+        SessionInputBuffer sessionInputBuffer,
+        ConversionService conversionService,
+        MessageBodyHandlerRegistry messageBodyHandlerRegistry,
+        ExecutorService ioExecutor,
+        ByteBufferFactory<?, ?> byteBufferFactory,
+        PojaConnection connection,
+        BodySizeLimits bodySizeLimits,
+        Http1Config http1Config
+    ) {
+        super(conversionService, messageBodyHandlerRegistry, connection);
+        long maxBodySize = bodySizeLimits.maxBodySize();
         this.responseContext = responseContext;
         DefaultHttpRequestParser parser = new DefaultHttpRequestParser(http1Config);
 
@@ -179,11 +276,6 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
         boolean expectsContinue = expectsContinue(request);
         boolean chunked = isChunked(request);
         long contentLength = chunked ? -1 : parseContentLength(request);
-        if (maxBodySize >= 0 && contentLength > maxBodySize) {
-            throw new ApacheServletBadRequestException(
-                "The content length [" + contentLength + "] exceeds the maximum allowed content length [" + maxBodySize + "]",
-                null, HttpStatus.REQUEST_ENTITY_TOO_LARGE);
-        }
         InputStream framedStream;
         if (chunked) {
             framedStream = new ChunkedInputStream(sessionInputBuffer, inputStream, http1Config);
@@ -196,6 +288,7 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
             framedStream, maxBodySize, expectsContinue ? responseContext::sendContinue : null);
 
         method = HttpMethod.parse(request.getMethod());
+        responseContext.headRequest = method == HttpMethod.HEAD;
         try {
             uri = request.getUri();
         } catch (URISyntaxException e) {
@@ -203,19 +296,41 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
         }
         headers = createHeaders(request.getHeaders(), conversionService);
         queryParameters = parseQueryParameters(uri, conversionService);
-        cookies = parseCookies(request, conversionService);
-        formParameters = SupplierUtil.memoized(this::resolveFormParameters);
+        cookieHeaders = new ArrayList<>(headers.getAll(HttpHeaders.COOKIE));
+        cookies = parseCookies(cookieHeaders, conversionService);
+        parametersSource = this::resolveParameters;
 
-        Header connection = request.getFirstHeader(HttpHeaders.CONNECTION);
-        if (connection != null && connection.getValue().equalsIgnoreCase(CONNECTION_CLOSE)) {
+        if (ApacheResponseContext.hasCloseToken(request.getHeaders(HttpHeaders.CONNECTION))) {
             responseContext.connectionClose = true;
         }
 
-        // bodies are framed for every method: a body declared on a GET has to be consumed like any other
+        // the framing delimits the body whatever the method (RFC 9112 6): a body of a GET is consumed as well, so
+        // that it cannot be read as another request
         OptionalLong optionalContentLength = chunked ? OptionalLong.empty() : OptionalLong.of(Math.max(contentLength, 0));
-        byteBody = InputStreamByteBody.create(
-            bodyStream == null ? EmptyInputStream.INSTANCE : bodyStream,
-            optionalContentLength, ioExecutor, ByteBodyFactory.createDefault(byteBufferFactory));
+        byteBodyFactory = ByteBodyFactory.createDefault(byteBufferFactory);
+        if (contentLength > maxBodySize) {
+            // refused without reading a byte: every read of the body fails, so a route that binds it answers 413
+            // as on the Netty server, and the unread bytes close the connection
+            ContentLengthExceededException tooLarge = new ContentLengthExceededException(maxBodySize, contentLength);
+            bodyTooLarge = tooLarge;
+            responseContext.connectionClose = true;
+            byteBodySource = () -> byteBodyFactory.adapt(Flux.error(tooLarge), optionalContentLength);
+        } else if (bodyStream == null || !method.permitsRequestBody()) {
+            // no body by the framing rules: an empty body, as on the servlet engine, which a required body argument
+            // refuses. A body that has no meaning for the method is not seen by the route either, and it is consumed
+            // after the response
+            byteBodySource = byteBodyFactory::createEmpty;
+        } else {
+            // the framed stream keeps a chunked body within the limit too
+            InputStream limitedBody = bodyStream;
+            // read through the size limits, like on the servlet engine: what is buffered to decode the body in
+            // memory is bounded by micronaut.server.max-request-buffer-size. The body is streamed on the blocking
+            // executor rather than read on the request thread, so that a route that reads it asynchronously does not
+            // hold the connection, and the discard timeout, while the client is slow to send it
+            byteBodySource = () -> byteBodyFactory.adapt(
+                InputStreamByteBody.create(limitedBody, optionalContentLength, ioExecutor, byteBodyFactory).toReadBufferPublisher(),
+                bodySizeLimits, headers, null);
+        }
         primaryResponse = new ApacheServletHttpResponse<>(responseContext, conversionService);
     }
 
@@ -322,9 +437,22 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
         return bodyStream != null && !bodyStream.isFinished();
     }
 
-    @Override
-    public void close() {
-        byteBody.close();
+    /**
+     * @return Whether the body is over {@code micronaut.server.max-request-size}, declared so or found so while it
+     * was read
+     */
+    boolean exceedsSizeLimit() {
+        return bodyTooLarge != null || bodyStream != null && bodyStream.isExceeded();
+    }
+
+    /**
+     * Reads a little more of a body over the size limit once the response is sent, before the connection is closed:
+     * closing it with unread input resets it, which can discard the response before the client reads it.
+     */
+    void lingerOverLimitBody() {
+        if (bodyStream != null) {
+            bodyStream.linger();
+        }
     }
 
     @Override
@@ -346,21 +474,56 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
 
     @Override
     public @NonNull Cookies getCookies() {
+        List<String> current = headers.getAll(HttpHeaders.COOKIE);
+        if (!current.equals(cookieHeaders)) {
+            cookieHeaders = new ArrayList<>(current);
+            cookies = parseCookies(current, conversionService);
+            addedCookies.values().forEach(cookie -> cookies.put(cookie.getName(), cookie));
+        }
         return cookies;
     }
 
     @Override
     public @NonNull MutableHttpParameters getParameters() {
-        MediaType contentType = getContentType().orElse(null);
-        if (contentType != null && contentType.matches(MediaType.APPLICATION_FORM_URLENCODED_TYPE)) {
-            return formParameters.get();
+        MultiValuesQueryParameters current = parameters;
+        if (current == null) {
+            current = parametersSource.get();
+            parameters = current;
         }
-        return queryParameters;
+        return current;
     }
 
     @Override
     public @NonNull HttpMethod getMethod() {
         return method;
+    }
+
+    @Override
+    protected String getNativeMethodName() {
+        return request.getMethod();
+    }
+
+    @Override
+    public void close() {
+        try {
+            runDisposalResources();
+        } finally {
+            CloseableByteBody body;
+            synchronized (byteBodyLock) {
+                closed = true;
+                body = byteBody;
+            }
+            if (body != null) {
+                // releases the body, also when a filter consumed a split of it
+                body.close();
+            }
+        }
+    }
+
+    @Override
+    public boolean abortResponse(Throwable failure) {
+        responseContext.abort();
+        return true;
     }
 
     @Override
@@ -370,19 +533,37 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
 
     @Override
     public MutableHttpRequest<B> cookie(Cookie cookie) {
+        addedCookies.put(cookie.getName(), cookie);
+        // brought up to date with the headers first
+        getCookies();
         cookies.put(cookie.getName(), cookie);
         return this;
     }
 
     @Override
     public MutableHttpRequest<B> uri(URI uri) {
+        // the query parameters follow the URI: those of the previous URI are replaced, the fields of a form kept.
+        // Applied when the parameters are first read, so that the form is not read for a change of the URI
+        Map<String, List<String>> previousQuery = new QueryStringDecoder(getUri()).parameters();
+        Map<String, List<String>> newQuery = new QueryStringDecoder(uri).parameters();
+        MultiValuesQueryParameters current = parameters;
+        Supplier<MultiValuesQueryParameters> base = current != null ? () -> current : parametersSource;
+        this.parametersSource = () -> {
+            Map<CharSequence, List<String>> values = new LinkedHashMap<>();
+            newQuery.forEach((name, list) -> values.put(name, new ArrayList<>(list)));
+            MultiValuesQueryParameters previous = base.get();
+            for (String name : previous.names()) {
+                List<String> rest = new ArrayList<>(previous.getAll(name));
+                previousQuery.getOrDefault(name, List.of()).forEach(rest::remove);
+                if (!rest.isEmpty()) {
+                    values.computeIfAbsent(name, k -> new ArrayList<>()).addAll(rest);
+                }
+            }
+            return new MultiValuesQueryParameters(values, conversionService);
+        };
+        this.parameters = null;
         this.uri = uri;
         return this;
-    }
-
-    @Override
-    public <T> MutableHttpRequest<T> body(@Nullable T body) {
-        throw new UnsupportedOperationException("Could not change request body");
     }
 
     @Override
@@ -391,14 +572,24 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
     }
 
     @Override
-    @SuppressWarnings("unchecked")
-    public @NonNull Optional<B> getBody() {
-        return (Optional<B>) getBody(Object.class);
+    public @NonNull ByteBody byteBody() {
+        synchronized (byteBodyLock) {
+            CloseableByteBody body = byteBody;
+            if (body == null) {
+                body = byteBodySource.get();
+                if (closed) {
+                    // asked for after the cleanup: released at once
+                    body.close();
+                }
+                byteBody = body;
+            }
+            return body;
+        }
     }
 
     @Override
-    public @NonNull ByteBody byteBody() {
-        return byteBody;
+    public @NonNull ByteBodyFactory byteBodyFactory() {
+        return byteBodyFactory;
     }
 
     @Override
@@ -406,12 +597,11 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
         // Not implemented
     }
 
-    private SimpleCookies parseCookies(ClassicHttpRequest request, ConversionService conversionService) {
+    private static SimpleCookies parseCookies(List<String> cookieHeaders, ConversionService conversionService) {
         SimpleCookies cookies = new SimpleCookies(conversionService);
 
         // Manually parse cookies from the response headers
-        for (Header header : request.getHeaders(HttpHeaders.COOKIE)) {
-            String cookie = header.getValue();
+        for (String cookie : cookieHeaders) {
 
             String name = null;
             int start = 0;
@@ -455,13 +645,24 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
         return new MultiValuesQueryParameters(map, conversionService);
     }
 
-    private MultiValuesQueryParameters resolveFormParameters() {
+    /**
+     * The parameters of the request: the query parameters, and the fields of a URL encoded form.
+     */
+    private MultiValuesQueryParameters resolveParameters() {
         Map<CharSequence, List<String>> merged = new LinkedHashMap<>();
         for (String name : queryParameters.names()) {
             List<String> values = queryParameters.getAll(name);
             if (!values.isEmpty()) {
                 merged.put(name, new ArrayList<>(values));
             }
+        }
+        MediaType contentType = getContentType().orElse(null);
+        if (contentType == null || !contentType.matches(MediaType.APPLICATION_FORM_URLENCODED_TYPE) || isBodySet()) {
+            return new MultiValuesQueryParameters(merged, conversionService);
+        }
+        if (bodyTooLarge != null) {
+            // the fields are read from the body, which is over the limit
+            throw bodyTooLarge;
         }
         ConvertibleMultiValues<CharSequence> formData = getFormData();
         for (String name : formData.names()) {
@@ -477,5 +678,4 @@ public final class ApacheServletHttpRequest<B> extends PojaHttpRequest<B, Classi
         }
         return new MultiValuesQueryParameters(merged, conversionService);
     }
-
 }

@@ -125,6 +125,60 @@ class TomcatMaxRequestSizeSpec extends Specification {
         response.statusCode() == 413
     }
 
+    void "an oversized multipart form bound as a collection of the body is refused with 413 before its parts are parsed"() {
+        given:
+        SizeController controller = embeddedServer.applicationContext.getBean(SizeController)
+        controller.reached = false
+
+        when:
+        HttpResponse<String> response = sendMultipart('/size/multipart-tags', multipart([tag: 'x' * 4096]))
+
+        then:
+        response.statusCode() == 413
+        !controller.reached
+    }
+
+    void "a collection of the body of a multipart form is bound from its text parts, each in its own charset"() {
+        given: "a query in UTF-8 with a parameter of the same name, and a part in ISO-8859-1"
+        ByteArrayOutputStream body = new ByteArrayOutputStream()
+        body.write(('--XYZ\r\nContent-Disposition: form-data; name="tag"\r\nContent-Type: text/plain; charset=ISO-8859-1\r\n\r\n').bytes)
+        body.write('café'.getBytes('ISO-8859-1'))
+        body.write(('\r\n--XYZ\r\nContent-Disposition: form-data; name="tag"\r\n\r\n').bytes)
+        body.write('naïve'.getBytes('UTF-8'))
+        body.write('\r\n--XYZ--\r\n'.bytes)
+
+        when:
+        HttpResponse<String> response = sendMultipart('/size/multipart-tags?tag=' + URLEncoder.encode('café', 'UTF-8'), body.toByteArray())
+
+        then:
+        response.statusCode() == 200
+        response.body() == '[café, naïve]'
+    }
+
+    void "a collection of the body of a multipart form is missing when only the query has that name"() {
+        when:
+        HttpResponse<String> response = sendMultipart('/size/multipart-tags?tag=fromQuery', multipart([other: 'x']))
+
+        then:
+        response.statusCode() == 400
+    }
+
+    private static byte[] multipart(Map<String, String> fields) {
+        StringBuilder body = new StringBuilder()
+        fields.each { name, value ->
+            body << "--XYZ\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n"
+        }
+        body << '--XYZ--\r\n'
+        body.toString().getBytes('UTF-8')
+    }
+
+    private HttpResponse<String> sendMultipart(String path, byte[] body) {
+        client.send(HttpRequest.newBuilder(embeddedServer.URI.resolve(path))
+            .header('Content-Type', 'multipart/form-data; boundary=XYZ; charset=UTF-8')
+            .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+            .build(), HttpResponse.BodyHandlers.ofString(java.nio.charset.StandardCharsets.UTF_8))
+    }
+
     private HttpResponse<String> send(String body, boolean declareLength) {
         HttpRequest.BodyPublisher publisher = declareLength
             ? HttpRequest.BodyPublishers.ofString(body)
@@ -165,6 +219,14 @@ class TomcatMaxRequestSizeSpec extends Specification {
         @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
         String formFields(String name, List<String> tag, @QueryValue String source) {
             "name=$name tags=$tag source=$source"
+        }
+
+        @Post('/multipart-tags')
+        @Consumes(MediaType.MULTIPART_FORM_DATA)
+        @io.micronaut.http.annotation.Produces('text/plain;charset=UTF-8')
+        String multipartTags(@Body('tag') List<String> tag) {
+            reached = true
+            tag.toString()
         }
     }
 }

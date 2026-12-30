@@ -1,22 +1,25 @@
 [versions]
-micronaut = "5.2.22"
+micronaut = "5.3.3"
 managed-servlet-api = '6.1.0'
 managed-jakarta-websocket-api = "2.2.0"
 kotest-runner = "6.3.0"
 undertow = '2.3.27.Final'
 tomcat = "11.0.30"
-bcpkix = "1.86"
+bcpkix = "1.87"
+robaho-httpserver = "1.0.29"
 
-managed-apache-http-core5 = "5.4.4"
+managed-apache-http-core5 = "5.5.1"
 managed-jetty = "12.1.16"
 micronaut-reactor = "4.3.0"
-micronaut-security = "5.4.2"
+micronaut-security = "5.5.4"
 micronaut-serde = "3.2.6"
 micronaut-session = "5.2.0"
 micronaut-validation = "5.2.1"
 micronaut-logging = "2.1.0"
+micronaut-scala = "1.0.0-M4"
+scala = "3.9.0"
 # Micronaut
-micronaut-gradle-plugin = "5.0.2"
+micronaut-gradle-plugin = "5.1.0"
 logback-access = "2.0.16"
 
 [libraries]
@@ -36,6 +39,10 @@ micronaut-serde = { module = "io.micronaut.serde:micronaut-serde-bom", version.r
 micronaut-session = { module = "io.micronaut.session:micronaut-session-bom", version.ref = "micronaut-session" }
 micronaut-validation = { module = "io.micronaut.validation:micronaut-validation-bom", version.ref = "micronaut-validation" }
 
+micronaut-inject-scala = { module = "io.micronaut.scala:micronaut-inject-scala_3.9.0", version.ref = "micronaut-scala" }
+micronaut-runtime-scala = { module = "io.micronaut.scala:micronaut-runtime-scala", version.ref = "micronaut-scala" }
+scala3-library = { module = "org.scala-lang:scala3-library_3", version.ref = "scala" }
+
 junit-jupiter-engine = { module = 'org.junit.jupiter:junit-jupiter-engine' }
 junit-platform-engine = { module = "org.junit.platform:junit-platform-suite-engine" }
 kotlin-stdlib-jdk8 = { module = 'org.jetbrains.kotlin:kotlin-stdlib-jdk8' }
@@ -54,6 +61,7 @@ jetty-alpn-java-server = { module = 'org.eclipse.jetty:jetty-alpn-java-server', 
 jetty-alpn-conscrypt-server = { module = 'org.eclipse.jetty:jetty-alpn-conscrypt-server', version.ref = 'managed-jetty' }
 kotest-runner = { module = 'io.kotest:kotest-runner-junit5', version.ref = 'kotest-runner' }
 bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bcpkix" }
+robaho-httpserver = { module = "io.github.robaho:httpserver", version.ref = "robaho-httpserver" }
 logback-access-jetty12 = { module = "ch.qos.logback.access:logback-access-jetty12", version.ref = "logback-access" }
 
 # Gradle
