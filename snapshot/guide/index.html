@@ -314,6 +314,20 @@ void process(
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="title">Using the Request and Response</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@Get("/hello")
+def process(
+    request: HttpServletRequest, // <b class="conum">(1)</b>
+    response: HttpServletResponse): Unit = // <b class="conum">(2)</b>
+  response.addHeader(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_PLAIN)
+  response.setStatus(HttpStatus.ACCEPTED.getCode)
+  Using.resource(response.getWriter): writer =&gt;
+    writer.append("Hello ").append(request.getParameter("name"))
+    writer.flush()</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -395,6 +409,20 @@ Writable readAndWrite(@Body Readable readable) {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="title">Using Readable and Writable</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.micronaut.core.io.Readable
+import io.micronaut.core.io.Writable
+
+import scala.util.Using
+
+@Post(value = "/writable", processes = Array("text/plain"))
+def readAndWrite(@Body readable: Readable): Writable = out =&gt;
+  Using.resource(BufferedReader(readable.asReader())): reader =&gt;
+    out.append("Hello ").append(reader.readLine())</code></pre>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_multipart_support_with_part">Multipart support with <code>@Part</code></h3>
@@ -459,6 +487,20 @@ String multipart(
         @Part("five") CompletedPart part) { // <b class="conum">(6)</b>
     return "Ok"
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">Using @Part</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@Post(value = "/multipart", consumes = Array(MediaType.MULTIPART_FORM_DATA), produces = Array("text/plain"))
+def multipart(
+    attribute: String, // <b class="conum">(1)</b>
+    @Part("one") person: Person, // <b class="conum">(2)</b>
+    @Part("two") text: String, // <b class="conum">(3)</b>
+    @Part("three") bytes: Array[Byte], // <b class="conum">(4)</b>
+    @Part("four") raw: jakarta.servlet.http.Part, // <b class="conum">(5)</b>
+    @Part("five") part: CompletedPart): String = // <b class="conum">(6)</b>
+  "Ok"</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -531,6 +573,22 @@ build = [
 </div>
 </div>
 </p>
+</div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+In a Scala project, declare the processor in the <code>compileOnly</code> configuration instead. The Micronaut compiler plugin for Scala runs the processors that it finds on the compile classpath.
+</td>
+</tr>
+</table>
+</div>
+</div>
 </div>
 <div class="paragraph">
 <p>The following annotations can then be used from the Servlet API to add additional servlets, filters and listeners as beans:</p>
@@ -700,6 +758,32 @@ class MyFilterFactory {
         }
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">Adding a Filter with a Factory</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.micronaut.context.annotation.Factory
+import io.micronaut.core.annotation.Order
+import io.micronaut.core.order.Ordered
+import io.micronaut.servlet.api.annotation.ServletFilterBean
+import jakarta.servlet.Filter
+import jakarta.servlet.FilterChain
+import jakarta.servlet.GenericFilter
+import jakarta.servlet.ServletRequest
+import jakarta.servlet.ServletResponse
+
+@Factory // <b class="conum">(1)</b>
+class MyFilterFactory:
+
+  @ServletFilterBean(
+    filterName = "another", // <b class="conum">(2)</b>
+    value = Array("/extra-filter/*", "${my.filter.mapping}")) // <b class="conum">(3)</b>
+  @Order(Ordered.HIGHEST_PRECEDENCE) // <b class="conum">(4)</b>
+  def myOtherFilter(): Filter = new GenericFilter:
+    override def doFilter(request: ServletRequest, response: ServletResponse, chain: FilterChain): Unit =
+      request.setAttribute("runFirst", true)
+      chain.doFilter(request, response)</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -1015,6 +1099,27 @@ class ChatServerWebSocket {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@ServerWebSocket("/ws/chat/{topic}/{username}") // <b class="conum">(1)</b>
+class ChatServerWebSocket(broadcaster: WebSocketBroadcaster):
+
+  @OnOpen // <b class="conum">(2)</b>
+  def onOpen(topic: String, username: String, session: WebSocketSession): Unit =
+    broadcaster.broadcastSync(s"[$username] Joined!", isValid(topic, session))
+
+  @OnMessage // <b class="conum">(3)</b>
+  def onMessage(topic: String, username: String, message: String, session: WebSocketSession): Unit =
+    broadcaster.broadcastSync(s"[$username] $message", isValid(topic, session)) // <b class="conum">(4)</b>
+
+  @OnClose // <b class="conum">(5)</b>
+  def onClose(topic: String, username: String, session: WebSocketSession): Unit =
+    broadcaster.broadcastSync(s"[$username] Disconnected!", isValid(topic, session))
+
+  private def isValid(topic: String, session: WebSocketSession): Predicate[WebSocketSession] =
+    s =&gt; (s ne session) &amp;&amp; topic.equalsIgnoreCase(s.getUriVariables.get("topic", classOf[String], null))</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -1122,6 +1227,19 @@ abstract class ChatClientWebSocket implements AutoCloseable { // <b class="conum
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@ClientWebSocket("/ws/chat/{topic}/{username}") // <b class="conum">(1)</b>
+abstract class ChatClientWebSocket extends AutoCloseable: // <b class="conum">(2)</b>
+
+  val replies: ConcurrentLinkedQueue[String] = ConcurrentLinkedQueue()
+
+  @OnMessage
+  def onMessage(message: String): Unit = replies.add(message) // <b class="conum">(3)</b>
+
+  def send(message: String): Unit // <b class="conum">(4)</b></code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -1180,6 +1298,22 @@ build = [
 </div>
 </div>
 </p>
+</div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+In a Scala project, declare the processor in the <code>compileOnly</code> configuration instead. The Micronaut compiler plugin for Scala runs the processors that it finds on the compile classpath.
+</td>
+</tr>
+</table>
+</div>
+</div>
 </div>
 <div class="paragraph">
 <p>The processor maps the Jakarta annotations onto their Micronaut equivalents at compilation
@@ -1284,6 +1418,34 @@ class EchoEndpoint {
     void onClose(CloseReason reason) { // <b class="conum">(5)</b>
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import jakarta.websocket.CloseReason
+import jakarta.websocket.OnClose
+import jakarta.websocket.OnMessage
+import jakarta.websocket.OnOpen
+import jakarta.websocket.Session
+import jakarta.websocket.server.PathParam
+import jakarta.websocket.server.ServerEndpoint
+
+@ServerEndpoint("/ws/echo/{room}") // <b class="conum">(1)</b>
+class EchoEndpoint:
+
+  private var room = ""
+
+  @OnOpen
+  def onOpen(session: Session, @PathParam("room") room: String): Unit = // <b class="conum">(2)</b>
+    this.room = room
+    session.getBasicRemote.sendText(s"Welcome to $room") // <b class="conum">(3)</b>
+
+  @OnMessage
+  def onMessage(message: String): String = // <b class="conum">(4)</b>
+    s"[$room] $message"
+
+  @OnClose
+  def onClose(reason: CloseReason): Unit = () // <b class="conum">(5)</b></code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -1565,6 +1727,40 @@ class EchoClientEndpoint {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import jakarta.websocket.ClientEndpoint
+import jakarta.websocket.CloseReason
+import jakarta.websocket.OnClose
+import jakarta.websocket.OnMessage
+import jakarta.websocket.OnOpen
+import jakarta.websocket.Session
+
+import java.util.concurrent.ConcurrentLinkedQueue
+import scala.compiletime.uninitialized
+
+@ClientEndpoint // <b class="conum">(1)</b>
+class EchoClientEndpoint:
+
+  val replies: ConcurrentLinkedQueue[String] = ConcurrentLinkedQueue()
+  private var session: Session = uninitialized
+
+  @OnOpen
+  def onOpen(session: Session): Unit = // <b class="conum">(2)</b>
+    this.session = session
+
+  @OnMessage
+  def onMessage(message: String): Unit = // <b class="conum">(3)</b>
+    replies.add(message)
+
+  @OnClose
+  def onClose(reason: CloseReason): Unit =
+    () // the session is gone; nothing to release
+
+  def send(message: String): Unit =
+    session.getBasicRemote.sendText(message) // <b class="conum">(4)</b></code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -1596,6 +1792,13 @@ their names.</td>
 <pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">WebSocketContainer container = embeddedServer.applicationContext.getBean(WebSocketContainer) // <b class="conum">(1)</b>
 EchoClientEndpoint client = new EchoClientEndpoint()
 Session session = container.connectToServer(client, URI.create("ws://localhost:${embeddedServer.port}/ws/echo/lobby")) // <b class="conum">(2)</b></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">val container = embeddedServer.getApplicationContext.getBean(classOf[WebSocketContainer]) // <b class="conum">(1)</b>
+val client = EchoClientEndpoint()
+val session = container.connectToServer(client, URI.create(s"ws://localhost:${embeddedServer.getPort}/ws/echo/lobby")) // <b class="conum">(2)</b></code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -2220,6 +2423,26 @@ class CustomInitializer extends MicronautServletInitializer {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.micronaut.context.ApplicationContext
+import io.micronaut.context.ApplicationContextBuilder
+import io.micronaut.servlet.engine.initializer.MicronautServletInitializer
+import jakarta.servlet.ServletContext
+
+class CustomInitializer extends MicronautServletInitializer:
+
+  override protected def buildApplicationContext(ctx: ServletContext): ApplicationContextBuilder =
+    ApplicationContext
+      .builder()
+      .overrideConfigLocations(
+        "file:/tmp",
+        "classpath:/some/path"
+      )
+      .classLoader(ctx.getClassLoader)
+      .singletons(ctx)</code></pre>
+</div>
+</div>
 <div class="admonitionblock note lang-python">
 <table>
 <tr>
@@ -2684,6 +2907,24 @@ class JettyServerCustomizer implements BeanCreatedEventListener&lt;Server&gt; {
         return jettyServer
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">Jetty Server Customization</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.micronaut.context.event.BeanCreatedEvent
+import io.micronaut.context.event.BeanCreatedEventListener
+import org.eclipse.jetty.server.Server
+import jakarta.inject.Singleton
+
+@Singleton
+class JettyServerCustomizer extends BeanCreatedEventListener[Server]:
+
+  override def onCreated(event: BeanCreatedEvent[Server]): Server =
+    val jettyServer = event.getBean
+    // perform customizations, for example:
+    jettyServer.setStopTimeout(5000)
+    jettyServer</code></pre>
 </div>
 </div>
 <div class="sect2">
@@ -3238,6 +3479,24 @@ class TomcatServerCustomizer implements BeanCreatedEventListener&lt;Tomcat&gt; {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="title">Tomcat Server Customization</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.micronaut.context.event.BeanCreatedEvent
+import io.micronaut.context.event.BeanCreatedEventListener
+import org.apache.catalina.startup.Tomcat
+import jakarta.inject.Singleton
+
+@Singleton
+class TomcatServerCustomizer extends BeanCreatedEventListener[Tomcat]:
+
+  override def onCreated(event: BeanCreatedEvent[Tomcat]): Tomcat =
+    val tomcat = event.getBean
+    // perform customizations, for example:
+    tomcat.getServer.setUtilityThreads(2)
+    tomcat</code></pre>
+</div>
+</div>
 <div class="sect2">
 <h3 id="_access_log_configuration">Access Log Configuration</h3>
 <div class="paragraph">
@@ -3712,6 +3971,24 @@ class UndertowServerCustomizer implements BeanCreatedEventListener&lt;Undertow.B
         return undertowBuilder
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">Undertow Server Customization</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.micronaut.context.event.BeanCreatedEvent
+import io.micronaut.context.event.BeanCreatedEventListener
+import io.undertow.Undertow
+import jakarta.inject.Singleton
+
+@Singleton
+class UndertowServerCustomizer extends BeanCreatedEventListener[Undertow.Builder]:
+
+  override def onCreated(event: BeanCreatedEvent[Undertow.Builder]): Undertow.Builder =
+    val undertowBuilder = event.getBean
+    // perform customizations, for example:
+    undertowBuilder.setIoThreads(2)
+    undertowBuilder</code></pre>
 </div>
 </div>
 <div class="sect2">
