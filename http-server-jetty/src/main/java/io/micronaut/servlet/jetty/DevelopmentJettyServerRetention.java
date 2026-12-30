@@ -54,9 +54,10 @@ import java.util.List;
 final class DevelopmentJettyServerRetention implements BeanCreatedEventListener<Server>, Ordered {
 
     /**
-     * The listeners of the server of this module, which change only what the kept server takes from a generation's.
+     * The listeners of the server of this module, which change only what the kept server takes from a generation's: the
+     * LiveReload wraps the handlers of the static resource contexts.
      */
-    private static final List<Class<?>> OWN_LISTENERS = List.of(DevelopmentJettyServerRetention.class);
+    private static final List<Class<?>> OWN_LISTENERS = List.of(DevelopmentJettyServerRetention.class, DevelopmentJettyLiveReload.class);
 
     private final RetainedJettyServer retained;
     private final BeanProvider<Router> router;
