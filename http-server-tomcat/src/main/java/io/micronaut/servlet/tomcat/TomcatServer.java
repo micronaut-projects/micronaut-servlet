@@ -23,6 +23,7 @@ import io.micronaut.runtime.ApplicationConfiguration;
 import io.micronaut.runtime.server.event.ServerShutdownEvent;
 import io.micronaut.servlet.http.server.AbstractServletServer;
 import jakarta.inject.Inject;
+import org.apache.catalina.LifecycleException;
 import org.apache.catalina.connector.Connector;
 import org.apache.catalina.startup.Tomcat;
 
@@ -81,13 +82,22 @@ public class TomcatServer extends AbstractServletServer<Tomcat> {
     @Override
     protected void startServer() throws Exception {
         if (running.compareAndSet(false, true)) {
-            Tomcat server = getServer();
-            for (Connector connector : server.getService().findConnectors()) {
-                // a connector that cannot bind its port otherwise only logs the failure and the server starts without it
-                connector.setThrowOnFailure(true);
-            }
-            server.start();
+            startFailingOnConnectors(getServer());
         }
+    }
+
+    /**
+     * Starts a server, which fails if one of its connectors cannot start, as when its port is in use.
+     *
+     * @param server The server
+     * @throws LifecycleException If the server or one of its connectors cannot start
+     */
+    static void startFailingOnConnectors(Tomcat server) throws LifecycleException {
+        for (Connector connector : server.getService().findConnectors()) {
+            // a connector that cannot bind its port otherwise only logs the failure and the server starts without it
+            connector.setThrowOnFailure(true);
+        }
+        server.start();
     }
 
     @Override
