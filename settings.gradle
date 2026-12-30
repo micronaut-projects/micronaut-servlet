@@ -25,6 +25,9 @@ micronautBuild {
     importMicronautCatalog("micronaut-serde")
     importMicronautCatalog("micronaut-session")
     importMicronautCatalog("micronaut-validation")
+
+    // until Micronaut Core 5.4.0 is released
+    requiresDevelopmentVersion("micronaut-core", "claude/typescript-spike-tsc-api")
 }
 
 include 'servlet-bom'
@@ -51,6 +54,7 @@ include 'test-suite'
 include 'test-suite-groovy'
 include 'test-suite-kotlin'
 include 'test-suite-python'
+include 'test-suite-typescript'
 include 'test-suite-scala'
 include 'test-suite-jetty-default-access-log'
 include 'test-suite-jetty-logback-access-log'
